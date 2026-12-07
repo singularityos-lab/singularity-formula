@@ -1,4 +1,4 @@
-using Gtk;
+using Sit;
 using Singularity.Widgets;
 
 namespace Singularity.Apps.Formula {
@@ -354,7 +354,7 @@ namespace Singularity.Apps.Formula {
             track (save);
             share_bubble = add_bubble_icon ("singularity-share-symbolic", _("Share"), () => run ("share"));
             if (Singularity.Collab.Client.installed ()) {
-                Gtk.Widget? together = null;
+                Sit.Widget? together = null;
                 together = add_bubble_icon ("system-users-symbolic", _("Work Together"), () => {
                     if (FormulaCollab.of (this) != null && FormulaCollab.of (this).session.hosting) {
                         var menu = new ContextMenu (content_stack);
@@ -819,7 +819,7 @@ namespace Singularity.Apps.Formula {
                 app.history.add (doc.to_latex ());
                 add_toast (new Toast (_("Exported \"%s\"").printf (file.get_basename ())));
             } catch (Error e) {
-                if (!(e is Gtk.DialogError.DISMISSED) && !(e is IOError.CANCELLED)) show_error (_("Could Not Export"), e.message);
+                if (!(e is Sit.DialogError.DISMISSED) && !(e is IOError.CANCELLED)) show_error (_("Could Not Export"), e.message);
             }
         }
 
@@ -1065,7 +1065,7 @@ namespace Singularity.Apps.Formula {
 
         private bool text_focused () {
             var f = get_focus ();
-            return f != null && (f is Gtk.Text || f is Gtk.TextView);
+            return f != null && (f is Sit.Text || f is Sit.TextView);
         }
 
         private void forward (string action) {

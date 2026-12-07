@@ -61,7 +61,7 @@ namespace Singularity.Apps.Formula {
             return win.get_data<FormulaCollab> ("formula-collab");
         }
 
-        public static void share (FormulaWindow win, Gtk.Widget anchor) {
+        public static void share (FormulaWindow win, Sit.Widget anchor) {
             if (win.doc == null) return;
             var c = of (win);
             if (c == null) {
