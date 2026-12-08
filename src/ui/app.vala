@@ -449,7 +449,7 @@ namespace Singularity.Apps.Formula {
                 win.load_document (d);
                 RecentManager.get_default ().add_item (file.get_uri ());
             } catch (Error e) {
-                win.show_error (_("Could Not Open"), _("\"%s\" could not be opened: %s").printf (file.get_basename (), e.message));
+                win.show_error (_("Can't Open"), _("Can't open \"%s\": %s").printf (file.get_basename (), e.message));
             }
         }
 
