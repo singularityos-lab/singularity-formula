@@ -34,7 +34,7 @@ namespace Singularity.Apps.Formula {
             if (!text.contains ("xmlns") && text.contains ("&")) text = text.replace ("&nbsp;", "&#160;");
             Xml.Doc* doc = Xml.Parser.read_memory (text, text.length, null, null,
                 Xml.ParserOption.NONET | Xml.ParserOption.NOERROR | Xml.ParserOption.NOWARNING | Xml.ParserOption.RECOVER);
-            if (doc == null) throw new ParseError.SYNTAX ("0:%s", _("The MathML could not be read"));
+            if (doc == null) throw new ParseError.SYNTAX ("0:%s", _("Couldn't read the MathML"));
             Xml.Node* root = doc->get_root_element ();
             Xml.Node* math = find_math (root);
             if (math == null) {

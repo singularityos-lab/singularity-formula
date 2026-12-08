@@ -174,7 +174,7 @@ namespace Singularity.Apps.Formula {
             empty = new StatusPage ();
             empty.icon_name = "edit-find";
             empty.title = _("No Symbols Found");
-            empty.description = _("Try another name, such as \"integral\" or \"arrow\".");
+            empty.description = _("No symbols. Search for terms like \"integral\" or \"arrow\".");
             var clear = new Button.with_label (_("Clear Search"));
             clear.add_css_class ("pill");
             clear.halign = Align.CENTER;

@@ -113,7 +113,7 @@ namespace Singularity.Apps.Formula {
                 var d = FormulaDoc.parse_linear (item.latex, LinearSyntax.LATEX);
                 load_document (d);
             } catch (ParseError e) {
-                show_error (_("Could Not Open"), e.message);
+                show_error (_("Can't Open"), e.message);
             }
         }
 
@@ -297,7 +297,7 @@ namespace Singularity.Apps.Formula {
 
         private void confirm_clear_history () {
             var dlg = new ConfirmDialog (app, _("Clear the History?"), null,
-                _("The formulas you copied, exported and inserted will be removed from the list."),
+                _("Clears the formula history."),
                 _("Clear"), ConfirmDialog.ActionStyle.DESTRUCTIVE);
             dlg.transient_for = this;
             dlg.response.connect ((r) => {
@@ -646,7 +646,7 @@ namespace Singularity.Apps.Formula {
                     update_title ();
                     update_state_actions ();
                 } catch (ParseError e) {
-                    show_error (_("Could Not Open"), LatexParser.error_message (e));
+                    show_error (_("Can't Open"), LatexParser.error_message (e));
                 }
             }
             string page = (d.lookup_value ("page", VariantType.STRING) ?? new Variant.string ("")).get_string ();
@@ -696,7 +696,7 @@ namespace Singularity.Apps.Formula {
                 return;
             }
             var dlg = new ConfirmDialog (app, _("Save Changes?"), "dialog-warning",
-                _("Your changes will be lost if you do not save them."),
+                _("Unsaved changes will be lost."),
                 _("Discard"), ConfirmDialog.ActionStyle.DESTRUCTIVE);
             dlg.set_secondary (_("Save"), ConfirmDialog.ActionStyle.SUGGESTED);
             dlg.transient_for = this;
@@ -769,7 +769,7 @@ namespace Singularity.Apps.Formula {
                 update_title ();
                 return true;
             } catch (Error e) {
-                show_error (_("Could Not Save"), e.message);
+                show_error (_("Can't Save"), e.message);
                 return false;
             }
         }
@@ -819,7 +819,7 @@ namespace Singularity.Apps.Formula {
                 app.history.add (doc.to_latex ());
                 add_toast (new Toast (_("Exported \"%s\"").printf (file.get_basename ())));
             } catch (Error e) {
-                if (!(e is Sit.DialogError.DISMISSED) && !(e is IOError.CANCELLED)) show_error (_("Could Not Export"), e.message);
+                if (!(e is Sit.DialogError.DISMISSED) && !(e is IOError.CANCELLED)) show_error (_("Can't Export"), e.message);
             }
         }
 
@@ -1088,7 +1088,7 @@ namespace Singularity.Apps.Formula {
                 close_confirmed = true;
                 app.quit ();
             } catch (Error e) {
-                show_error (_("Could Not Insert"), e.message);
+                show_error (_("Can't Insert"), e.message);
             }
         }
 
@@ -1130,7 +1130,7 @@ namespace Singularity.Apps.Formula {
                 try {
                     load_document (FormulaDoc.parse_linear (latex, LinearSyntax.LATEX));
                 } catch (ParseError e) {
-                    show_error (_("Could Not Insert"), LatexParser.error_message (e));
+                    show_error (_("Can't Insert"), LatexParser.error_message (e));
                 }
                 return;
             }
@@ -1189,7 +1189,7 @@ namespace Singularity.Apps.Formula {
                 argv += text;
                 speaker = new Subprocess.newv (argv, SubprocessFlags.STDOUT_SILENCE | SubprocessFlags.STDERR_SILENCE);
             } catch (Error e) {
-                add_toast (new Toast (_("Could not start speech: %s").printf (e.message)));
+                add_toast (new Toast (_("Can't start speech: %s").printf (e.message)));
             }
         }
 
@@ -1254,7 +1254,7 @@ namespace Singularity.Apps.Formula {
                     g.save ();
                     add_toast (new Toast (_("Saved to the gallery")));
                 } catch (Error e) {
-                    show_error (_("Could Not Save"), e.message);
+                    show_error (_("Can't Save"), e.message);
                 }
             });
             dlg.present ();
