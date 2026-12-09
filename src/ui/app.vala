@@ -83,7 +83,7 @@ namespace Singularity.Apps.Formula {
             about_license = _("GNU General Public License, version 3 only");
             var provider = new CssProvider ();
             provider.load_from_string (CSS);
-            StyleContext.add_provider_for_display (Gdk.Display.get_default (), provider, STYLE_PROVIDER_PRIORITY_USER + 1);
+            StyleContext.add_provider_for_display (Sit.Display.get_default (), provider, STYLE_PROVIDER_PRIORITY_USER + 1);
             FormulaIntents.install (this);
             var new_action = new SimpleAction ("new", null);
             new_action.activate.connect (() => {
@@ -531,7 +531,7 @@ namespace Singularity.Apps.Formula {
         string locale_dir = "/usr/share/locale";
         try {
             string exe = FileUtils.read_link ("/proc/self/exe");
-            locale_dir = Path.build_filename (Path.get_dirname (Path.get_dirname (exe)), "share", "locale");
+            locale_dir = GLib.Path.build_filename (GLib.Path.get_dirname (GLib.Path.get_dirname (exe)), "share", "locale");
         } catch (Error e) {
         }
         Intl.bindtextdomain ("singularity-formula", locale_dir);

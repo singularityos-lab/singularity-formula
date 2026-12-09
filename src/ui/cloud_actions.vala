@@ -24,7 +24,7 @@ namespace Singularity.Apps.Formula {
         public static void save_document (FormulaWindow window) {
             var doc = window.doc;
             if (doc == null) return;
-            string name = doc.path != null ? Path.get_basename (doc.path) : _("Formula") + ".mml";
+            string name = doc.path != null ? GLib.Path.get_basename (doc.path) : _("Formula") + ".mml";
             var kind = FileKind.for_path (name);
             if (kind != FileKind.MATHML && kind != FileKind.ODF && kind != FileKind.LATEX) {
                 int dot = name.last_index_of (".");
@@ -41,7 +41,7 @@ namespace Singularity.Apps.Formula {
                 window.add_toast (new Toast (e.message));
                 return;
             }
-            var source = GLib.File.new_for_path (Path.build_filename (dir, name));
+            var source = GLib.File.new_for_path (GLib.Path.build_filename (dir, name));
             try {
                 window.write_to (source.get_path ());
             } catch (Error e) {

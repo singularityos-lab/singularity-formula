@@ -328,7 +328,7 @@ namespace Singularity.Apps.Formula {
                 b.clicked.connect (() => chosen (item));
                 string id = e.id;
                 var rc = new GestureClick ();
-                rc.button = Gdk.BUTTON_SECONDARY;
+                rc.button = Sit.BUTTON_SECONDARY;
                 rc.pressed.connect ((n, x, y) => {
                     var menu = new ContextMenu (b);
                     menu.add_item (_("Insert"), "list-add-symbolic", () => chosen (item));

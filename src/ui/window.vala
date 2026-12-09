@@ -61,9 +61,9 @@ namespace Singularity.Apps.Formula {
             close_request.connect (on_close_request);
             app.history.changed.connect (fill_history);
 
-            var drop = new DropTarget (typeof (Gdk.FileList), Gdk.DragAction.COPY);
+            var drop = new DropTarget (typeof (Sit.FileList), Sit.DragAction.COPY);
             drop.drop.connect ((value, x, y) => {
-                var list = (Gdk.FileList) value.get_boxed ();
+                var list = (Sit.FileList) value.get_boxed ();
                 foreach (var file in list.get_files ()) {
                     app.open_file (file, this);
                     break;
@@ -238,7 +238,7 @@ namespace Singularity.Apps.Formula {
                 string l = latex;
                 b.clicked.connect (() => insert_latex (l));
                 var rc = new GestureClick ();
-                rc.button = Gdk.BUTTON_SECONDARY;
+                rc.button = Sit.BUTTON_SECONDARY;
                 rc.pressed.connect ((n, x, y) => {
                     var menu = new ContextMenu (b);
                     menu.add_item (_("Insert"), "list-add-symbolic", () => insert_latex (l));
@@ -314,7 +314,7 @@ namespace Singularity.Apps.Formula {
         private void anchor_menu (ContextMenu menu, Widget bubble) {
             Graphene.Rect bounds;
             if (bubble.compute_bounds (content_stack, out bounds)) {
-                var rect = Gdk.Rectangle ();
+                var rect = Sit.Rectangle ();
                 rect.x = (int) bounds.origin.x;
                 rect.y = (int) bounds.origin.y;
                 rect.width = (int) bounds.size.width;
@@ -506,7 +506,7 @@ namespace Singularity.Apps.Formula {
 
         private void show_canvas_menu (double x, double y) {
             var menu = new ContextMenu (canvas);
-            var rect = Gdk.Rectangle ();
+            var rect = Sit.Rectangle ();
             rect.x = (int) x;
             rect.y = (int) y;
             rect.width = 1;
@@ -665,7 +665,7 @@ namespace Singularity.Apps.Formula {
 
         private void update_title () {
             if (doc == null) return;
-            string name = doc.path != null ? Path.get_basename (doc.path) : _("Untitled Formula");
+            string name = doc.path != null ? GLib.Path.get_basename (doc.path) : _("Untitled Formula");
             set_title ((doc.modified ? "* " : "") + name);
             sync_share ();
             if (undo_bubble != null && editor != null) {
@@ -740,7 +740,7 @@ namespace Singularity.Apps.Formula {
             if (target == null) {
                 var dialog = new FileDialog ();
                 dialog.title = _("Save Formula");
-                string base_name = doc.path != null ? Path.get_basename (doc.path) : _("Formula") + ".mml";
+                string base_name = doc.path != null ? GLib.Path.get_basename (doc.path) : _("Formula") + ".mml";
                 dialog.initial_name = base_name;
                 var filters = new GLib.ListStore (typeof (FileFilter));
                 filters.append (filter (_("MathML (.mml)"), { "mml", "mathml" }));
@@ -797,7 +797,7 @@ namespace Singularity.Apps.Formula {
             if (doc == null) return;
             var dialog = new FileDialog ();
             dialog.title = _("Export Formula");
-            string base_name = doc.path != null ? Path.get_basename (doc.path) : _("Formula");
+            string base_name = doc.path != null ? GLib.Path.get_basename (doc.path) : _("Formula");
             int dot = base_name.last_index_of (".");
             if (dot > 0) base_name = base_name.substring (0, dot);
             dialog.initial_name = base_name + "." + ext;
@@ -838,22 +838,22 @@ namespace Singularity.Apps.Formula {
             return doc;
         }
 
-        private Gdk.ContentProvider provider_for (FormulaDoc d, bool image, bool mathml, bool latex, bool um) {
-            Gdk.ContentProvider[] parts = {};
+        private Sit.ContentProvider provider_for (FormulaDoc d, bool image, bool mathml, bool latex, bool um) {
+            Sit.ContentProvider[] parts = {};
             if (mathml) {
                 var mml = d.to_mathml (false, true);
-                parts += new Gdk.ContentProvider.for_bytes ("application/mathml+xml", new Bytes (mml.data));
-                parts += new Gdk.ContentProvider.for_bytes ("application/mathml-presentation+xml", new Bytes (mml.data));
-                parts += new Gdk.ContentProvider.for_bytes ("text/mathml", new Bytes (mml.data));
-                parts += new Gdk.ContentProvider.for_bytes ("MathML", new Bytes (mml.data));
-                parts += new Gdk.ContentProvider.for_bytes (Singularity.Equations.Equation.OMML_MIME, new Bytes (WordFormat.omml_of (d).data));
-                parts += new Gdk.ContentProvider.for_bytes ("text/html", new Bytes (WordFormat.clipboard_html (d).data));
+                parts += new Sit.ContentProvider.for_bytes ("application/mathml+xml", new Bytes (mml.data));
+                parts += new Sit.ContentProvider.for_bytes ("application/mathml-presentation+xml", new Bytes (mml.data));
+                parts += new Sit.ContentProvider.for_bytes ("text/mathml", new Bytes (mml.data));
+                parts += new Sit.ContentProvider.for_bytes ("MathML", new Bytes (mml.data));
+                parts += new Sit.ContentProvider.for_bytes (Singularity.Equations.Equation.OMML_MIME, new Bytes (WordFormat.omml_of (d).data));
+                parts += new Sit.ContentProvider.for_bytes ("text/html", new Bytes (WordFormat.clipboard_html (d).data));
             }
             if (image) {
                 double scale = app.settings != null ? (double) app.settings.get_int ("export-scale") : 2.0;
                 var ex = new Exporter (d, font (), export_size ());
-                parts += new Gdk.ContentProvider.for_bytes ("image/png", new Bytes (ex.png_bytes (scale)));
-                parts += new Gdk.ContentProvider.for_bytes ("image/svg+xml", new Bytes (ex.svg_bytes ()));
+                parts += new Sit.ContentProvider.for_bytes ("image/png", new Bytes (ex.png_bytes (scale)));
+                parts += new Sit.ContentProvider.for_bytes ("image/svg+xml", new Bytes (ex.svg_bytes ()));
             }
             string text;
             if (latex) text = d.to_latex ();
@@ -862,8 +862,8 @@ namespace Singularity.Apps.Formula {
             else text = d.to_latex ();
             var val = GLib.Value (typeof (string));
             val.set_string (text);
-            parts += new Gdk.ContentProvider.for_value (val);
-            return new Gdk.ContentProvider.union (parts);
+            parts += new Sit.ContentProvider.for_value (val);
+            return new Sit.ContentProvider.union (parts);
         }
 
         private void copy_as (bool image, bool mathml, bool latex, bool um, string message) {
@@ -1140,7 +1140,7 @@ namespace Singularity.Apps.Formula {
 
         private async void print_formula () {
             if (doc == null) return;
-            string name = doc.path != null ? Path.get_basename (doc.path) : _("Formula");
+            string name = doc.path != null ? GLib.Path.get_basename (doc.path) : _("Formula");
             var source = new FormulaPrintSource (doc, name);
             yield Singularity.Print.run_source (this, source);
         }
@@ -1152,12 +1152,12 @@ namespace Singularity.Apps.Formula {
             var eq = new Singularity.Equations.Equation.from_mathml (d.to_mathml (false, true));
             eq.display = d.display;
             eq.justification = d.justification;
-            Gdk.ContentProvider[] parts = {};
+            Sit.ContentProvider[] parts = {};
             parts += eq.content_provider ();
             double scale = app.settings != null ? (double) app.settings.get_int ("export-scale") : 2.0;
             var ex = new Exporter (d, font (), export_size ());
-            parts += new Gdk.ContentProvider.for_bytes ("image/png", new Bytes (ex.png_bytes (scale)));
-            get_clipboard ().set_content (new Gdk.ContentProvider.union (parts));
+            parts += new Sit.ContentProvider.for_bytes ("image/png", new Bytes (ex.png_bytes (scale)));
+            get_clipboard ().set_content (new Sit.ContentProvider.union (parts));
             app.history.add (d.to_latex ());
             add_toast (new Toast (_("Copied as a Word equation")));
         }
@@ -1185,7 +1185,7 @@ namespace Singularity.Apps.Formula {
             try {
                 if (speaker != null) speaker.force_exit ();
                 string[] argv = { prog };
-                if (Path.get_basename (prog) == "spd-say") argv += "--wait";
+                if (GLib.Path.get_basename (prog) == "spd-say") argv += "--wait";
                 argv += text;
                 speaker = new Subprocess.newv (argv, SubprocessFlags.STDOUT_SILENCE | SubprocessFlags.STDERR_SILENCE);
             } catch (Error e) {

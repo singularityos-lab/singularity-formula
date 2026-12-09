@@ -80,7 +80,7 @@ namespace Singularity.Apps.Formula {
             }
             cr.stroke ();
             if (mode == InkMode.CORRECT && parser != null) {
-                var ac = Gdk.RGBA ();
+                var ac = Sit.RGBA ();
                 ac.parse ("#3584e4");
                 foreach (var sym in parser.symbols) {
                     cr.set_source_rgba (ac.red, ac.green, ac.blue, 0.14);
@@ -237,7 +237,7 @@ namespace Singularity.Apps.Formula {
 
         private void correct_symbol (InkSymbol sym, double x, double y) {
             var menu = new ContextMenu (canvas);
-            var rect = Gdk.Rectangle ();
+            var rect = Sit.Rectangle ();
             rect.x = (int) x;
             rect.y = (int) y;
             rect.width = 1;

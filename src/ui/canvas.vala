@@ -78,7 +78,7 @@ namespace Singularity.Apps.Formula {
             click.pressed.connect ((n, x, y) => {
                 grab_focus ();
                 uint button = click.get_current_button ();
-                if (button == Gdk.BUTTON_SECONDARY) {
+                if (button == Sit.BUTTON_SECONDARY) {
                     if (!editor.has_selection) place_caret (x, y, false);
                     Timeout.add (60, () => {
                         context_menu (x, y);
@@ -87,7 +87,7 @@ namespace Singularity.Apps.Formula {
                     return;
                 }
                 var state = click.get_current_event_state ();
-                bool extend = (state & Gdk.ModifierType.SHIFT_MASK) != 0;
+                bool extend = (state & Sit.ModifierType.SHIFT_MASK) != 0;
                 place_caret (x, y, extend);
                 if (n == 2) select_word_at_caret ();
                 if (n == 3) editor.select_all ();
@@ -106,12 +106,12 @@ namespace Singularity.Apps.Formula {
             var scroll = new EventControllerScroll (EventControllerScrollFlags.VERTICAL);
             scroll.scroll.connect ((dx, dy) => {
                 var st = scroll.get_current_event_state ();
-                if ((st & Gdk.ModifierType.CONTROL_MASK) == 0) return false;
+                if ((st & Sit.ModifierType.CONTROL_MASK) == 0) return false;
                 zoom_to (zoom * (dy < 0 ? 1.1 : 1 / 1.1));
                 return true;
             });
             add_controller (scroll);
-            blink_setting_id = get_settings ().notify["gtk-cursor-blink"].connect (() => {
+            blink_setting_id = get_settings ().notify["sit-cursor-blink"].connect (() => {
                 restart_blink ();
                 queue_draw ();
             });
@@ -217,7 +217,7 @@ namespace Singularity.Apps.Formula {
             caret_on = true;
             if (blink_id != 0) Source.remove (blink_id);
             blink_id = 0;
-            if (!get_settings ().gtk_cursor_blink) return;
+            if (!get_settings ().sit_cursor_blink) return;
             blink_id = Timeout.add (530, () => {
                 caret_on = !caret_on;
                 if (has_focus) queue_draw ();
@@ -266,8 +266,8 @@ namespace Singularity.Apps.Formula {
             geom = Geometry.compute (layout.box, ox, oy);
         }
 
-        private Gdk.RGBA accent () {
-            Gdk.RGBA c;
+        private Sit.RGBA accent () {
+            Sit.RGBA c;
             var ctx = get_style_context ();
             if (!ctx.lookup_color ("accent_color", out c) && !ctx.lookup_color ("accent_bg_color", out c)) c.parse ("#3584e4");
             return c;
@@ -403,48 +403,48 @@ namespace Singularity.Apps.Formula {
             editor.set_caret (best.row, Geometry.nearest_caret (best, cx));
         }
 
-        private bool on_key (uint keyval, uint keycode, Gdk.ModifierType state) {
-            bool shift = (state & Gdk.ModifierType.SHIFT_MASK) != 0;
-            bool ctrl = (state & Gdk.ModifierType.CONTROL_MASK) != 0;
+        private bool on_key (uint keyval, uint keycode, Sit.ModifierType state) {
+            bool shift = (state & Sit.ModifierType.SHIFT_MASK) != 0;
+            bool ctrl = (state & Sit.ModifierType.CONTROL_MASK) != 0;
             restart_blink ();
             switch (keyval) {
-                case Gdk.Key.Left:
-                case Gdk.Key.KP_Left:
+                case Sit.Key.Left:
+                case Sit.Key.KP_Left:
                     editor.move_left (shift);
                     return true;
-                case Gdk.Key.Right:
-                case Gdk.Key.KP_Right:
+                case Sit.Key.Right:
+                case Sit.Key.KP_Right:
                     editor.move_right (shift);
                     return true;
-                case Gdk.Key.Up:
-                case Gdk.Key.KP_Up:
+                case Sit.Key.Up:
+                case Sit.Key.KP_Up:
                     vertical (true);
                     return true;
-                case Gdk.Key.Down:
-                case Gdk.Key.KP_Down:
+                case Sit.Key.Down:
+                case Sit.Key.KP_Down:
                     vertical (false);
                     return true;
-                case Gdk.Key.Home:
+                case Sit.Key.Home:
                     editor.home (shift);
                     return true;
-                case Gdk.Key.End:
+                case Sit.Key.End:
                     editor.end (shift);
                     return true;
-                case Gdk.Key.Tab:
+                case Sit.Key.Tab:
                     editor.next_slot (false);
                     return true;
-                case Gdk.Key.ISO_Left_Tab:
+                case Sit.Key.ISO_Left_Tab:
                     editor.next_slot (true);
                     return true;
-                case Gdk.Key.BackSpace:
+                case Sit.Key.BackSpace:
                     editor.backspace ();
                     return true;
-                case Gdk.Key.Delete:
-                case Gdk.Key.KP_Delete:
+                case Sit.Key.Delete:
+                case Sit.Key.KP_Delete:
                     editor.delete_forward ();
                     return true;
-                case Gdk.Key.Return:
-                case Gdk.Key.KP_Enter:
+                case Sit.Key.Return:
+                case Sit.Key.KP_Enter:
                     if (ctrl) return false;
                     if (editor.pending != null) {
                         editor.finish_pending ();
@@ -452,7 +452,7 @@ namespace Singularity.Apps.Formula {
                     }
                     editor.new_line ();
                     return true;
-                case Gdk.Key.Escape:
+                case Sit.Key.Escape:
                     if (editor.pending != null) {
                         editor.pending = null;
                         editor.moved ();
@@ -469,8 +469,8 @@ namespace Singularity.Apps.Formula {
             }
         }
 
-        public bool caret_rect (out Gdk.Rectangle rect) {
-            rect = Gdk.Rectangle ();
+        public bool caret_rect (out Sit.Rectangle rect) {
+            rect = Sit.Rectangle ();
             if (geom == null) return false;
             var rg = geom.rows[editor.row];
             if (rg == null) return false;
