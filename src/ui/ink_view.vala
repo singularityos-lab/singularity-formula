@@ -1,4 +1,4 @@
-using Gtk;
+using Sit;
 using Singularity.Widgets;
 
 namespace Singularity.Apps.Formula {
@@ -265,7 +265,7 @@ namespace Singularity.Apps.Formula {
         }
 
         private void other_symbol (InkSymbol sym) {
-            var win = get_root () as Gtk.Window;
+            var win = get_root () as Sit.Window;
             var dlg = new AppDialog (win != null ? win.application : null, true);
             dlg.set_title (_("Correct Symbol"));
             dlg.transient_for = win;

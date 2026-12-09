@@ -24,7 +24,7 @@ math_dep    = cc.find_library('m')
 core_deps = [gee_dep, gio_dep, xml_dep, zlib_dep, cairo_dep, cairoft_dep, hb_dep, ft_dep, fc_dep, math_dep]
 core_args = ['--pkg', 'zlib']
 
-gtk_dep = dependency('gtk4')
+gtk_dep = dependency('sit-1')
 libsingularity_dep = dependency('singularity-1.0',
   fallback: ['libsingularity', 'libsingularity_dep']
 )
