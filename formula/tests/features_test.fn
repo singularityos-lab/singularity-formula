@@ -2,6 +2,7 @@ package formula
 
 import sinty.cells
 import sinty.equations
+import sinty.mathobjects
 import sinty.numeric
 import sinty.values
 import std.format
@@ -183,7 +184,7 @@ fn featuresTestNumbering() void {
 
 fn featuresTestAutocorrect() void {
     const path = values.JoinPath([values.TemporaryDirectory(), "formula-ac-" + format.U32(values.RandomUint()) + ".json"])
-    const ac = equations.NewAutoCorrect(path)
+    const ac = mathobjects.NewAutoCorrect(path)
     ac.SetEntry("\\RR", "ℝ")
     ac.SetEntry("\\qf", "x=(-b±√(b^2-4ac))/2a")
     ac.AddFunction("Tr")
@@ -209,7 +210,7 @@ fn featuresTestAutocorrect() void {
     Check(ed5.Doc().Root().Size() == 1 && ed5.Doc().Root().Get(0).AsToken().Text() == "Tr", "typed user function merges into one name")
     ac.RemoveFunction("sin")
     Check(!SymbolsIsFunction("sin"), "removed function is no longer recognized")
-    SetSymbolsAutocorrect(equations.AutoCorrect { Path = "" Enabled = false ReplaceOutsideMath = false })
+    SetSymbolsAutocorrect(mathobjects.NoAutoCorrect())
     discard values.RemoveFile(path)
 }
 
