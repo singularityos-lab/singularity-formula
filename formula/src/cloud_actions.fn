@@ -147,7 +147,7 @@ fn CloudActionsSyncBack(window sinty.AppWindow, file platform.File) void {
 fn CloudActionsAccountName(file platform.File) String {
     match services.CloudFileFor(cells.OrEmpty(file.GetPath())) {
         Some(cloud): {
-            match services.DefaultAccountsManager().GetAccount(cloud.AccountId) {
+            match sinty.AccountsManagerDefault().GetAccount(cloud.AccountId) {
                 Some(account): { return account.DisplayName() }
                 None: {}
             }

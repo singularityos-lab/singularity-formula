@@ -174,19 +174,14 @@ fn formulaPrintSourceFields() formulaPrintSourceData {
 
 fn freshFormulaPrintSource(title String) FormulaPrintSource {
     const cell = cells.NewCell(formulaPrintSourceFields())
+    const base = printing.FreshPageSource()
+    base.SetTitle(title)
     const paged = cell.Clone()
+    base.RoutePaginate(fn(node printing.PageSource, format printing.PageFormat) Result<i32, values.Fault> capture($paged) { FormulaPrintSource { native = node.Clone() cell = paged.Clone() }.Paginate(format) })
     const painted = cell.Clone()
-    const base = printing.NewCallbackSource(title, printing.NewPaginateFunc(fn(format printing.PageFormat) i32 capture($paged) {
-        const source = FormulaPrintSource { native = printing.NoPageSource() cell = paged.Clone() }
-        match source.Paginate(format) {
-            Ok(pages): pages
-            Err(_): 0
-        }
-    }), printing.NewRenderPageFunc(fn(cr sit.Canvas, page i32, _format printing.PageFormat) void capture($painted) {
-        const source = FormulaPrintSource { native = printing.NoPageSource() cell = painted.Clone() }
-        source.RenderPage(cr, page)
-    }))
-    FormulaPrintSource { native = base.base.Clone() cell = cell }
+    base.RouteRenderPage(fn(node printing.PageSource, cr sit.Canvas, page i32) void capture($painted) { FormulaPrintSource { native = node.Clone() cell = painted.Clone() }.RenderPage(cr, page) })
+    base.RouteCanReflow(fn(_node printing.PageSource) bool { true })
+    FormulaPrintSource { native = base cell = cell }
 }
 
 fn NewFormulaPrintSource(doc FormulaDoc, title String) FormulaPrintSource {
