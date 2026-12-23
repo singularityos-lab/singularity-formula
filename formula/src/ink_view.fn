@@ -1,0 +1,572 @@
+package formula
+
+import sinty
+import sinty.cells
+import sinty.equations
+import sinty.i18n
+import sinty.values
+import sit
+import std.text as strings
+
+struct inkCanvasSymbolClicked {
+    sym InkSymbol
+    x f64
+    y f64
+}
+
+enum InkMode {
+    Write
+    Erase
+    Correct
+}
+
+methods InkMode {
+    fn Value(self) i32 {
+        match self {
+            Write: 0
+            Erase: 1
+            Correct: 2
+        }
+    }
+}
+
+/// Returns the value with a number, or the first one.
+fn InkModeOf(value i32) InkMode {
+    if value == 1 return InkMode.Erase
+    if value == 2 return InkMode.Correct
+    InkMode.Write
+}
+
+struct inkCanvasData {
+    drawing InkDrawing
+    parser InkParser
+    mode InkMode
+    current InkStroke
+    strokeFinishedEvent cells.Signal<bool>
+    symbolClickedEvent cells.Signal<inkCanvasSymbolClicked>
+}
+
+struct InkCanvas implements cells.Handle<InkCanvas> {
+    base sit.WidgetRef
+    cell cells.Cell<inkCanvasData>
+
+    fn Clone(self) InkCanvas { InkCanvas { base = self.base cell = self.cell.Clone() } }
+
+    fn Same(self, other InkCanvas) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Drawing(self) InkDrawing { cells.Read(self.cell, fn(data inkCanvasData) InkDrawing { data.drawing.Clone() }) }
+
+    fn SetDrawing(self, value InkDrawing) void { self.cell.Edit(fn(&data inkCanvasData) void capture(value) { data.drawing = value.Clone() }) }
+
+    fn Parser(self) InkParser { cells.Read(self.cell, fn(data inkCanvasData) InkParser { data.parser.Clone() }) }
+
+    fn SetParser(self, value InkParser) void { self.cell.Edit(fn(&data inkCanvasData) void capture(value) { data.parser = value.Clone() }) }
+
+    fn Mode(self) InkMode { cells.Read(self.cell, fn(data inkCanvasData) InkMode { data.mode }) }
+
+    fn SetMode(self, value InkMode) void { self.cell.Edit(fn(&data inkCanvasData) void capture(value) { data.mode = value }) }
+
+    fn Current(self) InkStroke { cells.Read(self.cell, fn(data inkCanvasData) InkStroke { data.current.Clone() }) }
+
+    fn SetCurrent(self, value InkStroke) void { self.cell.Edit(fn(&data inkCanvasData) void capture(value) { data.current = value.Clone() }) }
+
+    fn OnStrokeFinished(self, $handler fn() void) u64 { cells.Read(self.cell, fn(data inkCanvasData) cells.Signal<bool> { data.strokeFinishedEvent.Clone() }).Connect(fn(_value bool) void capture($handler) { handler() }) }
+
+    fn EmitStrokeFinished(self) void { cells.Read(self.cell, fn(data inkCanvasData) cells.Signal<bool> { data.strokeFinishedEvent.Clone() }).Emit(true) }
+
+    fn ForgetStrokeFinished(self, id u64) void { cells.Read(self.cell, fn(data inkCanvasData) cells.Signal<bool> { data.strokeFinishedEvent.Clone() }).Disconnect(id) }
+
+    fn OnSymbolClicked(self, $handler fn(InkSymbol, f64, f64) void) u64 { cells.Read(self.cell, fn(data inkCanvasData) cells.Signal<inkCanvasSymbolClicked> { data.symbolClickedEvent.Clone() }).Connect(fn(value inkCanvasSymbolClicked) void capture($handler) { handler(value.sym, value.x, value.y) }) }
+
+    fn EmitSymbolClicked(self, sym InkSymbol, x f64, y f64) void { cells.Read(self.cell, fn(data inkCanvasData) cells.Signal<inkCanvasSymbolClicked> { data.symbolClickedEvent.Clone() }).Emit(inkCanvasSymbolClicked { sym = sym.Clone() x = x y = y }) }
+
+    fn ForgetSymbolClicked(self, id u64) void { cells.Read(self.cell, fn(data inkCanvasData) cells.Signal<inkCanvasSymbolClicked> { data.symbolClickedEvent.Clone() }).Disconnect(id) }
+
+    fn DisconnectHandler(self, id u64) void {
+        cells.Read(self.cell, fn(data inkCanvasData) cells.Signal<bool> { data.strokeFinishedEvent.Clone() }).Disconnect(id)
+        cells.Read(self.cell, fn(data inkCanvasData) cells.Signal<inkCanvasSymbolClicked> { data.symbolClickedEvent.Clone() }).Disconnect(id)
+    }
+
+    fn Snapshot(self, snap sit.Snapshot, width i32, height i32) void {
+        const owner = self.Clone()
+        snap.AppendCairo(0.0, 0.0, f64.From(width), f64.From(height), fn(cr sit.Canvas) void capture($owner) { owner.Draw(cr) })
+    }
+
+    fn Draw(self, cr sit.Canvas) void {
+        const w = self.base.GetWidth()
+        const h = self.base.GetHeight()
+        const fg = self.base.GetColor()
+        cr.SetSourceRgba(fg.Red, fg.Green, fg.Blue, 0.12)
+        cr.SetLineWidth(1.0)
+        var gy = 48.0
+        while gy < f64.From(h) {
+            cr.MoveTo(12.0, gy + 0.5)
+            cr.LineTo(f64.From(w - 12), gy + 0.5)
+            gy = gy + 48.0
+        }
+        cr.Stroke()
+        if self.Mode() == InkMode.Correct && !self.Parser().IsNull() {
+            const ac = values.ValueOr<sit.Rgba>(sit.ParseRgba("#3584e4"), sit.Rgba { Red = 0.0 Green = 0.0 Blue = 0.0 Alpha = 0.0 })
+            for sym in self.Parser().Symbols().Items() {
+                cr.SetSourceRgba(ac.Red, ac.Green, ac.Blue, 0.14)
+                RendererRounded(cr, sym.Box().X0() - 5.0, sym.Box().Y0() - 5.0, sym.Box().Width() + 10.0, sym.Box().Height() + 10.0, 6.0)
+                cr.Fill()
+                const pl = self.base.CreatePangoLayout(sym.Symbol())
+                cr.SetSourceRgba(ac.Red, ac.Green, ac.Blue, 1.0)
+                cr.MoveTo(sym.Box().X0() - 4.0, sym.Box().Y1() + 6.0)
+                pl.Show(cr)
+            }
+        }
+        cr.SetSourceRgba(fg.Red, fg.Green, fg.Blue, fg.Alpha)
+        cr.SetLineWidth(2.6)
+        cr.SetLineCap(sit.LineCap.Round)
+        cr.SetLineJoin(sit.LineJoin.Round)
+        for s in self.Drawing().Strokes().Items() {
+            InkCanvasDrawStroke(cr, s)
+        }
+        if !self.Current().IsNull() {
+            InkCanvasDrawStroke(cr, self.Current())
+        }
+        if self.Drawing().IsEmpty() && self.Current().IsNull() {
+            const pl = self.base.CreatePangoLayout(i18n.Tr("Write an equation here with a pen, a touch screen or the mouse"))
+            var pw = 0
+            var ph = 0
+            const size = pl.PixelSize()
+            pw = size.Width
+            ph = size.Height
+            cr.SetSourceRgba(fg.Red, fg.Green, fg.Blue, 0.45)
+            cr.MoveTo(f64.From(w - pw) / 2.0, f64.From(h - ph) / 2.0)
+            pl.Show(cr)
+        }
+    }
+}
+
+fn NoInkCanvas() InkCanvas { InkCanvas { base = sit.NoWidget() cell = cells.NullCell<inkCanvasData>() } }
+
+fn inkCanvasFields() inkCanvasData {
+
+    inkCanvasData {
+        drawing = NewInkDrawing()
+        parser = NoInkParser()
+        mode = InkMode.Write
+        current = NoInkStroke()
+        strokeFinishedEvent = cells.NewSignal<bool>()
+        symbolClickedEvent = cells.NewSignal<inkCanvasSymbolClicked>()
+    }
+}
+
+fn freshInkCanvas() InkCanvas {
+    const custom = sit.NewCustomWidget("widget")
+    const made = InkCanvas { base = custom.AsWidget() cell = cells.NewCell(inkCanvasFields()) }
+    const painter = made.Clone()
+    custom.OnDraw(fn(snapshot sit.Snapshot, width i32, height i32) void capture($painter) { painter.Snapshot(snapshot, width, height) })
+    made
+}
+
+fn NewInkCanvas() InkCanvas {
+    const made = freshInkCanvas()
+    made.base.SetAccessibleRole(sit.AccessibleRole.Img)
+    made.base.SetHexpand(true)
+    made.base.SetVexpand(true)
+    made.base.SetFocusable(true)
+    made.base.AddCssClass("formula-ink")
+    made.base.UpdateProperty(sit.AccessibleProperty.Label, sit.AccessibleString(i18n.Tr("Handwriting area")))
+    const drag = sit.NewGestureDrag()
+    drag.SetButton(0)
+    const owner = made.Clone()
+    discard drag.OnDragBegin(fn(x f64, y f64) void capture($owner) {
+        discard owner.base.GrabFocus()
+        if owner.Mode() == InkMode.Write {
+            owner.SetCurrent(NewInkStroke())
+            owner.Current().Add(x, y)
+            owner.base.QueueDraw()
+        } else {
+            if owner.Mode() == InkMode.Erase {
+                if owner.Drawing().EraseAt(x, y, 10.0) {
+                    owner.EmitStrokeFinished()
+                }
+                owner.base.QueueDraw()
+            } else {
+                if !owner.Parser().IsNull() {
+                    const sym = owner.Parser().SymbolAt(x, y)
+                    if !sym.IsNull() {
+                        owner.EmitSymbolClicked(sym, x, y)
+                    }
+                }
+            }
+        }
+    })
+    const owner2 = made.Clone()
+    discard drag.OnDragUpdate(fn(dx f64, dy f64) void capture(drag, $owner2) {
+        var sx = 0.0
+        var sy = 0.0
+        const found = drag.GetStartPoint()
+        match found {
+            Some(place): {
+                sx = place[0]
+                sy = place[1]
+            }
+            None: {}
+        }
+        discard (!found.IsNone())
+        if owner2.Mode() == InkMode.Write && !owner2.Current().IsNull() {
+            owner2.Current().Add(sx + dx, sy + dy)
+            owner2.base.QueueDraw()
+        } else {
+            if owner2.Mode() == InkMode.Erase {
+                if owner2.Drawing().EraseAt(sx + dx, sy + dy, 10.0) {
+                    owner2.EmitStrokeFinished()
+                }
+                owner2.base.QueueDraw()
+            }
+        }
+    })
+    const owner3 = made.Clone()
+    discard drag.OnDragEnd(fn(dx f64, dy f64) void capture($owner3) {
+        if owner3.Mode() == InkMode.Write && !owner3.Current().IsNull() {
+            if owner3.Current().Points().Size() == 1 {
+                owner3.Current().Add(owner3.Current().Points().At(0).X + 0.5, owner3.Current().Points().At(0).Y + 0.5)
+            }
+            owner3.Drawing().Add(owner3.Current())
+            owner3.SetCurrent(NoInkStroke())
+            owner3.EmitStrokeFinished()
+            owner3.base.QueueDraw()
+        }
+    })
+    made.base.AddController(drag)
+    const owner4 = made.Clone()
+    discard made.Drawing().OnChanged(fn() void capture($owner4) {
+        owner4.base.QueueDraw()
+    })
+    made
+}
+
+fn InkCanvasDrawStroke(cr sit.Canvas, s InkStroke) void {
+    if s.Points().Size() == 0 return
+    cr.MoveTo(s.Points().At(0).X, s.Points().At(0).Y)
+    for i in range(1, s.Points().Size(), 1) {
+        cr.LineTo(s.Points().At(i).X, s.Points().At(i).Y)
+    }
+    cr.Stroke()
+}
+
+struct inkPageData {
+    canvas InkCanvas
+    parser InkParser
+    preview FormulaPreview
+    status Option<sit.Label>
+    recognizeId u32
+    latex String
+    modes sinty.Switcher
+    insertRequestedEvent cells.Signal<String>
+    cancelledEvent cells.Signal<bool>
+}
+
+struct InkPage implements cells.Handle<InkPage> {
+    native Option<sit.Box>
+    cell cells.Cell<inkPageData>
+
+    fn Clone(self) InkPage { InkPage { native = self.native cell = self.cell.Clone() } }
+
+    fn Same(self, other InkPage) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn base(self) sit.Box { values.Must(self.native) }
+
+    fn Canvas(self) InkCanvas { cells.Read(self.cell, fn(data inkPageData) InkCanvas { data.canvas.Clone() }) }
+
+    fn SetCanvas(self, value InkCanvas) void { self.cell.Edit(fn(&data inkPageData) void capture(value) { data.canvas = value.Clone() }) }
+
+    fn Parser(self) InkParser { cells.Read(self.cell, fn(data inkPageData) InkParser { data.parser.Clone() }) }
+
+    fn SetParser(self, value InkParser) void { self.cell.Edit(fn(&data inkPageData) void capture(value) { data.parser = value.Clone() }) }
+
+    fn Preview(self) FormulaPreview { cells.Read(self.cell, fn(data inkPageData) FormulaPreview { data.preview.Clone() }) }
+
+    fn SetPreview(self, value FormulaPreview) void { self.cell.Edit(fn(&data inkPageData) void capture(value) { data.preview = value.Clone() }) }
+
+    fn Status(self) sit.Label { cells.Read(self.cell, fn(data inkPageData) sit.Label { values.Must(data.status) }) }
+
+    fn SetStatus(self, value sit.Label) void { self.cell.Edit(fn(&data inkPageData) void capture(value) { data.status = .Some(value) }) }
+
+    fn RecognizeId(self) u32 { cells.Read(self.cell, fn(data inkPageData) u32 { data.recognizeId }) }
+
+    fn SetRecognizeId(self, value u32) void { self.cell.Edit(fn(&data inkPageData) void capture(value) { data.recognizeId = value }) }
+
+    fn Latex(self) String { cells.Read(self.cell, fn(data inkPageData) String { strings.Copy(data.latex) }) }
+
+    fn SetLatex(self, value String) void { self.cell.Edit(fn(&data inkPageData) void capture(value) { data.latex = strings.Copy(value) }) }
+
+    fn Modes(self) sinty.Switcher { cells.Read(self.cell, fn(data inkPageData) sinty.Switcher { data.modes.Clone() }) }
+
+    fn SetModes(self, value sinty.Switcher) void { self.cell.Edit(fn(&data inkPageData) void capture(value) { data.modes = value.Clone() }) }
+
+    fn OnInsertRequested(self, $handler fn(String) void) u64 { cells.Read(self.cell, fn(data inkPageData) cells.Signal<String> { data.insertRequestedEvent.Clone() }).Connect($handler) }
+
+    fn EmitInsertRequested(self, latex String) void { cells.Read(self.cell, fn(data inkPageData) cells.Signal<String> { data.insertRequestedEvent.Clone() }).Emit(latex) }
+
+    fn ForgetInsertRequested(self, id u64) void { cells.Read(self.cell, fn(data inkPageData) cells.Signal<String> { data.insertRequestedEvent.Clone() }).Disconnect(id) }
+
+    fn OnCancelled(self, $handler fn() void) u64 { cells.Read(self.cell, fn(data inkPageData) cells.Signal<bool> { data.cancelledEvent.Clone() }).Connect(fn(_value bool) void capture($handler) { handler() }) }
+
+    fn EmitCancelled(self) void { cells.Read(self.cell, fn(data inkPageData) cells.Signal<bool> { data.cancelledEvent.Clone() }).Emit(true) }
+
+    fn ForgetCancelled(self, id u64) void { cells.Read(self.cell, fn(data inkPageData) cells.Signal<bool> { data.cancelledEvent.Clone() }).Disconnect(id) }
+
+    fn DisconnectHandler(self, id u64) void {
+        cells.Read(self.cell, fn(data inkPageData) cells.Signal<String> { data.insertRequestedEvent.Clone() }).Disconnect(id)
+        cells.Read(self.cell, fn(data inkPageData) cells.Signal<bool> { data.cancelledEvent.Clone() }).Disconnect(id)
+    }
+
+    fn Reset(self) void {
+        self.Canvas().Drawing().Clear()
+        self.SetLatex("")
+        self.Modes().SetActive("write")
+        self.Canvas().SetMode(InkMode.Write)
+        self.Preview().ApplyDoc(NewFormulaDoc())
+        self.Status().SetLabel(i18n.Tr("The recognized equation appears here as you write."))
+    }
+
+    fn Schedule(self) void {
+        if self.RecognizeId() != 0 {
+            discard sit.RemoveSource(self.RecognizeId())
+        }
+        const owner = self.Clone()
+        self.SetRecognizeId(sit.AddTimeout(0, 250, fn() bool capture($owner) {
+            owner.SetRecognizeId(0)
+            owner.Recognize()
+            return false
+        }))
+    }
+
+    fn Recognize(self) void {
+        self.SetLatex(self.Parser().Recognize(self.Canvas().Drawing().Strokes()))
+        self.ShowResult()
+    }
+
+    fn ShowResult(self) void {
+        var failure Option<values.Fault> = .None
+        while true {
+            const got = FormulaDocParseLinear(self.Latex(), LinearSyntax.Latex) else fault {
+                failure = .Some(fault)
+                break
+            }
+            const d = got.Clone()
+            self.Preview().ApplyDoc(d)
+            const spoken = equations.DescribeMath(d.ToMathml(false, false, .None, "application/x-tex"))
+            self.Preview().base().UpdateProperty(sit.AccessibleProperty.Description, sit.AccessibleString(spoken))
+            self.Status().SetLabel(i18n.Tr("The recognized equation appears here as you write.") if self.Canvas().Drawing().IsEmpty() else i18n.Tr("Wrong symbol? Choose Select and Correct, then click it."))
+            break
+        }
+        match failure {
+            Some(raised): {
+                if raised.Matches("Singularity.Apps.Formula.ParseError") {
+                    const e = raised.Clone()
+                    self.Status().SetLabel(i18n.Tr("Keep writing: the equation is not complete yet."))
+                } else {
+                }
+            }
+            None: {}
+        }
+        self.Canvas().base.QueueDraw()
+    }
+
+    fn CorrectSymbol(self, sym InkSymbol, x f64, y f64) void {
+        const menu = sinty.NewContextMenu(self.Canvas().base)
+        var rect = sit.Rectangle { X = 0 Y = 0 Width = 0 Height = 0 }
+        rect.X = values.IntOfF64(x)
+        rect.Y = values.IntOfF64(y)
+        rect.Width = 1
+        rect.Height = 1
+        menu.Popover.SetPointingTo(.Some(rect))
+        for cand in sym.Candidates().Items() {
+            const s = cand.Symbol()
+            const owner = self.Clone()
+            const sym2 = sym.Clone()
+            const s2 = strings.Copy(s)
+            menu.AddItem(i18n.Fill1(i18n.Tr("%s (current)"), s) if s == sym.Symbol() else strings.Copy(s), "", fn() void capture($owner, $sym2, $s2) {
+                owner.ApplyCorrection(sym2, s2)
+            })
+        }
+        menu.AddSeparator()
+        const owner = self.Clone()
+        const sym2 = sym.Clone()
+        menu.AddItem(i18n.Tr("Other Symbol"), "edit-symbolic", fn() void capture($owner, $sym2) {
+            owner.OtherSymbol(sym2)
+        })
+        discard menu.Popover.OnClosed(fn() void capture(menu) {
+            discard sit.AddIdle(200, fn() bool capture(menu) {
+                menu.Popover.Unparent()
+                return false
+            })
+        })
+        menu.Popup()
+    }
+
+    fn ApplyCorrection(self, sym InkSymbol, s String) void {
+        sym.SetSymbol(strings.Copy(s))
+        sym.SetForced(true)
+        self.Parser().Recognizer().Learn(s, sym.Strokes())
+        self.SetLatex(self.Parser().ToLatex())
+        self.ShowResult()
+    }
+
+    fn OtherSymbol(self, sym InkSymbol) void {
+        const win = values.Must(self.base().GetRoot()).AsWindow()
+        const dlg = sinty.NewApplicationDialog(sinty.DefaultApplication(), "", -1, true)
+        dlg.Window.SetTitle(i18n.Tr("Correct Symbol"))
+        dlg.Window.SetTransientFor(values.Must(win))
+        dlg.Window.SetDefaultSize(360, 220)
+        const group = sinty.NewPreferencesGroup("")
+        group.Root.SetMarginEnd(18)
+        group.Root.SetMarginStart(group.Root.GetMarginEnd())
+        const row = sinty.NewEntryRow(i18n.Tr("Symbol or LaTeX command"), "")
+        group.AddRow(row.AsWidget())
+        dlg.Content.Append(group.AsWidget())
+        const bar = sit.NewBox(sit.Orientation.Horizontal, 8)
+        bar.SetHalign(sit.Align.End)
+        bar.SetMarginEnd(18)
+        bar.SetMarginStart(bar.GetMarginEnd())
+        bar.SetMarginTop(12)
+        bar.SetMarginBottom(16)
+        const cancel = sit.NewButtonWithLabel(i18n.Tr("Cancel"))
+        discard cancel.OnClicked(fn() void capture(dlg) {
+            dlg.CloseDialog()
+        })
+        dlg.SetCancelButton(cancel)
+        const ok = sit.NewButtonWithLabel(i18n.Tr("Correct"))
+        ok.AddCssClass("suggested-action")
+        const owner = self.Clone()
+        const sym2 = sym.Clone()
+        discard ok.OnClicked(fn() void capture(row, $owner, $sym2, dlg) {
+            var t = cells.Strip(row.Entry.GetText())
+            if strings.StartsWith(t, "\\") {
+                const symb = SymbolsByCommand(cells.Substring(t, 1, -1))
+                if !symb.IsNull() {
+                    t = symb.Ch()
+                }
+            }
+            if t != "" {
+                owner.ApplyCorrection(sym2, t)
+            }
+            dlg.CloseDialog()
+        })
+        bar.Append(cancel)
+        bar.Append(ok)
+        dlg.Content.Append(bar)
+        dlg.OpenDialog()
+    }
+}
+
+fn NoInkPage() InkPage { InkPage { native = .None cell = cells.NullCell<inkPageData>() } }
+
+fn inkPageFields() inkPageData {
+
+    inkPageData {
+        canvas = NoInkCanvas()
+        parser = NoInkParser()
+        preview = NoFormulaPreview()
+        status = .None
+        recognizeId = 0
+        latex = ""
+        modes = sinty.Switcher { Root = sit.NoWidget() }
+        insertRequestedEvent = cells.NewSignal<String>()
+        cancelledEvent = cells.NewSignal<bool>()
+    }
+}
+
+fn freshInkPage() InkPage {
+    const base = sit.NewBox(sit.Orientation.Horizontal, 0)
+    InkPage { native = .Some(base) cell = cells.NewCell(inkPageFields()) }
+}
+
+fn NewInkPage() InkPage {
+    const made = freshInkPage()
+    made.base().SetOrientation(sit.Orientation.Vertical)
+    made.base().SetSpacing(0)
+    made.base().AddCssClass("formula-ink-page")
+    made.SetParser(NewInkParser(InkRecognizerGetDefault()))
+    made.SetCanvas(NewInkCanvas())
+    made.Canvas().SetParser(made.Parser())
+    const owner = made.Clone()
+    discard made.Canvas().OnStrokeFinished(fn() void capture($owner) { discard owner.Schedule() })
+    const owner2 = made.Clone()
+    discard made.Canvas().OnSymbolClicked(fn(value1 InkSymbol, value2 f64, value3 f64) void capture($owner2) { discard owner2.CorrectSymbol(value1, value2, value3) })
+    const frame = sit.NewBox(sit.Orientation.Vertical, 0)
+    frame.AddCssClass("formula-ink-frame")
+    frame.SetMarginStart(16)
+    frame.SetMarginEnd(16)
+    frame.SetMarginTop(64)
+    frame.SetVexpand(true)
+    frame.Append(made.Canvas().base)
+    made.base().Append(frame)
+    const bottom = sit.NewBox(sit.Orientation.Vertical, 8)
+    bottom.SetMarginStart(16)
+    bottom.SetMarginEnd(16)
+    bottom.SetMarginTop(12)
+    bottom.SetMarginBottom(16)
+    made.SetPreview(NewFormulaPreview(NewFormulaDoc(), 28.0, false, 900.0))
+    const place = made.Preview().base()
+    place.SetSizeRequest(place.GetSizeRequest()[0], 72)
+    made.Preview().base().UpdateProperty(sit.AccessibleProperty.Label, sit.AccessibleString(i18n.Tr("Recognized equation")))
+    bottom.Append(made.Preview().base())
+    made.SetStatus(sit.NewLabel(i18n.Tr("The recognized equation appears here as you write.")))
+    made.Status().AddCssClass("dim-label")
+    made.Status().SetWrap(true)
+    bottom.Append(made.Status())
+    const actions = sit.NewBox(sit.Orientation.Horizontal, 8)
+    made.SetModes(sinty.NewBubbleSwitcher())
+    made.Modes().AddOption("write", i18n.Tr("Write"))
+    made.Modes().AddOption("erase", i18n.Tr("Erase"))
+    made.Modes().AddOption("correct", i18n.Tr("Select and Correct"))
+    made.Modes().SetActive("write")
+    const owner3 = made.Clone()
+    discard made.Modes().OnSelected(fn(name String) void capture($owner3) {
+        owner3.Canvas().SetMode(InkMode.Erase if name == "erase" else (InkMode.Correct if name == "correct" else InkMode.Write))
+        owner3.Canvas().base.QueueDraw()
+    })
+    actions.Append(made.Modes().Root)
+    const undo = sit.NewButtonFromIconName("edit-undo-symbolic")
+    undo.SetTooltipText(i18n.Tr("Undo Last Stroke"))
+    const owner4 = made.Clone()
+    discard undo.OnClicked(fn() void capture($owner4) {
+        owner4.Canvas().Drawing().Undo()
+        owner4.Schedule()
+    })
+    actions.Append(undo)
+    const clear = sit.NewButtonWithLabel(i18n.Tr("Clear"))
+    const owner5 = made.Clone()
+    discard clear.OnClicked(fn() void capture($owner5) {
+        owner5.Canvas().Drawing().Clear()
+        owner5.Schedule()
+    })
+    actions.Append(clear)
+    const gap = sit.NewBox(sit.Orientation.Horizontal, 0)
+    gap.SetHexpand(true)
+    actions.Append(gap)
+    const cancel = sit.NewButtonWithLabel(i18n.Tr("Cancel"))
+    const owner6 = made.Clone()
+    discard cancel.OnClicked(fn() void capture($owner6) {
+        owner6.EmitCancelled()
+    })
+    const insert = sit.NewButtonWithLabel(i18n.Tr("Insert"))
+    insert.AddCssClass("suggested-action")
+    const owner7 = made.Clone()
+    discard insert.OnClicked(fn() void capture($owner7) {
+        if owner7.Latex() != "" {
+            owner7.EmitInsertRequested(owner7.Latex())
+        }
+    })
+    actions.Append(cancel)
+    actions.Append(insert)
+    bottom.Append(actions)
+    made.base().Append(bottom)
+    made
+}

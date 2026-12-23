@@ -1,0 +1,40 @@
+package formula
+
+import gvariant
+import std.text as strings
+
+struct stateWriter {
+    entries gvariant.Builder
+
+    fn put(&self, name String, value gvariant.Variant) void {
+        self.entries.Add(gvariant.Entry(gvariant.String(name), gvariant.Wrap(value)))
+    }
+
+    fn end(self) gvariant.Variant { self.entries.Array("{sv}") }
+}
+
+fn newStateWriter() stateWriter { stateWriter { entries = gvariant.NewArray() } }
+
+/// Returns an entry of a saved state when it has the wanted type.
+fn StateValue(saved gvariant.Variant, name String, kind String) Option<gvariant.Variant> {
+    const held = saved.Lookup(name) else { return .None }
+    const value = held.Child(0) if held.Is("v") else held
+    if !value.Is(kind) return .None
+    .Some(value)
+}
+
+/// Returns a text of a saved state.
+fn StateText(saved gvariant.Variant, name String) Option<String> {
+    const value = StateValue(saved, name, "s") else { return .None }
+    .Some(strings.Copy(value.Text()))
+}
+
+fn stateFlag(saved gvariant.Variant, name String, fallback bool) bool {
+    const value = StateValue(saved, name, "b") else { return fallback }
+    value.Bool()
+}
+
+fn stateReal(saved gvariant.Variant, name String, fallback f64) f64 {
+    const value = StateValue(saved, name, "d") else { return fallback }
+    value.Double()
+}

@@ -1,0 +1,190 @@
+package formula
+
+import sinty.cells
+import sinty.values
+
+fn unicodemathUm(s String) Row {
+    var failure Option<values.Fault> = .None
+    while true {
+        const got = UnicodeMathParse(s) else fault {
+            failure = .Some(fault)
+            break
+        }
+        return got.Clone()
+    }
+    match failure {
+        Some(raised): {
+            if raised.Matches("Singularity.Apps.Formula.ParseError") {
+                const e = raised.Clone()
+                Check(false, "unicodemath parse error: " + e.Message + " in " + s)
+                return NewRow()
+            } else {
+            }
+        }
+        None: {}
+    }
+    panic("not reached")
+}
+
+fn unicodemathStructure(src String, want String) void {
+    CheckEq(Dump(unicodemathUm(src).base), want, "structure of " + src)
+}
+
+fn unicodemathSameAsLatex(src String, tex String) void {
+    const a = unicodemathUm(src)
+    const b = Latex(tex)
+    Check(a.Equals(b.base), "unicodemath " + src + " equals latex " + tex + "\n  " + Dump(a.base) + "\n  " + Dump(b.base))
+}
+
+fn unicodemathRoundtrip(tex String) void {
+    const a = Latex(tex)
+    const lin = UnicodeMathWrite(a, .None)
+    const b = unicodemathUm(lin)
+    Check(a.Equals(b.base), "unicodemath round trip of " + tex + " via " + lin + "\n  " + Dump(a.base) + "\n  " + Dump(b.base))
+}
+
+fn unicodemathWrites(tex String, want String) void {
+    CheckEq(UnicodeMathWrite(Latex(tex), .None), want, "unicodemath of " + tex)
+}
+
+fn unicodemathMain() i32 {
+    SetFailures(0)
+    SetPassed(0)
+    unicodemathStructure("x", "[i:x]")
+    unicodemathStructure("a+b", "[i:a o:+ i:b]")
+    unicodemathStructure("a/b", "[frac{[i:a],[i:b]}]")
+    unicodemathStructure("a+b/c", "[i:a o:+ frac{[i:b],[i:c]}]")
+    unicodemathStructure("(a+b)/c", "[frac{[i:a o:+ i:b],[i:c]}]")
+    unicodemathStructure("x^2", "[i:x scripts{^[n:2]}]")
+    unicodemathStructure("x_ij", "[i:x scripts{_[i:i i:j]}]")
+    unicodemathStructure("x_i^2", "[i:x scripts{_[i:i]^[n:2]}]")
+    unicodemathStructure("x^(a+b)", "[i:x scripts{^[i:a o:+ i:b]}]")
+    unicodemathStructure("x²", "[i:x scripts{^[n:2]}]")
+    unicodemathStructure("a₁", "[i:a scripts{_[n:1]}]")
+    unicodemathStructure("√x", "[radical{[i:x]}]")
+    unicodemathStructure("√(a+b)", "[radical{[i:a o:+ i:b]}]")
+    unicodemathStructure("√(3&x)", "[radical{[n:3],[i:x]}]")
+    unicodemathStructure("∛x", "[radical{[n:3],[i:x]}]")
+    unicodemathStructure("(a+b)", "[fenced(()){[i:a o:+ i:b]}]")
+    unicodemathStructure("[x]", "[fenced([]){[i:x]}]")
+    unicodemathStructure("|x|", "[fenced(||){[i:x]}]")
+    unicodemathStructure("■(a&b@c&d)", "[table(matrix){[i:a],[i:b],[i:c],[i:d]}]")
+    unicodemathStructure("(■(a&b@c&d))", "[table(pmatrix){[i:a],[i:b],[i:c],[i:d]}]")
+    unicodemathStructure("Ⓒ(1&x>0@0&x<0)", "[table(cases){[n:1],[i:x o:> n:0],[n:0],[i:x o:< n:0]}]")
+    unicodemathStructure("\"if \"x", "[t:i/normal t:f/normal t: /normal i:x]")
+    unicodemathStructure("sin x", "[i:sin i:x]")
+    unicodemathStructure("\\alpha+\\beta", "[i:α o:+ i:β]")
+    unicodemathStructure("x̂", "[accent(̂){[i:x]}]")
+    unicodemathStructure("¯(a+b)", "[accent(‾){[i:a o:+ i:b]}]")
+    unicodemathStructure("a¦b", "[frac{[i:a],[i:b]}]")
+    unicodemathStructure("f'", "[i:f scripts{^[o:′]}]")
+    unicodemathStructure("∑_(i=1)^n i", "[o:∑ scripts{_[i:i o:= n:1]^[i:n]} i:i]")
+    unicodemathStructure("lim┬(x→ 0)", "[i:lim scripts{_[i:x o:→ n:0]}]")
+    unicodemathStructure("a b", "[i:a sp(3) i:b]")
+    unicodemathStructure(SymbolsCp(0x1d431), "[i:x/bold]")
+    unicodemathStructure("x\\(y", "[i:x o:( i:y]")
+    unicodemathSameAsLatex("(-b±√(b^2-4ac))/2a", "\\frac{-b\\pm\\sqrt{b^2-4ac}}{2a}")
+    unicodemathSameAsLatex("e^(iπ)+1=0", "e^{i\\pi}+1=0")
+    unicodemathSameAsLatex("a^2+b^2=c^2", "a^2+b^2=c^2")
+    unicodemathSameAsLatex("∫_0^1 f(x)dx", "\\int_0^1 f(x)dx")
+    unicodemathRoundtrip("x^{2}+y^{2}=z^{2}")
+    unicodemathRoundtrip("\\frac{-b\\pm\\sqrt{b^{2}-4ac}}{2a}")
+    unicodemathRoundtrip("\\sum_{i=1}^{n}i=\\frac{n(n+1)}{2}")
+    unicodemathRoundtrip("\\int_{0}^{\\infty}e^{-x^{2}}\\,dx=\\frac{\\sqrt{\\pi}}{2}")
+    unicodemathRoundtrip("\\lim_{x\\to 0}\\frac{\\sin x}{x}=1")
+    unicodemathRoundtrip("\\binom{n}{k}=\\frac{n!}{k!(n-k)!}")
+    unicodemathRoundtrip("\\begin{pmatrix} a & b \\\\ c & d \\end{pmatrix}")
+    unicodemathRoundtrip("\\begin{bmatrix} 1 & 0 \\\\ 0 & 1 \\end{bmatrix}")
+    unicodemathRoundtrip("\\begin{vmatrix} a & b \\\\ c & d \\end{vmatrix}")
+    unicodemathRoundtrip("f(x)=\\begin{cases} x & x\\geq 0 \\\\ -x & \\text{otherwise} \\end{cases}")
+    unicodemathRoundtrip("\\hat{x}+\\vec{v}+\\overline{z}")
+    unicodemathRoundtrip("\\mathbf{F}=m\\mathbf{a}")
+    unicodemathRoundtrip("\\mathbb{R}^{n}")
+    unicodemathRoundtrip("\\left[\\frac{a}{b}\\right]")
+    unicodemathRoundtrip("\\sqrt[3]{x+1}")
+    unicodemathRoundtrip("\\sqrt[n]{x}")
+    unicodemathRoundtrip("\\overbrace{a+b}^{n}")
+    unicodemathRoundtrip("\\text{area}=\\pi r^{2}")
+    unicodemathRoundtrip("\\nabla\\times\\mathbf{E}=-\\frac{\\partial\\mathbf{B}}{\\partial t}")
+    unicodemathRoundtrip("f'(x)")
+    unicodemathRoundtrip("\\boxed{E=mc^{2}}")
+    unicodemathRoundtrip("\\{x\\mid x>0\\}")
+    unicodemathRoundtrip("\\left\\langle \\psi\\middle|\\phi\\right\\rangle")
+    unicodemathRoundtrip("a\\,b\\quad c")
+    unicodemathRoundtrip("\\frac{a+b}{c+d}")
+    unicodemathRoundtrip("\\frac{x^{2}}{2}")
+    unicodemathRoundtrip("x_{i,j}")
+    unicodemathRoundtrip("\\left(\\frac{1}{2}\\right)^{n}")
+    unicodemathWrites("\\frac{a}{b}", "a/b")
+    unicodemathWrites("\\frac{a+b}{c}", "(a+b)/c")
+    unicodemathWrites("x^{2}", "x^2")
+    unicodemathWrites("x^{2n}", "x^(2n)")
+    unicodemathWrites("\\sqrt{x}", "√x")
+    unicodemathWrites("\\begin{pmatrix} a & b \\\\ c & d \\end{pmatrix}", "⒨(a&b@c&d)")
+    unicodemathWrites("\\sin x", "sin x")
+    unicodemathWrites("E=mc^2 ", "E=mc^2")
+    var failure Option<values.Fault> = .None
+    while true {
+        const got = UnicodeMathParseResult("E=mc^2#(1)") else fault {
+            failure = .Some(fault)
+            break
+        }
+        const r = got.Clone()
+        CheckEq(cells.Or(r.Tag(), ""), "1", "equation number")
+        break
+    }
+    match failure {
+        Some(raised): {
+            if raised.Matches("Singularity.Apps.Formula.ParseError") {
+                const e = raised.Clone()
+                Check(false, e.Message)
+            } else {
+            }
+        }
+        None: {}
+    }
+    var failure2 Option<values.Fault> = .None
+    while true {
+        const got = UnicodeMathParse("(a+b") else fault {
+            failure2 = .Some(fault)
+            break
+        }
+        Check(false, "unbalanced paren should fail")
+        break
+    }
+    match failure2 {
+        Some(raised): {
+            if raised.Matches("Singularity.Apps.Formula.ParseError") {
+                const e = raised.Clone()
+                Check(true, "unbalanced rejected")
+            } else {
+            }
+        }
+        None: {}
+    }
+    var failure3 Option<values.Fault> = .None
+    while true {
+        const got = UnicodeMathParse("x^") else fault {
+            failure3 = .Some(fault)
+            break
+        }
+        Check(false, "dangling script should fail")
+        break
+    }
+    match failure3 {
+        Some(raised): {
+            if raised.Matches("Singularity.Apps.Formula.ParseError") {
+                const e = raised.Clone()
+                Check(true, "dangling script rejected")
+            } else {
+            }
+        }
+        None: {}
+    }
+    CheckEq(UnicodeMathAutocorrect("\\alpha+\\infty "), "α+∞", "autocorrect")
+    return Finish("unicodemath")
+}
+
+test "unicodemath" {
+    if unicodemathMain() != 0 { panic("failed checks") }
+}

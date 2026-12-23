@@ -1,0 +1,605 @@
+package formula
+
+import sinty.cells
+import sinty.drawing
+import sinty.equations
+import sinty.i18n
+import sinty.numeric
+import sinty.values
+import sit
+import std.format
+import std.text as strings
+
+struct Rgba {
+    R f64
+    G f64
+    B f64
+    A f64
+
+}
+
+fn ZeroRgba() Rgba {
+    Rgba { R = 0.0 G = 0.0 B = 0.0 A = 0.0 }
+}
+
+fn valueRgba(from Option<Rgba>) Rgba {
+    match from {
+        Some(held): held
+        None: panic("no value")
+    }
+}
+
+fn NewRgba(r f64, g f64, b f64, a f64) Rgba {
+    var made = ZeroRgba()
+    made.R = r
+    made.G = g
+    made.B = b
+    made.A = a
+    made
+}
+
+fn RgbaParse(spec String, &color Rgba) bool {
+    color = NewRgba(0.0, 0.0, 0.0, 1.0)
+    var s Option<String> = .Some(values.Down(cells.Strip(spec)))
+    if strings.StartsWith(cells.OrEmpty(s), "#") {
+        s = .Some(cells.Substring(cells.OrEmpty(s), 1, -1))
+    } else {
+        const hex = RgbaNamed(cells.OrEmpty(s))
+        if !hex.IsNone() {
+            s = cells.CopyOption(hex)
+        }
+    }
+    if cells.Length(cells.OrEmpty(s)) == 3 {
+        s = .Some(values.ByteText(cells.ByteAt(cells.OrEmpty(s), 0)) + values.ByteText(cells.ByteAt(cells.OrEmpty(s), 0)) + values.ByteText(cells.ByteAt(cells.OrEmpty(s), 1)) + values.ByteText(cells.ByteAt(cells.OrEmpty(s), 1)) + values.ByteText(cells.ByteAt(cells.OrEmpty(s), 2)) + values.ByteText(cells.ByteAt(cells.OrEmpty(s), 2)))
+    }
+    if cells.Length(cells.OrEmpty(s)) != 6 && cells.Length(cells.OrEmpty(s)) != 8 return false
+    for i in range(0, cells.Length(cells.OrEmpty(s)), 1) {
+        if !values.IsHexDigit(values.UintOfI8(values.SmallOfU8(cells.ByteAt(cells.OrEmpty(s), i)))) return false
+    }
+    color.R = f64.From(RgbaHexval(cells.OrEmpty(s), 0)) / 255.0
+    color.G = f64.From(RgbaHexval(cells.OrEmpty(s), 2)) / 255.0
+    color.B = f64.From(RgbaHexval(cells.OrEmpty(s), 4)) / 255.0
+    color.A = f64.From(RgbaHexval(cells.OrEmpty(s), 6)) / 255.0 if cells.Length(cells.OrEmpty(s)) == 8 else 1.0
+    return true
+}
+
+fn RgbaHexval(s String, at i32) i32 {
+    return values.HexDigitValue(values.UintOfI8(values.SmallOfU8(cells.ByteAt(s, at)))) * 16 + values.HexDigitValue(values.UintOfI8(values.SmallOfU8(cells.ByteAt(s, at + 1))))
+}
+
+fn RgbaNamed(n String) Option<String> {
+    if n == "black" return .Some("000000")
+    if n == "white" return .Some("ffffff")
+    if n == "red" return .Some("d62828")
+    if n == "green" return .Some("1f8a3a")
+    if n == "blue" return .Some("1c5fd6")
+    if n == "cyan" return .Some("00a6c0")
+    if n == "magenta" return .Some("c42a9c")
+    if n == "yellow" return .Some("d4a800")
+    if n == "orange" return .Some("e8740c")
+    if n == "purple" return .Some("7b3fb5")
+    if n == "violet" return .Some("8a4fd8")
+    if n == "brown" return .Some("8a5a2b")
+    if n == "gray" || n == "grey" return .Some("808080")
+    if n == "darkgray" return .Some("404040")
+    if n == "lightgray" return .Some("bfbfbf")
+    if n == "lime" return .Some("7cc300")
+    if n == "olive" return .Some("7f7f00")
+    if n == "pink" return .Some("ff7fb0")
+    if n == "teal" return .Some("008080")
+    return .None
+}
+
+struct rendererData {
+    foreground Rgba
+    drawHidden bool
+}
+
+struct Renderer implements cells.Handle<Renderer> {
+    cell cells.Cell<rendererData>
+
+    fn Clone(self) Renderer { Renderer { cell = self.cell.Clone() } }
+
+    fn Same(self, other Renderer) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Foreground(self) Rgba { cells.Read(self.cell, fn(data rendererData) Rgba { data.foreground }) }
+
+    fn SetForeground(self, value Rgba) void { self.cell.Edit(fn(&data rendererData) void capture(value) { data.foreground = value }) }
+
+    fn DrawHidden(self) bool { cells.Read(self.cell, fn(data rendererData) bool { data.drawHidden }) }
+
+    fn SetDrawHidden(self, value bool) void { self.cell.Edit(fn(&data rendererData) void capture(value) { data.drawHidden = value }) }
+
+    fn Draw(self, cr sit.Canvas, box MBox, x f64, y f64) void {
+        self.DrawBox(cr, box, x, y, self.Foreground())
+    }
+
+    fn SetColor(self, cr sit.Canvas, c Rgba) void {
+        cr.SetSourceRgba(c.R, c.G, c.B, c.A)
+    }
+
+    fn DrawBox(self, cr sit.Canvas, b MBox, x f64, y f64, inherited Rgba) void {
+        if b.Hidden() && !self.DrawHidden() return
+        var colValue = inherited
+        if !b.Color().IsNone() {
+            var parsed = ZeroRgba()
+            if RgbaParse(cells.OrEmpty(b.Color()), &parsed) {
+                colValue = parsed
+            }
+        }
+        for it in b.Items().Items() {
+            self.DrawItem(cr, it, x, y, colValue)
+        }
+        for c in b.Children().Items() {
+            self.DrawBox(cr, c.Box(), x + c.X(), y + c.Y(), colValue)
+        }
+    }
+
+    fn DrawItem(self, cr sit.Canvas, it Item, x f64, y f64, colValue Rgba) void {
+        var ic = colValue
+        if !it.Color().IsNone() {
+            var parsed = ZeroRgba()
+            if RgbaParse(cells.OrEmpty(it.Color()), &parsed) {
+                ic = parsed
+            }
+        }
+        const subject = it.Kind()
+        if subject == ItemKind.Glyph {
+            const font = it.Font()
+                if font.IsNull() return
+            self.SetColor(cr, ic)
+            cr.Save()
+                cr.NewPath()
+                cr.Translate(x + it.X(), y + it.Y())
+            if it.Sx() != 1.0 || it.Sy() != 1.0 {
+                cr.Scale(it.Sx(), it.Sy())
+            }
+            font.DrawGlyph(cr, it.Glyph(), it.Size())
+                cr.Restore()
+        }
+        if subject == ItemKind.Rule {
+            self.SetColor(cr, ic)
+            cr.Rectangle(x + it.X(), y + it.Y(), it.W(), it.H())
+            cr.Fill()
+        }
+        if subject == ItemKind.Background {
+            self.SetColor(cr, ic)
+            cr.Rectangle(x + it.X(), y + it.Y(), it.W(), it.H())
+            cr.Fill()
+        }
+        if subject == ItemKind.Frame {
+            self.SetColor(cr, ic)
+            cr.SetLineWidth(it.Size())
+            if it.Sx() > 0.0 {
+                RendererRounded(cr, x + it.X(), y + it.Y(), it.W(), it.H(), it.Sx())
+            } else {
+                cr.Rectangle(x + it.X(), y + it.Y(), it.W(), it.H())
+            }
+            cr.Stroke()
+        }
+        if subject == ItemKind.Ellipse {
+            self.SetColor(cr, ic)
+            cr.Save()
+            cr.Translate(x + it.X() + it.W() / 2.0, y + it.Y() + it.H() / 2.0)
+            cr.Scale(it.W() / 2.0, it.H() / 2.0)
+            cr.Arc(0.0, 0.0, 1.0, 0.0, 2.0 * numeric.Pi())
+            cr.Restore()
+            cr.SetLineWidth(it.Size())
+            cr.Stroke()
+        }
+        if subject == ItemKind.Line {
+            self.SetColor(cr, ic)
+            cr.SetLineWidth(it.Size())
+            cr.MoveTo(x + it.X(), y + it.Y())
+            cr.LineTo(x + it.X() + it.W(), y + it.Y() + it.H())
+            cr.Stroke()
+        }
+        if subject == ItemKind.Placeholder {
+            var pc = NewRgba(0.5, 0.5, 0.5, 1.0)
+            if !it.Color().IsNone() {
+                discard RgbaParse(cells.OrEmpty(it.Color()), &pc)
+            }
+            cr.SetSourceRgba(pc.R, pc.G, pc.B, 0.12)
+            RendererRounded(cr, x + it.X(), y + it.Y(), it.W(), it.H(), it.W() * 0.12)
+            cr.FillPreserve()
+            cr.SetSourceRgba(pc.R, pc.G, pc.B, 0.65)
+            cr.SetLineWidth(numeric.Max(0.8, it.Size() * 0.035))
+            drawing.SetDash(cr, cells.RealsOf([it.Size() * 0.07, it.Size() * 0.05]), 0.0)
+            cr.Stroke()
+            cr.SetSolid()
+        }
+        if subject == ItemKind.Pending {
+            var pd = NewRgba(0.2, 0.4, 0.8, 1.0)
+            if !it.Color().IsNone() {
+                discard RgbaParse(cells.OrEmpty(it.Color()), &pd)
+            }
+            cr.SetSourceRgba(pd.R, pd.G, pd.B, 0.14)
+            RendererRounded(cr, x + it.X(), y + it.Y(), it.W(), it.H(), 3.0)
+            cr.Fill()
+        }
+    }
+}
+
+fn NoRenderer() Renderer { Renderer { cell = cells.NullCell<rendererData>() } }
+
+fn rendererFields() rendererData {
+
+    rendererData {
+        foreground = NewRgba(0.0, 0.0, 0.0, 1.0)
+        drawHidden = false
+    }
+}
+
+fn freshRenderer() Renderer {
+
+    Renderer { cell = cells.NewCell(rendererFields()) }
+}
+
+fn NewRenderer() Renderer {
+    const made = freshRenderer()
+    made
+}
+
+fn RendererRounded(cr sit.Canvas, x f64, y f64, w f64, h f64, r f64) void {
+    var r2 = r
+    r2 = numeric.Min(r2, numeric.Min(w, h) / 2.0)
+    cr.NewSubPath()
+    cr.Arc(x + w - r2, y + r2, r2, -numeric.Pi() / 2.0, 0.0)
+    cr.Arc(x + w - r2, y + h - r2, r2, 0.0, numeric.Pi() / 2.0)
+    cr.Arc(x + r2, y + h - r2, r2, numeric.Pi() / 2.0, numeric.Pi())
+    cr.Arc(x + r2, y + r2, r2, numeric.Pi(), 3.0 * numeric.Pi() / 2.0)
+    cr.ClosePath()
+}
+
+struct docLayoutData {
+    box MBox
+    labels cells.List<MBox>
+    labelBaselines cells.List<f64>
+    labelGap f64
+    width f64
+    ascent f64
+    descent f64
+    labelWidth f64
+    justification equations.Justification
+}
+
+struct DocLayout implements cells.Handle<DocLayout> {
+    cell cells.Cell<docLayoutData>
+
+    fn Clone(self) DocLayout { DocLayout { cell = self.cell.Clone() } }
+
+    fn Same(self, other DocLayout) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Box(self) MBox { cells.Read(self.cell, fn(data docLayoutData) MBox { data.box.Clone() }) }
+
+    fn SetBox(self, value MBox) void { self.cell.Edit(fn(&data docLayoutData) void capture(value) { data.box = value.Clone() }) }
+
+    fn Labels(self) cells.List<MBox> { cells.Read(self.cell, fn(data docLayoutData) cells.List<MBox> { data.labels.Clone() }) }
+
+    fn SetLabels(self, value cells.List<MBox>) void { self.cell.Edit(fn(&data docLayoutData) void capture(value) { data.labels = value.Clone() }) }
+
+    fn LabelBaselines(self) cells.List<f64> { cells.Read(self.cell, fn(data docLayoutData) cells.List<f64> { data.labelBaselines.Clone() }) }
+
+    fn SetLabelBaselines(self, value cells.List<f64>) void { self.cell.Edit(fn(&data docLayoutData) void capture(value) { data.labelBaselines = value.Clone() }) }
+
+    fn LabelGap(self) f64 { cells.Read(self.cell, fn(data docLayoutData) f64 { data.labelGap }) }
+
+    fn SetLabelGap(self, value f64) void { self.cell.Edit(fn(&data docLayoutData) void capture(value) { data.labelGap = value }) }
+
+    fn Width(self) f64 { cells.Read(self.cell, fn(data docLayoutData) f64 { data.width }) }
+
+    fn SetWidth(self, value f64) void { self.cell.Edit(fn(&data docLayoutData) void capture(value) { data.width = value }) }
+
+    fn Ascent(self) f64 { cells.Read(self.cell, fn(data docLayoutData) f64 { data.ascent }) }
+
+    fn SetAscent(self, value f64) void { self.cell.Edit(fn(&data docLayoutData) void capture(value) { data.ascent = value }) }
+
+    fn Descent(self) f64 { cells.Read(self.cell, fn(data docLayoutData) f64 { data.descent }) }
+
+    fn SetDescent(self, value f64) void { self.cell.Edit(fn(&data docLayoutData) void capture(value) { data.descent = value }) }
+
+    fn LabelWidth(self) f64 { cells.Read(self.cell, fn(data docLayoutData) f64 { data.labelWidth }) }
+
+    fn SetLabelWidth(self, value f64) void { self.cell.Edit(fn(&data docLayoutData) void capture(value) { data.labelWidth = value }) }
+
+    fn Justification(self) equations.Justification { cells.Read(self.cell, fn(data docLayoutData) equations.Justification { data.justification }) }
+
+    fn SetJustification(self, value equations.Justification) void { self.cell.Edit(fn(&data docLayoutData) void capture(value) { data.justification = value }) }
+
+    fn Draw(self, cr sit.Canvas, r Renderer, x f64, y f64, totalWidth f64) void {
+        r.Draw(cr, self.Box(), x, y)
+        const w = totalWidth if totalWidth > 0.0 else self.Width()
+        var i = 0
+        while i < self.Labels().Size() {
+            if self.Labels().At(i).IsNull() {
+                i += 1
+                continue
+            }
+            const by = y + self.LabelBaselines().At(i) if self.Labels().Size() > 1 else y
+            r.Draw(cr, self.Labels().At(i), x + w - self.Labels().At(i).Width(), by)
+            i += 1
+        }
+    }
+}
+
+fn NoDocLayout() DocLayout { DocLayout { cell = cells.NullCell<docLayoutData>() } }
+
+fn docLayoutFields() docLayoutData {
+
+    docLayoutData {
+        box = NoMBox()
+        labels = cells.Handles<MBox>()
+        labelBaselines = cells.Reals()
+        labelGap = 0.0
+        width = 0.0
+        ascent = 0.0
+        descent = 0.0
+        labelWidth = 0.0
+        justification = equations.Justification.CenterGroup
+    }
+}
+
+fn freshDocLayout() DocLayout {
+
+    DocLayout { cell = cells.NewCell(docLayoutFields()) }
+}
+
+fn NewDocLayout() DocLayout {
+    const made = freshDocLayout()
+    made
+}
+
+fn DocLayoutBuild(doc FormulaDoc, engine LayoutEngine) DocLayout {
+    const dl = NewDocLayout()
+    engine.SetRefs(doc.References())
+    engine.SetNumberStyle(doc.NumberStyle())
+    engine.SetMaxWidth(doc.LineWidth() * engine.Size())
+    engine.SetWrapIndent(doc.WrapIndent())
+    engine.SetWrapRight(doc.WrapRight())
+    engine.SetBreakRow(doc.Root())
+    dl.SetJustification(doc.Justification())
+    dl.SetBox(engine.Layout(doc.Root(), doc.Display()))
+    const labels = doc.Labels()
+    dl.SetLabelGap(2.0 * engine.Size())
+    const t = doc.LinesTable()
+    const items = cells.Handles<MBox>()
+    items.Resize(labels.Size(), NoMBox())
+    dl.SetLabels(items.Clone())
+    dl.SetLabelBaselines(values.RealsFilled(labels.Size(), 0.0))
+    for i in range(0, labels.Size(), 1) {
+        if labels.At(i).IsNone() continue
+        const row = NewRow()
+        var k = 0
+        var c u32 = 0
+        const lab = doc.FormatLabel(cells.OrEmpty(labels.At(i)))
+        while cells.NextChar(lab, &k, &c) {
+            if c == 40 || c == 41 || c == 91 || c == 93 {
+                row.Append(NewTokenOp(cells.CharText(c)).base)
+                continue
+            }
+            const tk = NewTokenPlain(cells.CharText(c))
+            tk.SetVariant(MathVariant.Normal)
+            row.Append(tk.base)
+        }
+        const lb = engine.LayoutRow(row, NewMStyle(1, false), false, 0.0, false)
+        dl.Labels().Set(i, lb.Clone())
+        dl.SetLabelWidth(numeric.Max(dl.LabelWidth(), lb.Width()))
+    }
+    if !t.IsNull() && labels.Size() == t.RowCount() && dl.Box().Children().Size() > 0 {
+        const tb = DocLayoutFindTableGrid(dl.Box())
+        if !tb.IsNull() {
+            var i = 0
+            while i < labels.Size() && i < tb.Size() {
+                dl.LabelBaselines().Set(i, tb.At(i))
+                i += 1
+            }
+        }
+    }
+    dl.SetAscent(dl.Box().Ascent())
+    dl.SetDescent(dl.Box().Descent())
+    for lb in dl.Labels().Items() {
+        if lb.IsNull() continue
+        dl.SetAscent(numeric.Max(dl.Ascent(), lb.Ascent()))
+        dl.SetDescent(numeric.Max(dl.Descent(), lb.Descent()))
+    }
+    dl.SetWidth(dl.Box().Width() + (dl.LabelGap() + dl.LabelWidth() if dl.LabelWidth() > 0.0 else 0.0))
+    return dl
+}
+
+fn DocLayoutFindTableGrid(root MBox) cells.List<f64> {
+    var b = root.Clone()
+    var offset = 0.0
+    for depth in range(0, 4, 1) {
+        if b.Children().Size() == 0 return cells.NullList<f64>()
+        const c = b.Children().At(0)
+        offset += c.Y()
+        b = c.Box()
+        if b.Children().Size() > 1 && b.Row().IsNull() {
+            const ys = cells.Reals()
+            for ch in b.Children().Items() {
+                const yy = offset + ch.Y()
+                var seen = false
+                for v in ys.Items() {
+                    if numeric.Abs(v - yy) < 0.01 {
+                        seen = true
+                    }
+                }
+                if !seen {
+                    ys.Add(yy)
+                }
+            }
+            const res = values.RealsFilled(ys.Size(), 0.0)
+            for i in range(0, ys.Size(), 1) {
+                res.Set(i, ys.At(i))
+            }
+            return res.Copy()
+        }
+    }
+    return cells.NullList<f64>()
+}
+
+struct exporterData {
+    doc FormulaDoc
+    engine LayoutEngine
+    foreground Rgba
+    background Option<Rgba>
+    padding f64
+}
+
+struct Exporter implements cells.Handle<Exporter> {
+    cell cells.Cell<exporterData>
+
+    fn Clone(self) Exporter { Exporter { cell = self.cell.Clone() } }
+
+    fn Same(self, other Exporter) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Doc(self) FormulaDoc { cells.Read(self.cell, fn(data exporterData) FormulaDoc { data.doc.Clone() }) }
+
+    fn SetDoc(self, value FormulaDoc) void { self.cell.Edit(fn(&data exporterData) void capture(value) { data.doc = value.Clone() }) }
+
+    fn Engine(self) LayoutEngine { cells.Read(self.cell, fn(data exporterData) LayoutEngine { data.engine.Clone() }) }
+
+    fn SetEngine(self, value LayoutEngine) void { self.cell.Edit(fn(&data exporterData) void capture(value) { data.engine = value.Clone() }) }
+
+    fn Foreground(self) Rgba { cells.Read(self.cell, fn(data exporterData) Rgba { data.foreground }) }
+
+    fn SetForeground(self, value Rgba) void { self.cell.Edit(fn(&data exporterData) void capture(value) { data.foreground = value }) }
+
+    fn Background(self) Option<Rgba> { cells.Read(self.cell, fn(data exporterData) Option<Rgba> { data.background }) }
+
+    fn SetBackground(self, value Option<Rgba>) void { self.cell.Edit(fn(&data exporterData) void capture(value) { data.background = value }) }
+
+    fn Padding(self) f64 { cells.Read(self.cell, fn(data exporterData) f64 { data.padding }) }
+
+    fn SetPadding(self, value f64) void { self.cell.Edit(fn(&data exporterData) void capture(value) { data.padding = value }) }
+
+    fn Extent(self, &w f64, &h f64, &dl DocLayout) void {
+        dl = DocLayoutBuild(self.Doc(), self.Engine())
+        w = numeric.Ceil(dl.Width() + 2.0 * self.Padding())
+        h = numeric.Ceil(dl.Ascent() + dl.Descent() + 2.0 * self.Padding())
+        if w < 1.0 {
+            w = 1.0
+        }
+        if h < 1.0 {
+            h = 1.0
+        }
+    }
+
+    fn Paint(self, cr sit.Canvas, dl DocLayout, scale f64) void {
+        cr.Scale(scale, scale)
+        if !self.Background().IsNone() {
+            cr.SetSourceRgba(valueRgba(self.Background()).R, valueRgba(self.Background()).G, valueRgba(self.Background()).B, valueRgba(self.Background()).A)
+            cr.Paint()
+        }
+        const r = NewRenderer()
+        r.SetForeground(self.Foreground())
+        dl.Draw(cr, r, self.Padding(), self.Padding() + dl.Ascent(), -1.0)
+    }
+
+    fn WriteSvg(self, path String) Result<bool, values.Fault> {
+        var w = 0.0
+        var h = 0.0
+        var dl = NoDocLayout()
+        self.Extent(&w, &h, &dl)
+        const s = drawing.PictureOf(sit.NewSvgSurface(path, w, h))
+        const cr = s.Canvas()
+        self.Paint(cr, dl, 1.0)
+        s.Surface().Finish()
+        const done = ExporterCheck(s.Surface().Status(), path) else fault { return .Err(fault) }
+        discard done
+        .Ok(true)
+    }
+
+    fn WritePdf(self, path String) Result<bool, values.Fault> {
+        var w = 0.0
+        var h = 0.0
+        var dl = NoDocLayout()
+        self.Extent(&w, &h, &dl)
+        const s = drawing.NewPdfPicture(path, w, h)
+        s.Surface().SetMetadata(sit.PdfMetadata.Creator, "Formula")
+        const cr = s.Canvas()
+        self.Paint(cr, dl, 1.0)
+        s.Surface().Finish()
+        const done = ExporterCheck(s.Surface().Status(), path) else fault { return .Err(fault) }
+        discard done
+        .Ok(true)
+    }
+
+    fn Image(self, scale f64) drawing.Picture {
+        var w = 0.0
+        var h = 0.0
+        var dl = NoDocLayout()
+        self.Extent(&w, &h, &dl)
+        const s = drawing.NewPicture(values.IntOfF64(numeric.Ceil(w * scale)), values.IntOfF64(numeric.Ceil(h * scale)))
+        const cr = s.Canvas()
+        self.Paint(cr, dl, scale)
+        return s
+    }
+
+    fn WritePng(self, path String, scale f64) Result<bool, values.Fault> {
+        const s = self.Image(scale)
+        const st = drawing.StatusOf(s.WritePng(path))
+        const done = ExporterCheck(st, path) else fault { return .Err(fault) }
+        discard done
+        .Ok(true)
+    }
+
+    fn PngBytes(self, scale f64) values.Octets { self.Image(scale).Png() }
+
+    fn SvgBytes(self) values.Octets {
+        var w = 0.0
+        var h = 0.0
+        var dl = NoDocLayout()
+        self.Extent(&w, &h, &dl)
+        const s = sit.NewSvgSurface("", w, h)
+        self.Paint(sit.NewCanvas(s), dl, 1.0)
+        s.Finish()
+        values.OctetsOfText(s.SvgText())
+    }
+}
+
+fn NoExporter() Exporter { Exporter { cell = cells.NullCell<exporterData>() } }
+
+fn exporterFields() exporterData {
+
+    exporterData {
+        doc = NoFormulaDoc()
+        engine = NoLayoutEngine()
+        foreground = NewRgba(0.0, 0.0, 0.0, 1.0)
+        background = .None
+        padding = 0.0
+    }
+}
+
+fn freshExporter() Exporter {
+
+    Exporter { cell = cells.NewCell(exporterFields()) }
+}
+
+fn NewExporter(doc FormulaDoc, font MathFont, size f64) Exporter {
+    const made = freshExporter()
+    made.SetDoc(doc.Clone())
+    made.SetEngine(NewLayoutEngine(font, size))
+    made.SetPadding(size * 0.25)
+    made
+}
+
+fn ExporterCheck(st i32, path String) Result<bool, values.Fault> {
+    if st != 0 {
+        const reason = "error while writing to output stream" if st == 11 else "status " + format.I32(st)
+        return .Err(values.NewFault("GLib.IOError.FAILED", i18n.Fill2(i18n.Tr("Could not write \"%s\": %s"), values.BaseName(path), reason)))
+    }
+    .Ok(true)
+}

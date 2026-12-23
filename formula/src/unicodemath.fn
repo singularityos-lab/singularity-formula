@@ -1,0 +1,1508 @@
+package formula
+
+import sinty.cells
+import sinty.i18n
+import sinty.numeric
+import sinty.values
+import std.format
+import std.text as strings
+
+struct unicodeMathData {
+    made bool
+}
+
+struct UnicodeMath implements cells.Handle<UnicodeMath> {
+    cell cells.Cell<unicodeMathData>
+
+    fn Clone(self) UnicodeMath { UnicodeMath { cell = self.cell.Clone() } }
+
+    fn Same(self, other UnicodeMath) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoUnicodeMath() UnicodeMath { UnicodeMath { cell = cells.NullCell<unicodeMathData>() } }
+
+fn unicodeMathFields() unicodeMathData {
+
+    unicodeMathData {
+        made = true
+    }
+}
+
+fn freshUnicodeMath() UnicodeMath {
+
+    UnicodeMath { cell = cells.NewCell(unicodeMathFields()) }
+}
+
+fn NewUnicodeMath() UnicodeMath {
+    const made = freshUnicodeMath()
+    made
+}
+
+fn UnicodeMathMatrix() String { "■" }
+
+fn UnicodeMathPmatrix() String { "⒨" }
+
+fn UnicodeMathVmatrix() String { "⒱" }
+
+fn UnicodeMathEqarray() String { "█" }
+
+fn UnicodeMathCases() String { "Ⓒ" }
+
+fn UnicodeMathOf() String { "▒" }
+
+fn UnicodeMathFuncapply() String { "⁡" }
+
+fn UnicodeMathAbove() String { "┴" }
+
+fn UnicodeMathBelow() String { "┬" }
+
+fn UnicodeMathAtop() String { "¦" }
+
+fn UnicodeMathSdiv() String { "⁄" }
+
+fn UnicodeMathBox() String { "□" }
+
+fn UnicodeMathRect() String { "▭" }
+
+fn UnicodeMathOverbar() String { "¯" }
+
+fn UnicodeMathUnderbar() String { "▁" }
+
+fn UnicodeMathLeft() String { "├" }
+
+fn UnicodeMathRight() String { "┤" }
+
+fn UnicodeMathBegin() String { "〖" }
+
+fn UnicodeMathEnd() String { "〗" }
+
+fn UnicodeMathRoot() String { "⒭" }
+
+fn UnicodeMathPhantom() String { "⟡" }
+
+fn UnicodeMathHphantom() String { "⬄" }
+
+fn UnicodeMathVphantom() String { "⇳" }
+
+fn UnicodeMathEqno() String { "#" }
+
+@threadlocal
+var unicodeMathWordsKept cells.Map<String, String> = cells.NullMap<String, String>()
+
+fn UnicodeMathWords() cells.Map<String, String> { unicodeMathWordsKept.With(fn(value cells.Map<String, String>) cells.Map<String, String> { value.Clone() }) }
+
+fn SetUnicodeMathWords(fresh cells.Map<String, String>) void {
+    unicodeMathWordsKept.Edit(fn(&value cells.Map<String, String>) void capture(fresh) { value = fresh.Clone() })
+}
+
+fn UnicodeMathEnsure() void {
+    if !UnicodeMathWords().IsNull() return
+    SetUnicodeMathWords(cells.TextTable())
+    for s in SymbolsAll().Items() {
+        UnicodeMathWords().Set(s.Command(), s.Ch())
+    }
+    const extra = cells.TextsOf(["matrix", UnicodeMathMatrix(), "pmatrix", UnicodeMathPmatrix(), "vmatrix", UnicodeMathVmatrix(), "eqarray", UnicodeMathEqarray(), "cases", UnicodeMathCases(), "of", UnicodeMathOf(), "funcapply", UnicodeMathFuncapply(), "above", UnicodeMathAbove(), "below", UnicodeMathBelow(), "atop", UnicodeMathAtop(), "sdiv", UnicodeMathSdiv(), "box", UnicodeMathBox(), "rect", UnicodeMathRect(), "overbar", UnicodeMathOverbar(), "underbar", UnicodeMathUnderbar(), "left", UnicodeMathLeft(), "right", UnicodeMathRight(), "begin", UnicodeMathBegin(), "end", UnicodeMathEnd(), "root", UnicodeMathRoot(), "phantom", UnicodeMathPhantom(), "hphantom", UnicodeMathHphantom(), "vphantom", UnicodeMathVphantom(), "sqrt", "√", "cbrt", "∛", "qdrt", "∜", "overbrace", "⏞", "underbrace", "⏟", "overparen", "⏜", "underparen", "⏝", "hat", "̂", "tilde", "̃", "bar", "̅", "dot", "̇", "ddot", "̈", "check", "̌", "acute", "́", "grave", "̀", "breve", "̆", "vec", "⃗", "dddot", "⃛", "thinsp", " ", "medsp", " ", "thicksp", " ", "quad", " ", "qquad", "  ", "ensp", " ", "negthinsp", "​", "infty", "∞", "degree", "°", "ldiv", "∕", "eqno", "#", "mid", "∣", "dots", "…", "ldots", "…", "cdots", "⋯", "iff", "⟺", "implies", "⟹", "to", "→"])
+    var i = 0
+    while i + 1 < extra.Size() {
+        UnicodeMathWords().Set(extra.At(i), extra.At(i + 1))
+        i += 2
+    }
+}
+
+fn UnicodeMathControlWord(w String) Option<String> {
+    UnicodeMathEnsure()
+    return UnicodeMathWords().Get(w)
+}
+
+fn UnicodeMathAutocorrect(text String) String {
+    UnicodeMathEnsure()
+    const sb = cells.NewWriter()
+    var i = 0
+    while i < cells.Length(text) {
+        if cells.ByteAt(text, i) == 92 && i + 1 < cells.Length(text) && cells.IsLetter(values.UintOfI8(values.SmallOfU8(cells.ByteAt(text, i + 1)))) {
+            var j = i + 1
+            while j < cells.Length(text) && cells.IsLetter(values.UintOfI8(values.SmallOfU8(cells.ByteAt(text, j)))) {
+                j += 1
+            }
+            const w = cells.Substring(text, i + 1, j - i - 1)
+            const ch = UnicodeMathWords().Get(w)
+            if !ch.IsNone() {
+                sb.Append(cells.OrEmpty(ch))
+                if cells.ByteAt(text, j) == 32 {
+                    j += 1
+                }
+                i = j
+                continue
+            }
+        }
+        sb.Append(values.ByteText(cells.ByteAt(text, i)))
+        i += 1
+    }
+    return sb.Text()
+}
+
+fn UnicodeMathParse(text String) Result<Row, values.Fault> {
+    const got = NewUnicodeMathParser(text).ParseAll() else fault { return .Err(fault) }
+    return .Ok(got.Clone())
+}
+
+fn UnicodeMathParseResult(text String) Result<ParseResult, values.Fault> {
+    const p = NewUnicodeMathParser(text)
+    const got = p.ParseAll() else fault { return .Err(fault) }
+    const row = got.Clone()
+    UnicodeMathFoldPrescripts(row)
+    const r = NewParseResult(row)
+    r.SetTag(p.Tag())
+    return .Ok(r)
+}
+
+fn UnicodeMathFoldPrescripts(row Row) void {
+    var i = 0
+    while i < row.Size() {
+        const n = row.Get(i)
+        for slot in n.Slots().Items() {
+            UnicodeMathFoldPrescripts(slot)
+        }
+        const g = n.AsGroup()
+        if g.IsNull() || g.Body().Size() != 0 || i + 1 >= row.Size() {
+            i += 1
+            continue
+        }
+        const s = row.Get(i + 1).AsScripts()
+        if s.IsNull() || s.Pre() {
+            i += 1
+            continue
+        }
+        discard row.RemoveAt(i)
+        if i + 1 < row.Size() {
+            s.SetPre(true)
+        }
+        i += 1
+    }
+}
+
+fn UnicodeMathWrite(row Row, tag Option<String>) String {
+    const w = NewUnicodeMathWriter()
+    var s = cells.Strip(w.Row(row))
+    if !tag.IsNone() {
+        s += "#(" + cells.OrEmpty(tag) + ")"
+    }
+    return s
+}
+
+struct uElemData {
+    nodes Row
+    op bool
+    paren bool
+    brk bool
+    marker String
+}
+
+struct UElem implements cells.Handle<UElem> {
+    cell cells.Cell<uElemData>
+
+    fn Clone(self) UElem { UElem { cell = self.cell.Clone() } }
+
+    fn Same(self, other UElem) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Nodes(self) Row { cells.Read(self.cell, fn(data uElemData) Row { data.nodes.Clone() }) }
+
+    fn SetNodes(self, value Row) void { self.cell.Edit(fn(&data uElemData) void capture(value) { data.nodes = value.Clone() }) }
+
+    fn Op(self) bool { cells.Read(self.cell, fn(data uElemData) bool { data.op }) }
+
+    fn SetOp(self, value bool) void { self.cell.Edit(fn(&data uElemData) void capture(value) { data.op = value }) }
+
+    fn Paren(self) bool { cells.Read(self.cell, fn(data uElemData) bool { data.paren }) }
+
+    fn SetParen(self, value bool) void { self.cell.Edit(fn(&data uElemData) void capture(value) { data.paren = value }) }
+
+    fn Brk(self) bool { cells.Read(self.cell, fn(data uElemData) bool { data.brk }) }
+
+    fn SetBrk(self, value bool) void { self.cell.Edit(fn(&data uElemData) void capture(value) { data.brk = value }) }
+
+    fn Marker(self) String { cells.Read(self.cell, fn(data uElemData) String { strings.Copy(data.marker) }) }
+
+    fn SetMarker(self, value String) void { self.cell.Edit(fn(&data uElemData) void capture(value) { data.marker = strings.Copy(value) }) }
+}
+
+fn NoUElem() UElem { UElem { cell = cells.NullCell<uElemData>() } }
+
+fn uElemFields() uElemData {
+
+    uElemData {
+        nodes = NewRow()
+        op = false
+        paren = false
+        brk = false
+        marker = ""
+    }
+}
+
+fn freshUElem() UElem {
+
+    UElem { cell = cells.NewCell(uElemFields()) }
+}
+
+fn NewUElemNode(n FormulaNode) UElem {
+    const made = freshUElem()
+    made.Nodes().Append(n)
+    made
+}
+
+fn NewUElemRow(r Row) UElem {
+    const made = freshUElem()
+    made.Nodes().MoveFrom(r)
+    made
+}
+
+fn NewUElemMark(m String) UElem {
+    const made = freshUElem()
+    made.SetMarker(strings.Copy(m))
+    made
+}
+
+fn NewUElemSpace() UElem {
+    const made = freshUElem()
+    made.SetBrk(true)
+    made
+}
+
+fn NewUElem() UElem {
+    const made = freshUElem()
+    made
+}
+
+struct unicodeMathParserData {
+    src String
+    pos i32
+    tag Option<String>
+    depth i32
+}
+
+struct UnicodeMathParser implements cells.Handle<UnicodeMathParser> {
+    cell cells.Cell<unicodeMathParserData>
+
+    fn Clone(self) UnicodeMathParser { UnicodeMathParser { cell = self.cell.Clone() } }
+
+    fn Same(self, other UnicodeMathParser) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Src(self) String { cells.Read(self.cell, fn(data unicodeMathParserData) String { strings.Copy(data.src) }) }
+
+    fn SetSrc(self, value String) void { self.cell.Edit(fn(&data unicodeMathParserData) void capture(value) { data.src = strings.Copy(value) }) }
+
+    fn Pos(self) i32 { cells.Read(self.cell, fn(data unicodeMathParserData) i32 { data.pos }) }
+
+    fn SetPos(self, value i32) void { self.cell.Edit(fn(&data unicodeMathParserData) void capture(value) { data.pos = value }) }
+
+    fn Tag(self) Option<String> { cells.Read(self.cell, fn(data unicodeMathParserData) Option<String> { cells.CopyOption(data.tag) }) }
+
+    fn SetTag(self, value Option<String>) void { self.cell.Edit(fn(&data unicodeMathParserData) void capture(value) { data.tag = cells.CopyOption(value) }) }
+
+    fn Depth(self) i32 { cells.Read(self.cell, fn(data unicodeMathParserData) i32 { data.depth }) }
+
+    fn SetDepth(self, value i32) void { self.cell.Edit(fn(&data unicodeMathParserData) void capture(value) { data.depth = value }) }
+
+    fn Error(self, message String) values.Fault {
+        return values.NewFault("Singularity.Apps.Formula.ParseError.SYNTAX", format.I32(self.Pos()) + ":" + message)
+    }
+
+    fn AtEnd(self) bool {
+        return self.Pos() >= cells.Length(self.Src())
+    }
+
+    fn Peek(self) u32 {
+        if self.Pos() >= cells.Length(self.Src()) return 0
+        return cells.CharAt(self.Src(), self.Pos())
+    }
+
+    fn PeekAt(self, offset i32) u32 {
+        var i = self.Pos()
+        var c u32 = 0
+        for k in range(0, offset + 1, 1) {
+            if !cells.NextChar(self.Src(), &i, &c) return 0
+        }
+        return c
+    }
+
+    fn Next(self) u32 {
+        var c u32 = 0
+        var i = self.Pos()
+        if !cells.NextChar(self.Src(), &i, &c) return 0
+        self.SetPos(i)
+        return c
+    }
+
+    fn ParseAll(self) Result<Row, values.Fault> {
+        const got = self.ParseExpr("") else fault { return .Err(fault) }
+        const r = got.Clone()
+        if !self.AtEnd() {
+            return .Err(self.Error(i18n.Fill1(i18n.Tr("Unexpected \"%s\""), cells.CharText(self.Peek()))))
+        }
+        return .Ok(r)
+    }
+
+    fn ParseExpr(self, stop String) Result<Row, values.Fault> {
+        self.SetDepth(self.Depth() + 1)
+        if self.Depth() > 200 {
+            return .Err(self.Error(i18n.Tr("The formula is nested too deeply")))
+        }
+        const elems = cells.Handles<UElem>()
+        while !self.AtEnd() {
+            const c = self.Peek()
+            if cells.IndexOfChar(stop, c, 0) >= 0 break
+            if UnicodeMathParserIsClose(c) && c != 0x2524 break
+            if c == 0x2524 && strings.Contains(stop, "┤") break
+            if c == 32 || c == 9 || c == 10 {
+                discard self.Next()
+                elems.Add(NewUElemSpace())
+                continue
+            }
+            if c == 0x2592 || c == 0x2061 {
+                discard self.Next()
+                if c == 0x2061 {
+                    self.MarkFunction(elems)
+                }
+                elems.Add(NewUElemSpace())
+                continue
+            }
+            if c == 35 && stop == "" {
+                discard self.Next()
+                const got = self.ParseElement() else fault { return .Err(fault) }
+                const t = got.Clone()
+                self.SetTag(.Some(UnicodeMathWrite(t.Nodes(), .None)) if !t.IsNull() else .Some(""))
+                if strings.StartsWith(cells.OrEmpty(self.Tag()), "(") && strings.EndsWith(cells.OrEmpty(self.Tag()), ")") {
+                    self.SetTag(.Some(cells.Substring(cells.OrEmpty(self.Tag()), 1, cells.Length(cells.OrEmpty(self.Tag())) - 2)))
+                }
+                continue
+            }
+            if c == 94 || c == 95 || c == 47 || c == 0x00a6 || c == 0x2044 || c == 0x2534 || c == 0x252c {
+                discard self.Next()
+                elems.Add(NewUElemMark(cells.CharText(c)))
+                continue
+            }
+            var plain Option<String> = .None
+            var result String = ""
+            const outcome = UnicodeMathParserSuperscriptDigit(c, &result)
+            plain = .Some(strings.Copy(result))
+            const sd = outcome
+            if sd != 0 {
+                const sr = NewRow()
+                while !self.AtEnd() {
+                    var p2 Option<String> = .None
+                    var result2 String = ""
+                    const outcome2 = UnicodeMathParserSuperscriptDigit(self.Peek(), &result2)
+                    p2 = .Some(strings.Copy(result2))
+                    if outcome2 != sd break
+                    discard self.Next()
+                    if cells.IsDigit(cells.CharAt(cells.OrEmpty(p2), 0)) {
+                        sr.Append(NewTokenNumber(cells.OrEmpty(p2)).base)
+                    } else {
+                        if cells.IsText(p2, "n") || cells.IsText(p2, "i") {
+                            sr.Append(NewTokenIdent(cells.OrEmpty(p2)).base)
+                        } else {
+                            sr.Append(NewTokenOp(cells.OrEmpty(p2)).base)
+                        }
+                    }
+                }
+                elems.Add(NewUElemMark("^" if sd > 0 else "_"))
+                const ge = NewUElemRow(sr)
+                ge.SetParen(true)
+                elems.Add(ge.Clone())
+                continue
+            }
+            if UnicodeMathParserIsCombining(c) {
+                discard self.Next()
+                self.ApplyAccent(elems, cells.CharText(c))
+                continue
+            }
+            const got = self.ParseElement() else fault { return .Err(fault) }
+            const e = got.Clone()
+            if !e.IsNull() {
+                elems.Add(e.Clone())
+            }
+        }
+        self.SetDepth(self.Depth() - 1)
+        const got = self.Resolve(elems) else fault { return .Err(fault) }
+        return .Ok(got.Clone())
+    }
+
+    fn MarkFunction(self, elems cells.List<UElem>) void {
+        const letters = cells.NewWriter()
+        var k = elems.Size() - 1
+        while k >= 0 && elems.At(k).Nodes().Size() == 1 && elems.At(k).Nodes().Get(0).IsToken() && elems.At(k).Nodes().Get(0).AsToken().Kind() == TokenKind.Ident && !elems.At(k).Brk() && elems.At(k).Marker() == "" {
+            letters.Prepend(elems.At(k).Nodes().Get(0).AsToken().Text())
+            k -= 1
+        }
+        if letters.Len() == 0 return
+        for j in range(elems.Size() - 1, k, -1) {
+            discard elems.RemoveAt(j)
+        }
+        const f = NewTokenIdent(letters.Text())
+        f.SetForcedClass(AtomClass.Op)
+        elems.Add(NewUElemNode(f.base))
+    }
+
+    fn ApplyAccent(self, elems cells.List<UElem>, mark String) void {
+        if elems.Size() == 0 return
+        const last = elems.At(elems.Size() - 1)
+        if last.Brk() || last.Marker() != "" return
+        const body = NewRow()
+        const wide = last.Paren()
+        if last.Paren() && last.Nodes().Size() == 1 && last.Nodes().Get(0).IsFenced() {
+            body.MoveFrom(last.Nodes().Get(0).AsFenced().Body())
+        } else {
+            body.MoveFrom(last.Nodes())
+        }
+        const m = "‾" if mark == "̅" else strings.Copy(mark)
+        var stretchy = wide && body.Size() > 1
+        if m == "‾" {
+            stretchy = true
+        }
+        const a = NewAccent(m, body, stretchy, false)
+        elems.Set(elems.Size() - 1, NewUElemNode(a.base))
+    }
+
+    fn ParseGroupArg(self) Result<Row, values.Fault> {
+        self.SkipSpaces()
+        if self.Peek() == 40 {
+            discard self.Next()
+            const got = self.ParseExpr("") else fault { return .Err(fault) }
+            const r = got.Clone()
+            if self.Peek() != 41 {
+                return .Err(self.Error(i18n.Tr("Missing \")\"")))
+            }
+            discard self.Next()
+            return .Ok(r)
+        }
+        const got = self.ParseElement() else fault { return .Err(fault) }
+        const e = got.Clone()
+        if e.IsNull() {
+            return .Err(self.Error(i18n.Tr("Missing argument")))
+        }
+        const r2 = NewRow()
+        if e.Paren() && e.Nodes().Size() == 1 && e.Nodes().Get(0).IsFenced() && e.Nodes().Get(0).AsFenced().Open() == "(" {
+            r2.MoveFrom(e.Nodes().Get(0).AsFenced().Body())
+        } else {
+            r2.MoveFrom(e.Nodes())
+        }
+        while !self.AtEnd() && UnicodeMathParserIsCombining(self.Peek()) {
+            const m = cells.CharText(self.Next())
+            const inner = NewRow()
+            inner.MoveFrom(r2)
+            r2.Append(NewAccent(m, inner, false, false).base)
+        }
+        return .Ok(r2)
+    }
+
+    fn SkipSpaces(self) void {
+        while !self.AtEnd() && (self.Peek() == 32 || self.Peek() == 9) {
+            discard self.Next()
+        }
+    }
+
+    fn ParseTable(self, kind TableKind) Result<Table, values.Fault> {
+        self.SkipSpaces()
+        if self.Peek() != 40 {
+            return .Err(self.Error(i18n.Tr("Missing \"(\" after the matrix")))
+        }
+        discard self.Next()
+        const t = NewTable(kind)
+        var cellsValue = cells.Handles<Row>()
+        while true {
+            const got = self.ParseExpr("&@)") else fault { return .Err(fault) }
+            const cell = got.Clone()
+            cellsValue.Add(cell.Clone())
+            if self.AtEnd() {
+                return .Err(self.Error(i18n.Tr("Missing \")\"")))
+            }
+            const c = self.Next()
+            if c == 38 continue
+            t.AddRowCells(cellsValue, .None, false, .None)
+            cellsValue = cells.Handles<Row>()
+            if c == 41 break
+        }
+        t.Normalize()
+        return .Ok(t)
+    }
+
+    fn ParseElement(self) Result<UElem, values.Fault> {
+        if self.AtEnd() return .Ok(NoUElem())
+        const c = self.Peek()
+        if c == 34 {
+            discard self.Next()
+            const r = NewRow()
+            while !self.AtEnd() && self.Peek() != 34 {
+                var tc = self.Next()
+                if tc == 92 && !self.AtEnd() {
+                    tc = self.Next()
+                }
+                r.Append(NewTokenPlain(cells.CharText(tc)).base)
+                r.Get(r.Size() - 1).AsToken().SetVariant(MathVariant.Normal)
+            }
+            if self.AtEnd() {
+                return .Err(self.Error(i18n.Tr("Missing closing quote")))
+            }
+            discard self.Next()
+            return .Ok(NewUElemRow(r))
+        }
+        if c == 92 && !self.AtEnd() {
+            discard self.Next()
+            if self.AtEnd() return .Ok(NewUElemNode(NewTokenOp("\\").base))
+            const lit = self.Next()
+            const ls = "−" if lit == 45 else cells.CharText(lit)
+            const lt = NewTokenOp(ls)
+            if cells.IsLetter(lit) {
+                lt.SetKind(TokenKind.Ident)
+            }
+            const le = NewUElemNode(lt.base)
+            le.SetOp(SymbolsCharClass(ls) == AtomClass.Bin || SymbolsCharClass(ls) == AtomClass.Rel)
+            return .Ok(le)
+        }
+        if cells.IsDigit(c) || c == 46 && cells.IsDigit(self.PeekAt(1)) {
+            const r = NewRow()
+            while !self.AtEnd() && (cells.IsDigit(self.Peek()) || self.Peek() == 46 && cells.IsDigit(self.PeekAt(1))) {
+                r.Append(NewTokenNumber(cells.CharText(self.Next())).base)
+            }
+            return .Ok(NewUElemRow(r))
+        }
+        const sp = UnicodeMathParserUnicodeSpace(c)
+        if sp != 0.0 {
+            discard self.Next()
+            var total = sp
+            while !self.AtEnd() && UnicodeMathParserUnicodeSpace(self.Peek()) != 0.0 {
+                total += UnicodeMathParserUnicodeSpace(self.Next())
+            }
+            return .Ok(NewUElemNode(NewSpace(total).base))
+        }
+        if c == 0x2502 {
+            discard self.Next()
+            const mid = NewTokenOp("|")
+            mid.SetFenceMiddle(true)
+            return .Ok(NewUElemNode(mid.base))
+        }
+        if c == 0x200b {
+            discard self.Next()
+            return .Ok(NewUElemNode(NewSpace(-3.0 / 18.0).base))
+        }
+        if c == 0x3016 {
+            discard self.Next()
+            const got = self.ParseExpr("〗") else fault { return .Err(fault) }
+            const r = got.Clone()
+            if self.Peek() != 0x3017 {
+                return .Err(self.Error(i18n.Tr("Missing closing bracket")))
+            }
+            discard self.Next()
+            if r.Size() > 1 || r.Size() == 0 return .Ok(NewUElemNode(NewGroup(r).base))
+            const e = NewUElemRow(r)
+            e.SetParen(true)
+            return .Ok(e)
+        }
+        if c == 0x251c {
+            discard self.Next()
+            const open = self.DelimiterAfter()
+            const got = self.ParseExpr("┤") else fault { return .Err(fault) }
+            const body = got.Clone()
+            if self.Peek() != 0x2524 {
+                return .Err(self.Error(i18n.Tr("Missing closing delimiter")))
+            }
+            discard self.Next()
+            const close = self.DelimiterAfter()
+            return .Ok(NewUElemNode(NewFenced(open, close, body).base))
+        }
+        if UnicodeMathParserIsOpen(c) {
+            discard self.Next()
+            var close = UnicodeMathParserCloseFor(c)
+            const got = self.ParseExpr("") else fault { return .Err(fault) }
+            const body = got.Clone()
+            if self.AtEnd() {
+                return .Err(self.Error(i18n.Fill1(i18n.Tr("Missing \"%s\""), close)))
+            }
+            const got2 = self.Peek()
+            if cells.CharText(got2) != close {
+                if got2 == 0x2524 {
+                    discard self.Next()
+                    close = self.DelimiterAfter()
+                    return .Ok(NewUElemNode(NewFenced(cells.CharText(c), close, body).base))
+                }
+                return .Err(self.Error(i18n.Fill1(i18n.Tr("Missing \"%s\""), close)))
+            }
+            discard self.Next()
+            if body.Size() == 1 && body.Get(0).IsTable() && c != 40 {
+                const t = body.Get(0).AsTable()
+                if t.Kind() == TableKind.Matrix {
+                    if c == 91 {
+                        t.SetKind(TableKind.Bmatrix)
+                    } else {
+                        if c == 123 {
+                            t.SetKind(TableKind.BraceMatrix)
+                        }
+                    }
+                    if t.Kind() != TableKind.Matrix return .Ok(NewUElemNode(body.RemoveAt(0)))
+                }
+            }
+            if body.Size() == 1 && body.Get(0).IsTable() && c == 40 && body.Get(0).AsTable().Kind() == TableKind.Matrix {
+                body.Get(0).AsTable().SetKind(TableKind.Pmatrix)
+                return .Ok(NewUElemNode(body.RemoveAt(0)))
+            }
+            const e = NewUElemNode(NewFenced(cells.CharText(c), close, body).base)
+            e.SetParen(c == 40)
+            return .Ok(e)
+        }
+        if c == 124 || c == 0x2016 {
+            discard self.Next()
+            const d = cells.CharText(c)
+            const save = self.Pos()
+            var failure Option<values.Fault> = .None
+            while true {
+                const got = self.ParseExpr(d) else fault {
+                    failure = .Some(fault)
+                    break
+                }
+                const body = got.Clone()
+                if !self.AtEnd() && self.Peek() == c && body.Size() > 0 {
+                    discard self.Next()
+                    if body.Size() == 1 && body.Get(0).IsTable() && body.Get(0).AsTable().Kind() == TableKind.Matrix {
+                        body.Get(0).AsTable().SetKind(TableKind.Vmatrix if c == 124 else TableKind.DoubleVmatrix)
+                        return .Ok(NewUElemNode(body.RemoveAt(0)))
+                    }
+                    return .Ok(NewUElemNode(NewFenced(d, d, body).base))
+                }
+                break
+            }
+            match failure {
+                Some(raised): {
+                    if raised.Matches("Singularity.Apps.Formula.ParseError") {
+                    } else {
+                        return .Err(raised.Clone())
+                    }
+                }
+                None: {}
+            }
+            self.SetPos(save)
+            const bar = NewTokenOp(d)
+            return .Ok(NewUElemNode(bar.base))
+        }
+        const cs = cells.CharText(c)
+        if cs == UnicodeMathMatrix() {
+            discard self.Next()
+            const got = self.ParseTable(TableKind.Matrix) else fault { return .Err(fault) }
+            return .Ok(NewUElemNode(got.base))
+        }
+        if cs == UnicodeMathPmatrix() {
+            discard self.Next()
+            const got = self.ParseTable(TableKind.Pmatrix) else fault { return .Err(fault) }
+            return .Ok(NewUElemNode(got.base))
+        }
+        if cs == UnicodeMathVmatrix() {
+            discard self.Next()
+            const got = self.ParseTable(TableKind.Vmatrix) else fault { return .Err(fault) }
+            return .Ok(NewUElemNode(got.base))
+        }
+        if cs == UnicodeMathCases() {
+            discard self.Next()
+            const got = self.ParseTable(TableKind.Cases) else fault { return .Err(fault) }
+            return .Ok(NewUElemNode(got.base))
+        }
+        if cs == UnicodeMathEqarray() {
+            discard self.Next()
+            const got = self.ParseTable(TableKind.Align) else fault { return .Err(fault) }
+            const eq = got.Clone()
+            if eq.ColumnCount() == 1 {
+                eq.SetKind(TableKind.Gather)
+            }
+            return .Ok(NewUElemNode(eq.base))
+        }
+        if cs == "√" {
+            discard self.Next()
+            self.SkipSpaces()
+            if self.Peek() == 40 {
+                const save = self.Pos()
+                discard self.Next()
+                const got = self.ParseExpr("&") else fault { return .Err(fault) }
+                const first = got.Clone()
+                if self.Peek() == 38 {
+                    discard self.Next()
+                    const got2 = self.ParseExpr("") else fault { return .Err(fault) }
+                    const body = got2.Clone()
+                    if self.Peek() != 41 {
+                        return .Err(self.Error(i18n.Tr("Missing \")\"")))
+                    }
+                    discard self.Next()
+                    return .Ok(NewUElemNode(NewRadical(body, first).base))
+                }
+                self.SetPos(save)
+            }
+            const got = self.ParseGroupArg() else fault { return .Err(fault) }
+            return .Ok(NewUElemNode(NewRadical(got, NoRow()).base))
+        }
+        if cs == "∛" || cs == "∜" {
+            discard self.Next()
+            const idx = NewRow()
+            idx.Append(NewTokenNumber("3" if cs == "∛" else "4").base)
+            const got = self.ParseGroupArg() else fault { return .Err(fault) }
+            return .Ok(NewUElemNode(NewRadical(got, idx).base))
+        }
+        if cs == UnicodeMathRoot() {
+            discard self.Next()
+            const got = self.ParseExpr(UnicodeMathOf()) else fault { return .Err(fault) }
+            const rindex = got.Clone()
+            if self.Peek() == 0x2592 {
+                discard self.Next()
+            }
+            const got2 = self.ParseGroupArg() else fault { return .Err(fault) }
+            return .Ok(NewUElemNode(NewRadical(got2, rindex).base))
+        }
+        if cs == UnicodeMathBox() || cs == UnicodeMathRect() {
+            discard self.Next()
+            const got = self.ParseGroupArg() else fault { return .Err(fault) }
+            return .Ok(NewUElemNode(NewEnclose("box", got).base))
+        }
+        if cs == UnicodeMathOverbar() {
+            discard self.Next()
+            const got = self.ParseGroupArg() else fault { return .Err(fault) }
+            return .Ok(NewUElemNode(NewAccent("‾", got, true, false).base))
+        }
+        if cs == UnicodeMathUnderbar() {
+            discard self.Next()
+            const got = self.ParseGroupArg() else fault { return .Err(fault) }
+            return .Ok(NewUElemNode(NewAccent("_", got, true, true).base))
+        }
+        if cs == "⏞" || cs == "⏟" || cs == "⏜" || cs == "⏝" || cs == "⎴" || cs == "⎵" {
+            discard self.Next()
+            const under = cs == "⏟" || cs == "⏝" || cs == "⎵"
+            const got = self.ParseGroupArg() else fault { return .Err(fault) }
+            return .Ok(NewUElemNode(NewAccent(cs, got, true, under).base))
+        }
+        if cs == UnicodeMathPhantom() {
+            discard self.Next()
+            const got = self.ParseGroupArg() else fault { return .Err(fault) }
+            return .Ok(NewUElemNode(NewPhantom(got).base))
+        }
+        if cs == UnicodeMathHphantom() {
+            discard self.Next()
+            const got = self.ParseGroupArg() else fault { return .Err(fault) }
+            const hp = NewPhantom(got)
+            hp.SetKeepHeight(false)
+            return .Ok(NewUElemNode(hp.base))
+        }
+        if cs == UnicodeMathVphantom() {
+            discard self.Next()
+            const got = self.ParseGroupArg() else fault { return .Err(fault) }
+            const vp = NewPhantom(got)
+            vp.SetKeepWidth(false)
+            return .Ok(NewUElemNode(vp.base))
+        }
+        discard self.Next()
+        var v = MathVariant.Default
+        const baseC = UnimathFromStyled(c, &v)
+        if cells.IsLetter(baseC) && !UnicodeMathParserIsCombining(baseC) {
+            if v == MathVariant.Default && baseC >= 97 && baseC <= 122 || v == MathVariant.Default && baseC >= 65 && baseC <= 90 {
+                const start = self.Pos() - 1
+                var end = self.Pos()
+                while end < cells.Length(self.Src()) && cells.IsLetter(values.UintOfI8(values.SmallOfU8(cells.ByteAt(self.Src(), end)))) && i32.From(values.SmallOfU8(cells.ByteAt(self.Src(), end))) < 128 {
+                    end += 1
+                }
+                const word = cells.Substring(self.Src(), start, end - start)
+                const fname = UnicodeMathParserLongestFunction(word)
+                if !fname.IsNone() && (start + cells.Length(cells.OrEmpty(fname)) == cells.Length(self.Src()) || !cells.IsLetter(values.UintOfI8(values.SmallOfU8(cells.ByteAt(self.Src(), start + cells.Length(cells.OrEmpty(fname)))))) || cells.Length(cells.OrEmpty(fname)) == cells.Length(word)) {
+                    const after = start + cells.Length(cells.OrEmpty(fname))
+                    const followed = after >= cells.Length(self.Src()) || cells.ByteAt(self.Src(), after) == 32 || cells.ByteAt(self.Src(), after) == 40 || cells.ByteAt(self.Src(), after) == 95 || cells.ByteAt(self.Src(), after) == 94 || !cells.IsLetter(values.UintOfI8(values.SmallOfU8(cells.ByteAt(self.Src(), after)))) || strings.StartsWith(cells.Substring(self.Src(), after, -1), UnicodeMathFuncapply())
+                    if followed {
+                        self.SetPos(after)
+                        const f = NewTokenIdent(cells.OrEmpty(fname))
+                        f.SetForcedClass(AtomClass.Op)
+                        return .Ok(NewUElemNode(f.base))
+                    }
+                }
+            }
+            const t = NewTokenIdent(cells.CharText(baseC))
+            if v == MathVariant.Italic {
+                v = MathVariant.Default
+            }
+            t.SetVariant(v)
+            return .Ok(NewUElemNode(t.base))
+        }
+        if v != MathVariant.Default && cells.IsDigit(baseC) {
+            const t = NewTokenNumber(cells.CharText(baseC))
+            t.SetVariant(v)
+            return .Ok(NewUElemNode(t.base))
+        }
+        var s = strings.Copy(cs)
+        if s == "-" {
+            s = "−"
+        }
+        if s == "*" {
+            s = "∗"
+        }
+        if s == "'" {
+            s = "′"
+        }
+        const tok = NewTokenOp(s)
+        if s == "′" {
+            tok.SetPrime(true)
+            const sr = NewRow()
+            sr.Append(tok.base)
+            while !self.AtEnd() && (self.Peek() == 39 || self.Peek() == 0x2032) {
+                discard self.Next()
+                const t2 = NewTokenOp("′")
+                t2.SetPrime(true)
+                sr.Append(t2.base)
+            }
+            const pe = NewUElemRow(sr)
+            pe.SetMarker("prime")
+            return .Ok(pe)
+        }
+        const sym = SymbolsByChar(s)
+        if !sym.IsNull() && sym.Category() == "greek" {
+            tok.SetKind(TokenKind.Ident)
+        } else {
+            if !sym.IsNull() && sym.Cls() == AtomClass.Ord && cells.IsLetter(cells.CharAt(s, 0)) {
+                tok.SetKind(TokenKind.Ident)
+            }
+        }
+        const e2 = NewUElemNode(tok.base)
+        const cls = SymbolsCharClass(s)
+        e2.SetOp(cls == AtomClass.Bin || cls == AtomClass.Rel || cls == AtomClass.Punct || SymbolsIsLargeOp(s) && false)
+        return .Ok(e2)
+    }
+
+    fn DelimiterAfter(self) String {
+        if self.AtEnd() return ""
+        const c = self.Next()
+        if c == 46 || c == 32 return ""
+        return cells.CharText(c)
+    }
+
+    fn IsOperand(self, e UElem) bool {
+        return !e.Brk() && e.Marker() == "" && !e.Op()
+    }
+
+    fn TakeOperandRight(self, elems cells.List<UElem>, from i32, &consumed i32) Row {
+        const r = NewRow()
+        consumed = 0
+        var i = from
+        if i < elems.Size() && elems.At(i).Paren() && self.IsOperand(elems.At(i)) {
+            const e = elems.At(i)
+            if e.Nodes().Size() == 1 && e.Nodes().Get(0).IsFenced() {
+                r.MoveFrom(e.Nodes().Get(0).AsFenced().Body())
+            } else {
+                r.MoveFrom(e.Nodes())
+            }
+            consumed = 1
+            return r
+        }
+        while i < elems.Size() && self.IsOperand(elems.At(i)) {
+            r.MoveFrom(elems.At(i).Nodes())
+            i += 1
+            consumed += 1
+        }
+        if consumed == 0 && i < elems.Size() && elems.At(i).Op() && !elems.At(i).Brk() {
+            r.MoveFrom(elems.At(i).Nodes())
+            consumed = 1
+            i += 1
+            while i < elems.Size() && self.IsOperand(elems.At(i)) {
+                r.MoveFrom(elems.At(i).Nodes())
+                i += 1
+                consumed += 1
+            }
+        }
+        return r
+    }
+
+    fn Resolve(self, elems cells.List<UElem>) Result<Row, values.Fault> {
+        for i in range(0, elems.Size(), 1) {
+            const e = elems.At(i)
+            if e.Marker() == "prime" {
+                const sr = NewRow()
+                sr.MoveFrom(e.Nodes())
+                elems.Set(i, NewUElemNode(NewScripts(NoRow(), sr).base))
+                if i + 1 < elems.Size() && (elems.At(i + 1).Marker() == "^" || elems.At(i + 1).Marker() == "_") {
+                }
+            }
+        }
+        var i = 0
+        while i < elems.Size() {
+            const e = elems.At(i)
+            if e.Marker() != "^" && e.Marker() != "_" && e.Marker() != "┴" && e.Marker() != "┬" {
+                i += 1
+                continue
+            }
+            var consumed = 0
+            const arg = self.TakeOperandRight(elems, i + 1, &consumed)
+            if consumed == 0 {
+                return .Err(self.Error(i18n.Fill1(i18n.Tr("\"%s\" needs an argument"), e.Marker())))
+            }
+            const sup = e.Marker() == "^" || e.Marker() == "┴"
+            const above = e.Marker() == "┴" || e.Marker() == "┬"
+            for k in range(0, consumed, 1) {
+                discard elems.RemoveAt(i + 1)
+            }
+            discard elems.RemoveAt(i)
+            if above && i > 0 && elems.At(i - 1).Nodes().Size() == 1 && !elems.At(i - 1).Nodes().Get(0).IsScripts() {
+                const prev = elems.At(i - 1)
+                const bn = prev.Nodes().Get(0)
+                const limOp = bn.IsToken() && (SymbolsIsLargeOp(bn.AsToken().Text()) || bn.AsToken().ForcedClass() == AtomClass.Op)
+                if !limOp {
+                    const body = NewRow()
+                    body.MoveFrom(prev.Nodes())
+                    const uo = NewUnderOver(body, NoRow() if sup else arg.Clone(), arg.Clone() if sup else NoRow())
+                    elems.Set(i - 1, NewUElemNode(uo.base))
+                    i -= 1
+                    i += 1
+                    continue
+                }
+                if bn.IsToken() && !SymbolsHasLimits(bn.AsToken().Text()) && !SymbolsFunctionHasLimits(bn.AsToken().Text()) {
+                    bn.AsToken().SetLimits(1)
+                }
+            }
+            if above && i > 0 && elems.At(i - 1).Nodes().Size() == 1 && elems.At(i - 1).Nodes().Get(0).IsUnderOver() {
+                const uo = elems.At(i - 1).Nodes().Get(0).AsUnderOver()
+                if sup && uo.Over().IsNull() {
+                    uo.SetOver(arg.Clone())
+                    arg.base.SetParent(uo.base.Clone())
+                    i -= 1
+                    i += 1
+                    continue
+                }
+                if !sup && uo.Under().IsNull() {
+                    uo.SetUnder(arg.Clone())
+                    arg.base.SetParent(uo.base.Clone())
+                    i -= 1
+                    i += 1
+                    continue
+                }
+            }
+            var s = NoScripts()
+            if i > 0 && elems.At(i - 1).Nodes().Size() > 0 && !elems.At(i - 1).Brk() {
+                const ln = elems.At(i - 1).Nodes().Get(elems.At(i - 1).Nodes().Size() - 1)
+                s = ln.AsScripts()
+            }
+            if !s.IsNull() && (sup && s.Sup().IsNull() || !sup && s.Sub().IsNull()) {
+                if sup {
+                    s.ApplySup(arg)
+                } else {
+                    s.ApplySub(arg)
+                }
+            } else {
+                const ns = NewScripts(NoRow() if sup else arg.Clone(), arg.Clone() if sup else NoRow())
+                if i > 0 && !elems.At(i - 1).Brk() && elems.At(i - 1).Marker() == "" {
+                    elems.At(i - 1).Nodes().Append(ns.base)
+                    elems.At(i - 1).SetParen(false)
+                } else {
+                    elems.Insert(i, NewUElemNode(ns.base))
+                    i += 1
+                }
+            }
+            i -= 1
+            i += 1
+        }
+        var i2 = 0
+        while i2 < elems.Size() {
+            const e = elems.At(i2)
+            if e.Marker() != "/" && e.Marker() != "¦" && e.Marker() != "⁄" {
+                i2 += 1
+                continue
+            }
+            const num = NewRow()
+            var j = i2 - 1
+            if j >= 0 && elems.At(j).Paren() && self.IsOperand(elems.At(j)) {
+                const pe = elems.At(j)
+                if pe.Nodes().Size() == 1 && pe.Nodes().Get(0).IsFenced() {
+                    num.MoveFrom(pe.Nodes().Get(0).AsFenced().Body())
+                } else {
+                    num.MoveFrom(pe.Nodes())
+                }
+                j -= 1
+            } else {
+                const parts = cells.Handles<UElem>()
+                while j >= 0 && self.IsOperand(elems.At(j)) {
+                    parts.Insert(0, elems.At(j))
+                    j -= 1
+                }
+                for p in parts.Items() {
+                    num.MoveFrom(p.Nodes())
+                }
+            }
+            var consumed = 0
+            const den = self.TakeOperandRight(elems, i2 + 1, &consumed)
+            if consumed == 0 {
+                return .Err(self.Error(i18n.Tr("A fraction needs a denominator")))
+            }
+            const f = NewFrac(num, den)
+            if e.Marker() == "¦" {
+                f.SetLine(false)
+            }
+            if e.Marker() == "⁄" {
+                f.SetBevelled(true)
+            }
+            const start = j + 1
+            const count = i2 - start + 1 + consumed
+            for k in range(0, count, 1) {
+                discard elems.RemoveAt(start)
+            }
+            elems.Insert(start, NewUElemNode(f.base))
+            i2 = start
+            i2 += 1
+        }
+        const row = NewRow()
+        for e in elems.Items() {
+            if e.Marker() != "" && e.Marker() != "prime" {
+                return .Err(self.Error(i18n.Fill1(i18n.Tr("\"%s\" needs an argument"), e.Marker())))
+            }
+            row.MoveFrom(e.Nodes())
+        }
+        return .Ok(row)
+    }
+}
+
+fn NoUnicodeMathParser() UnicodeMathParser { UnicodeMathParser { cell = cells.NullCell<unicodeMathParserData>() } }
+
+fn unicodeMathParserFields() unicodeMathParserData {
+
+    unicodeMathParserData {
+        src = ""
+        pos = 0
+        tag = .None
+        depth = 0
+    }
+}
+
+fn freshUnicodeMathParser() UnicodeMathParser {
+
+    UnicodeMathParser { cell = cells.NewCell(unicodeMathParserFields()) }
+}
+
+fn NewUnicodeMathParser(text String) UnicodeMathParser {
+    const made = freshUnicodeMathParser()
+    made.SetSrc(UnicodeMathAutocorrect(text))
+    made
+}
+
+fn UnicodeMathParserIsClose(c u32) bool {
+    return c == 41 || c == 93 || c == 125 || c == 0x27e9 || c == 0x230b || c == 0x2309 || c == 0x27e7 || c == 0x3017 || c == 0x2524
+}
+
+fn UnicodeMathParserIsOpen(c u32) bool {
+    return c == 40 || c == 91 || c == 123 || c == 0x27e8 || c == 0x230a || c == 0x2308 || c == 0x27e6 || c == 0x3016 || c == 0x251c
+}
+
+fn UnicodeMathParserCloseFor(c u32) String {
+    if c == 40 return ")"
+    if c == 91 return "]"
+    if c == 123 return "}"
+    if c == 0x27e8 return "⟩"
+    if c == 0x230a return "⌋"
+    if c == 0x2308 return "⌉"
+    if c == 0x27e6 return "⟧"
+    return ""
+}
+
+fn UnicodeMathParserIsCombining(c u32) bool {
+    return c >= 0x300 && c <= 0x36f || c >= 0x20d0 && c <= 0x20ff
+}
+
+fn UnicodeMathParserSuperscriptDigit(c u32, &plain String) i32 {
+    const sup = "⁰¹²³⁴⁵⁶⁷⁸⁹"
+    const sub = "₀₁₂₃₄₅₆₇₈₉"
+    plain = ""
+    for d in range(0, 10, 1) {
+        if cells.CharAt(sup, cells.CharOffset(sup, d)) == c {
+            plain = format.I32(d)
+            return 1
+        }
+        if cells.CharAt(sub, cells.CharOffset(sub, d)) == c {
+            plain = format.I32(d)
+            return -1
+        }
+    }
+    if c == 0x207a {
+        plain = "+"
+        return 1
+    }
+    if c == 0x207b {
+        plain = "−"
+        return 1
+    }
+    if c == 0x207c {
+        plain = "="
+        return 1
+    }
+    if c == 0x207d {
+        plain = "("
+        return 1
+    }
+    if c == 0x207e {
+        plain = ")"
+        return 1
+    }
+    if c == 0x207f {
+        plain = "n"
+        return 1
+    }
+    if c == 0x2071 {
+        plain = "i"
+        return 1
+    }
+    if c == 0x208a {
+        plain = "+"
+        return -1
+    }
+    if c == 0x208b {
+        plain = "−"
+        return -1
+    }
+    if c == 0x208c {
+        plain = "="
+        return -1
+    }
+    if c == 0x208d {
+        plain = "("
+        return -1
+    }
+    if c == 0x208e {
+        plain = ")"
+        return -1
+    }
+    return 0
+}
+
+fn UnicodeMathParserUnicodeSpace(c u32) f64 {
+    if c == 0x2009 return 3.0 / 18.0
+    if c == 0x205f return 4.0 / 18.0
+    if c == 0x2005 return 5.0 / 18.0
+    if c == 0x2003 return 1.0
+    if c == 0x2002 return 0.5
+    if c == 0x2004 return 6.0 / 18.0
+    if c == 0x2006 return 3.0 / 18.0
+    if c == 0x200a return 1.0 / 18.0
+    if c == 0x2008 return 3.0 / 18.0
+    if c == 0x00a0 return 1.0 / 3.0
+    return 0.0
+}
+
+fn UnicodeMathParserLongestFunction(word String) Option<String> {
+    var best Option<String> = .None
+    for f in SymbolsFunctionNames().Items() {
+        if strings.StartsWith(word, f) && (best.IsNone() || cells.Length(f) > cells.Length(cells.OrEmpty(best))) {
+            best = .Some(strings.Copy(f))
+        }
+    }
+    return best
+}
+
+struct unicodeMathWriterData {
+    made bool
+}
+
+struct UnicodeMathWriter implements cells.Handle<UnicodeMathWriter> {
+    cell cells.Cell<unicodeMathWriterData>
+
+    fn Clone(self) UnicodeMathWriter { UnicodeMathWriter { cell = self.cell.Clone() } }
+
+    fn Same(self, other UnicodeMathWriter) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Row(self, r Row) String {
+        const sb = cells.NewWriter()
+        var prev = ""
+        for i in range(0, r.Size(), 1) {
+            const s = self.Node(r.Get(i), r.Get(i - 1) if i > 0 else NoFormulaNode(), r.Get(i + 1) if i + 1 < r.Size() else NoFormulaNode())
+            if s == "" continue
+            if UnicodeMathWriterNeedsSpace(prev, s, r.Get(i - 1) if i > 0 else NoFormulaNode(), r.Get(i)) {
+                sb.AppendChar(32)
+            }
+            sb.Append(s)
+            prev = strings.Copy(s)
+        }
+        return sb.Text()
+    }
+
+    fn SimpleOperand(self, r Row) bool {
+        if r.Size() == 0 return false
+        if r.Size() == 1 {
+            const n = r.Get(0)
+            if n.IsFenced() return false
+            if n.IsToken() return n.AsToken().Kind() != TokenKind.Operator || !UnicodeMathWriterIsBreaking(n.AsToken().Text())
+            if n.IsScripts() return false
+            return !n.IsSpace() && !n.IsFrac()
+        }
+        for n in r.Items().Items() {
+            const t = n.AsToken()
+            if t.IsNull() return false
+            if t.Kind() != TokenKind.Number return false
+        }
+        return true
+    }
+
+    fn Operand(self, r Row) String {
+        const s = self.Row(r)
+        if self.SimpleOperand(r) return s
+        return "(" + s + ")"
+    }
+
+    fn FracOperand(self, r Row) String {
+        if r.Size() == 0 return "()"
+        var simple = true
+        for n in r.Items().Items() {
+            if n.IsToken() && n.AsToken().Kind() == TokenKind.Operator {
+                simple = false
+            }
+            if n.IsToken() && n.AsToken().Kind() == TokenKind.Ident && cells.CharCount(n.AsToken().Text()) > 1 {
+                simple = false
+            }
+            if n.IsFenced() || n.IsSpace() || n.IsFrac() || n.IsTable() {
+                simple = false
+            }
+        }
+        if r.Size() == 1 && r.Get(0).IsScripts() {
+            simple = false
+        }
+        const s = self.Row(r)
+        return strings.Copy(s) if simple else "(" + s + ")"
+    }
+
+    fn SpaceText(self, w f64) String {
+        const widths = cells.RealsOf([3.0 / 18.0, 4.0 / 18.0, 5.0 / 18.0, 1.0, 0.5, 2.0, 1.0 / 3.0, -3.0 / 18.0])
+        const chars = cells.TextsOf([" ", " ", " ", " ", " ", "  ", " ", "​"])
+        for i in range(0, widths.Size(), 1) {
+            if numeric.Abs(widths.At(i) - w) < 1e-4 return chars.At(i)
+        }
+        return " "
+    }
+
+    fn Node(self, n FormulaNode, prev FormulaNode, next FormulaNode) String {
+        if n.IsToken() {
+            const t = n.AsToken()
+            if t.Kind() == TokenKind.Text {
+                const q = "\\\"" if t.Text() == "\"" else t.Text()
+                const first = !(prev.IsToken() && prev.AsToken().Kind() == TokenKind.Text)
+                const last = !(next.IsToken() && next.AsToken().Kind() == TokenKind.Text)
+                return ("\"" if first else "") + q + ("\"" if last else "")
+            }
+            return UnicodeMathWriterTokenText(t)
+        }
+        if n.IsSpace() return self.SpaceText(n.AsSpace().Width())
+        if n.IsFrac() {
+            const f = n.AsFrac()
+            const op = UnicodeMathSdiv() if f.Bevelled() else ("/" if f.Line() else UnicodeMathAtop())
+            return self.FracOperand(f.Num()) + op + self.FracOperand(f.Den())
+        }
+        if n.IsRadical() {
+            const r = n.AsRadical()
+            if r.Index().IsNull() return "√" + self.Operand(r.Body())
+            if r.Index().Size() == 1 && r.Index().Get(0).IsToken() && r.Index().Get(0).AsToken().Text() == "3" return "∛" + self.Operand(r.Body())
+            if r.Index().Size() == 1 && r.Index().Get(0).IsToken() && r.Index().Get(0).AsToken().Text() == "4" return "∜" + self.Operand(r.Body())
+            return "√(" + self.Row(r.Index()) + "&" + self.Row(r.Body()) + ")"
+        }
+        if n.IsRef() {
+            const rf = n.AsRef()
+            const num = MathmlWriterRefs().Get(rf.Name()) if !MathmlWriterRefs().IsNull() && MathmlWriterRefs().Has(rf.Name()) else .Some("?")
+            return "\"" + cells.OrEmpty(.Some(MathmlWriterWrapLabel(cells.OrEmpty(num))) if rf.Paren() else cells.CopyOption(num)) + "\""
+        }
+        if n.IsScripts() && n.AsScripts().Pre() {
+            const ps = n.AsScripts()
+            const pb = cells.NewWriterWith(UnicodeMathBegin() + UnicodeMathEnd())
+            if !ps.Sub().IsNull() {
+                pb.Append("_")
+                pb.Append(self.Operand(ps.Sub()))
+            }
+            if !ps.Sup().IsNull() {
+                pb.Append("^")
+                pb.Append(self.Operand(ps.Sup()))
+            }
+            pb.Append(" ")
+            return pb.Text()
+        }
+        if n.IsScripts() {
+            const s = n.AsScripts()
+            const sb = cells.NewWriter()
+            const attachLimits = prev.IsToken() && prev.AsToken().Limits() == 1 && !SymbolsHasLimits(prev.AsToken().Text())
+            if !s.Sup().IsNull() && LatexParserIsPrimeRow(s.Sup()) {
+                for i in range(0, s.Sup().Size(), 1) {
+                    sb.Append("'")
+                }
+                if !s.Sub().IsNull() {
+                    sb.Append("_")
+                    sb.Append(self.Operand(s.Sub()))
+                }
+                return sb.Text()
+            }
+            if prev.IsNull() || prev.IsSpace() || prev.IsScripts() {
+                sb.Append("〖〗")
+            }
+            if !s.Sub().IsNull() {
+                sb.Append(UnicodeMathBelow() if attachLimits else "_")
+                sb.Append(self.Operand(s.Sub()))
+            }
+            if !s.Sup().IsNull() {
+                sb.Append(UnicodeMathAbove() if attachLimits else "^")
+                sb.Append(self.Operand(s.Sup()))
+            }
+            return sb.Text()
+        }
+        if n.IsUnderOver() {
+            const u = n.AsUnderOver()
+            const sb = cells.NewWriter()
+            var body = self.Row(u.Body())
+            if !(u.Body().Size() == 1 && u.Body().Get(0).IsToken()) {
+                body = "〖" + body + "〗"
+            }
+            sb.Append(body)
+            if !u.Under().IsNull() {
+                sb.Append(UnicodeMathBelow())
+                sb.Append(self.Operand(u.Under()))
+            }
+            if !u.Over().IsNull() {
+                sb.Append(UnicodeMathAbove())
+                sb.Append(self.Operand(u.Over()))
+            }
+            return sb.Text()
+        }
+        if n.IsAccent() {
+            const a = n.AsAccent()
+            if a.IsBrace() return a.Mark() + self.Operand(a.Body())
+            if a.Mark() == "‾" return UnicodeMathOverbar() + self.Operand(a.Body())
+            if a.Mark() == "_" return UnicodeMathUnderbar() + self.Operand(a.Body())
+            const mark = a.Mark()
+            const mc = cells.CharAt(mark, 0)
+            if !(mc >= 0x300 && mc <= 0x36f || mc >= 0x20d0 && mc <= 0x20ff) {
+                const mr = NewRow()
+                mr.Append(NewTokenOp(mark).base)
+                return "〖" + self.Row(a.Body()) + "〗" + (UnicodeMathBelow() if a.Under() else UnicodeMathAbove()) + self.Row(mr)
+            }
+            var body = self.Row(a.Body())
+            if a.Stretchy() || !(a.Body().Size() == 1 && a.Body().Get(0).IsToken() && cells.CharCount(a.Body().Get(0).AsToken().Text()) == 1) {
+                body = "(" + body + ")"
+            }
+            return body + mark
+        }
+        if n.IsFenced() {
+            const f = n.AsFenced()
+            const body = self.Row(f.Body())
+            const close = SymbolsMatchingClose(f.Open())
+            var autoPair = f.Open() != "" && cells.IsText(close, f.Close()) && (f.Open() != "|" || cells.Length(body) > 0)
+            if autoPair && f.Open() != "‖" {
+                for bn in f.Body().Items().Items() {
+                    if bn.IsToken() && bn.AsToken().FenceMiddle() {
+                        autoPair = false
+                    }
+                }
+            }
+            if autoPair return f.Open() + body + f.Close()
+            return UnicodeMathLeft() + ("." if f.Open() == "" else f.Open()) + body + UnicodeMathRight() + ("." if f.Close() == "" else f.Close())
+        }
+        if n.IsTable() {
+            const t = n.AsTable()
+            const sb = cells.NewWriter()
+            var r = 0
+            while r < t.Rows().Size() {
+                if r > 0 {
+                    sb.Append("@")
+                }
+                var c = 0
+                while c < t.Rows().At(r).Size() {
+                    if c > 0 {
+                        sb.Append("&")
+                    }
+                    sb.Append(self.Row(t.Rows().At(r).At(c)))
+                    c += 1
+                }
+                r += 1
+            }
+            const inner = "(" + sb.Text() + ")"
+            const subject = t.Kind()
+            if subject == TableKind.Pmatrix return UnicodeMathPmatrix() + inner
+            if subject == TableKind.Vmatrix return UnicodeMathVmatrix() + inner
+            if subject == TableKind.Bmatrix return "[" + UnicodeMathMatrix() + inner + "]"
+            if subject == TableKind.BraceMatrix return "{" + UnicodeMathMatrix() + inner + "}"
+            if subject == TableKind.DoubleVmatrix return "‖" + UnicodeMathMatrix() + inner + "‖"
+            if subject == TableKind.Cases return UnicodeMathCases() + inner
+            if subject == TableKind.Align || subject == TableKind.Gather return UnicodeMathEqarray() + inner
+            return UnicodeMathMatrix() + inner
+        }
+        if n.IsStyle() return "〖" + self.Row(n.AsStyle().Body()) + "〗"
+        if n.IsEnclose() return UnicodeMathRect() + self.Operand(n.AsEnclose().Body())
+        if n.IsPhantom() {
+            const p = n.AsPhantom()
+            const ph = UnicodeMathPhantom() if p.KeepWidth() && p.KeepHeight() else (UnicodeMathHphantom() if p.KeepWidth() else UnicodeMathVphantom())
+            return ph + self.Operand(p.Body())
+        }
+        if n.IsGroup() return "〖" + self.Row(n.AsGroup().Body()) + "〗"
+        return ""
+    }
+}
+
+fn NoUnicodeMathWriter() UnicodeMathWriter { UnicodeMathWriter { cell = cells.NullCell<unicodeMathWriterData>() } }
+
+fn unicodeMathWriterFields() unicodeMathWriterData {
+
+    unicodeMathWriterData {
+        made = true
+    }
+}
+
+fn freshUnicodeMathWriter() UnicodeMathWriter {
+
+    UnicodeMathWriter { cell = cells.NewCell(unicodeMathWriterFields()) }
+}
+
+fn NewUnicodeMathWriter() UnicodeMathWriter {
+    const made = freshUnicodeMathWriter()
+    made
+}
+
+fn UnicodeMathWriterNeedsSpace(prev String, next String, pn FormulaNode, n FormulaNode) bool {
+    if prev == "" return false
+    if pn.IsToken() && pn.AsToken().Kind() == TokenKind.Ident && cells.CharCount(pn.AsToken().Text()) > 1 return true
+    if pn.IsScripts() && n.IsToken() && n.AsToken().Kind() != TokenKind.Operator return true
+    if pn.IsScripts() && !n.IsToken() && !n.IsScripts() return true
+    if pn.IsToken() && SymbolsIsLargeOp(pn.AsToken().Text()) && !n.IsScripts() return true
+    const a = cells.CharAt(prev, cells.CharOffset(prev, cells.CharCount(prev) - 1))
+    const b = cells.CharAt(next, 0)
+    if cells.IsLetter(a) && cells.IsLetter(b) && pn.IsToken() && cells.CharCount(pn.AsToken().Text()) > 1 return true
+    if n.IsToken() && n.AsToken().Kind() == TokenKind.Ident && cells.CharCount(n.AsToken().Text()) > 1 && cells.IsLetter(a) return true
+    if n.IsFrac() && (a == 47 || cells.IsAlphanumeric(a) || a == 41) return true
+    if pn.IsFrac() && (cells.IsAlphanumeric(b) || b == 40) return true
+    return false
+}
+
+fn UnicodeMathWriterIsBreaking(s String) bool {
+    const c = SymbolsCharClass(s)
+    return c == AtomClass.Bin || c == AtomClass.Rel || c == AtomClass.Punct || s == "/" || s == "^" || s == "_"
+}
+
+fn UnicodeMathWriterTokenText(t Token) String {
+    const s = t.Text()
+    if t.Kind() == TokenKind.Operator {
+        if s == "−" return "-"
+        if s == "∗" return "*"
+        if t.FenceMiddle() && s == "|" return "│"
+        if t.Fixed() || SymbolsIsFence(s) && !t.FenceMiddle() return "\\" + s
+        return s
+    }
+    if t.Kind() == TokenKind.Ident && cells.CharCount(s) > 1 {
+        const compact = values.Replaced(s, " ", "")
+        if SymbolsIsFunction(compact) return compact
+        return s + UnicodeMathFuncapply()
+    }
+    if t.Variant() != MathVariant.Default && t.Variant() != MathVariant.Normal && cells.CharCount(s) == 1 return cells.CharText(UnimathStyled(cells.CharAt(s, 0), t.Variant()))
+    if t.Kind() == TokenKind.Text return s
+    if t.Error() return s
+    return s
+}

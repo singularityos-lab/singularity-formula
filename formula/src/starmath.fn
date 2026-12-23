@@ -1,0 +1,557 @@
+package formula
+
+import sinty.cells
+import sinty.numeric
+import sinty.values
+import std.text as strings
+
+struct starMathWriterData {
+    made bool
+}
+
+struct StarMathWriter implements cells.Handle<StarMathWriter> {
+    cell cells.Cell<starMathWriterData>
+
+    fn Clone(self) StarMathWriter { StarMathWriter { cell = self.cell.Clone() } }
+
+    fn Same(self, other StarMathWriter) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Group(self, r Row) String {
+        return "{" + self.Row(r) + "}"
+    }
+
+    fn Row(self, r Row) String {
+        const sb = cells.NewWriter()
+        var i = 0
+        while i < r.Size() {
+            const t = r.Get(i).AsToken()
+            if !t.IsNull() && t.Kind() == TokenKind.Text {
+                const tx = cells.NewWriter()
+                while i < r.Size() && r.Get(i).IsToken() && r.Get(i).AsToken().Kind() == TokenKind.Text {
+                    const c = r.Get(i).AsToken().Text()
+                    tx.Append("\\\"" if c == "\"" else strings.Copy(c))
+                    i += 1
+                }
+                sb.Append(" \"")
+                sb.Append(tx.Text())
+                sb.Append("\" ")
+                continue
+            }
+            if !t.IsNull() && t.Kind() == TokenKind.Number {
+                const num = cells.NewWriter()
+                while i < r.Size() && r.Get(i).IsToken() && r.Get(i).AsToken().Kind() == TokenKind.Number {
+                    num.Append(r.Get(i).AsToken().Text())
+                    i += 1
+                }
+                sb.Append(" ")
+                sb.Append(num.Text())
+                sb.Append(" ")
+                continue
+            }
+            const n = r.Get(i)
+            if i + 1 < r.Size() && r.Get(i + 1).IsScripts() && !r.Get(i + 1).AsScripts().Pre() {
+                sb.Append(self.Scripted(n, r.Get(i + 1).AsScripts()))
+                i += 2
+                continue
+            }
+            sb.Append(" ")
+            sb.Append(self.Node(n))
+            sb.Append(" ")
+            i += 1
+        }
+        return cells.Strip(values.Replaced(sb.Text(), "  ", " "))
+    }
+
+    fn Scripted(self, baseNode FormulaNode, s Scripts) String {
+        const t = baseNode.AsToken()
+        const lim = !t.IsNull() && (SymbolsIsLargeOp(t.Text()) || t.Kind() == TokenKind.Ident && SymbolsFunctionHasLimits(values.Replaced(t.Text(), " ", "")))
+        const b = self.Node(baseNode)
+        if lim {
+            var res = " " + b
+            if !s.Sub().IsNull() {
+                res += " from" + self.Group(s.Sub())
+            }
+            if !s.Sup().IsNull() {
+                res += " to" + self.Group(s.Sup())
+            }
+            return res + " "
+        }
+        if baseNode.IsAccent() && baseNode.AsAccent().IsBrace() {
+            const a = baseNode.AsAccent()
+            const label = self.Group(s.Sup()) if !s.Sup().IsNull() else (self.Group(s.Sub()) if !s.Sub().IsNull() else "{}")
+            return " " + self.Group(a.Body()) + (" underbrace " if a.Under() else " overbrace ") + label + " "
+        }
+        var res = " {" + b + "}"
+        if !s.Sub().IsNull() {
+            res += "_" + self.Group(s.Sub())
+        }
+        if !s.Sup().IsNull() {
+            res += "^" + self.Group(s.Sup())
+        }
+        return res + " "
+    }
+
+    fn Token(self, t Token) String {
+        const s = t.Text()
+        if t.Kind() == TokenKind.Ident && cells.CharCount(s) > 1 {
+            const compact = values.Replaced(s, " ", "")
+            if SymbolsIsFunction(compact) && compact != "sgn" && compact != "tr" && compact != "rank" && compact != "mod" return compact
+            return "func " + s
+        }
+        const name = StarMathWriterNames().Get(s)
+        var body Option<String> = .None
+        if !name.IsNone() {
+            body = cells.CopyOption(name)
+        } else {
+            if s == "−" {
+                body = .Some("-")
+            } else {
+                if s == "∑" {
+                    return "sum"
+                } else {
+                    if s == "∏" {
+                        return "prod"
+                    } else {
+                        if s == "∐" {
+                            return "coprod"
+                        } else {
+                            if s == "∫" {
+                                return "int"
+                            } else {
+                                if s == "∬" {
+                                    return "iint"
+                                } else {
+                                    if s == "∭" {
+                                        return "iiint"
+                                    } else {
+                                        if s == "∮" {
+                                            return "lint"
+                                        } else {
+                                            if s == "∯" {
+                                                return "llint"
+                                            } else {
+                                                if s == "∰" {
+                                                    return "lllint"
+                                                } else {
+                                                    if s == "{" {
+                                                        body = .Some("lbrace")
+                                                    } else {
+                                                        if s == "}" {
+                                                            body = .Some("rbrace")
+                                                        } else {
+                                                            if s == "\"" {
+                                                                body = .Some("\"\\\"\"")
+                                                            } else {
+                                                                if s == "%" || s == "#" || s == "&" || s == "_" || s == "^" || s == "~" || s == "`" {
+                                                                    body = .Some("\"" + s + "\"")
+                                                                } else {
+                                                                    body = .Some(strings.Copy(s))
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if t.Kind() == TokenKind.Ident && t.Variant() != MathVariant.Default {
+            const subject = t.Variant()
+            match subject {
+                Bold: {
+                    return "bold nitalic " + cells.OrEmpty(body)
+                }
+                BoldItalic: {
+                    return "bold " + cells.OrEmpty(body)
+                }
+                Normal: {
+                    return "nitalic " + cells.OrEmpty(body)
+                }
+                SansSerif: {
+                    return "font sans nitalic " + cells.OrEmpty(body)
+                }
+                Monospace: {
+                    return "font fixed nitalic " + cells.OrEmpty(body)
+                }
+                DoubleStruck: {
+                    return cells.OrEmpty(.Some("set" + cells.OrEmpty(body)) if cells.IsText(body, "N") || cells.IsText(body, "Z") || cells.IsText(body, "Q") || cells.IsText(body, "R") || cells.IsText(body, "C") else cells.CopyOption(body))
+                }
+                _: {
+                    return cells.OrEmpty(body)
+                }
+            }
+        }
+        if t.Kind() == TokenKind.Number && t.Variant() == MathVariant.Bold return "bold " + cells.OrEmpty(body)
+        return cells.OrEmpty(body)
+    }
+
+    fn Node(self, n FormulaNode) String {
+        if n.IsToken() return self.Token(n.AsToken())
+        if n.IsSpace() {
+            const w = n.AsSpace().Width()
+            if w <= 0.0 return ""
+            if w < 0.3 return "`"
+            const tildes = numeric.MaxInt(1, values.IntOfF64(numeric.Round(w / 0.5)))
+            return values.RepeatText(126, tildes)
+        }
+        if n.IsFrac() {
+            const f = n.AsFrac()
+            if !f.Line() return self.Group(f.Num()) + " binom " + self.Group(f.Den())
+            if f.Bevelled() return self.Group(f.Num()) + " wideslash " + self.Group(f.Den())
+            return self.Group(f.Num()) + " over " + self.Group(f.Den())
+        }
+        if n.IsRadical() {
+            const r = n.AsRadical()
+            if r.Index().IsNull() return "sqrt" + self.Group(r.Body())
+            return "nroot" + self.Group(r.Index()) + self.Group(r.Body())
+        }
+        if n.IsScripts() {
+            const s = n.AsScripts()
+            var res = "{}"
+            if s.Pre() {
+                if !s.Sub().IsNull() {
+                    res += " lsub" + self.Group(s.Sub())
+                }
+                if !s.Sup().IsNull() {
+                    res += " lsup" + self.Group(s.Sup())
+                }
+                return res
+            }
+            if !s.Sub().IsNull() {
+                res += "_" + self.Group(s.Sub())
+            }
+            if !s.Sup().IsNull() {
+                res += "^" + self.Group(s.Sup())
+            }
+            return res
+        }
+        if n.IsUnderOver() {
+            const u = n.AsUnderOver()
+            var res = self.Group(u.Body())
+            if !u.Under().IsNull() {
+                res += " csub" + self.Group(u.Under())
+            }
+            if !u.Over().IsNull() {
+                res += " csup" + self.Group(u.Over())
+            }
+            return res
+        }
+        if n.IsAccent() {
+            const a = n.AsAccent()
+            if a.IsBrace() {
+                return self.Group(a.Body()) + (" underbrace {}" if a.Under() else " overbrace {}")
+            }
+            var cmd Option<String> = .None
+            const subject = SymbolsNormalizeAccent(a.Mark())
+            if subject == "̂" {
+                cmd = .Some("widehat") if a.Stretchy() else .Some("hat")
+            }
+            if subject == "̃" {
+                cmd = .Some("widetilde") if a.Stretchy() else .Some("tilde")
+            }
+            if subject == "̄" {
+                cmd = .Some("bar")
+            }
+            if subject == "‾" {
+                cmd = .Some("overline")
+            }
+            if subject == "_" {
+                cmd = .Some("underline")
+            }
+            if subject == "̇" {
+                cmd = .Some("dot")
+            }
+            if subject == "̈" {
+                cmd = .Some("ddot")
+            }
+            if subject == "⃛" {
+                cmd = .Some("dddot")
+            }
+            if subject == "̌" {
+                cmd = .Some("check")
+            }
+            if subject == "́" {
+                cmd = .Some("acute")
+            }
+            if subject == "̀" {
+                cmd = .Some("grave")
+            }
+            if subject == "̆" {
+                cmd = .Some("breve")
+            }
+            if subject == "̊" {
+                cmd = .Some("circle")
+            }
+            if subject == "⃗" {
+                cmd = .Some("vec")
+            }
+            if subject == "→" {
+                cmd = .Some("widevec")
+            }
+            if subject != "̂" && subject != "̃" && subject != "̄" && subject != "‾" && subject != "_" && subject != "̇" && subject != "̈" && subject != "⃛" && subject != "̌" && subject != "́" && subject != "̀" && subject != "̆" && subject != "̊" && subject != "⃗" && subject != "→" {
+                cmd = .Some("hat")
+            }
+            return cells.OrEmpty(cmd) + " " + self.Group(a.Body())
+        }
+        if n.IsFenced() {
+            const f = n.AsFenced()
+            const body = cells.NewWriter()
+            for item in f.Body().Items().Items() {
+                const t = item.AsToken()
+                if !t.IsNull() && t.FenceMiddle() {
+                    body.Append(" mline ")
+                } else {
+                    body.Append(" ")
+                    body.Append(self.Token(item.AsToken()) if item.IsToken() else self.Node(item))
+                    body.Append(" ")
+                }
+            }
+            return "left " + StarMathWriterDelim(f.Open(), true) + " " + cells.Strip(body.Text()) + " right " + StarMathWriterDelim(f.Close(), false)
+        }
+        if n.IsTable() {
+            const t = n.AsTable()
+            const sb = cells.NewWriter()
+            var r = 0
+            while r < t.Rows().Size() {
+                if r > 0 {
+                    sb.Append(" ## ")
+                }
+                var c = 0
+                while c < t.Rows().At(r).Size() {
+                    if c > 0 {
+                        sb.Append(" # ")
+                    }
+                    var prefix = ""
+                    if t.Kind() == TableKind.Align {
+                        prefix = "alignr " if c % 2 == 0 else "alignl "
+                    } else {
+                        if t.Kind() == TableKind.Cases || t.ColumnAlign(c) == 108 {
+                            prefix = "alignl "
+                        } else {
+                            if t.ColumnAlign(c) == 114 {
+                                prefix = "alignr "
+                            }
+                        }
+                    }
+                    sb.Append(prefix)
+                    sb.Append(self.Group(t.Rows().At(r).At(c)))
+                    c += 1
+                }
+                r += 1
+            }
+            var m = ("stack{" if t.Kind() == TableKind.Gather else "matrix{") + sb.Text() + "}"
+            if t.Kind() == TableKind.Gather {
+                m = "stack{" + values.Replaced(sb.Text(), " ## ", " # ") + "}"
+            }
+            const o = t.Kind().OpenDelim()
+            const cl = t.Kind().CloseDelim()
+            if o == "" && cl == "" return m
+            return "left " + StarMathWriterDelim(o, true) + " " + m + " right " + StarMathWriterDelim(cl, false)
+        }
+        if n.IsStyle() {
+            const s = n.AsStyle()
+            var body = self.Group(s.Body())
+            if !s.Color().IsNone() {
+                const colValue = values.Down(cells.OrEmpty(s.Color()))
+                if strings.StartsWith(colValue, "#") {
+                    body = "color hex " + cells.Substring(colValue, 1, -1) + " " + body
+                } else {
+                    body = "color " + colValue + " " + body
+                }
+            }
+            return body
+        }
+        if n.IsEnclose() return self.Group(n.AsEnclose().Body())
+        if n.IsPhantom() return "phantom" + self.Group(n.AsPhantom().Body())
+        if n.IsGroup() return self.Group(n.AsGroup().Body())
+        return ""
+    }
+}
+
+fn NoStarMathWriter() StarMathWriter { StarMathWriter { cell = cells.NullCell<starMathWriterData>() } }
+
+fn starMathWriterFields() starMathWriterData {
+
+    starMathWriterData {
+        made = true
+    }
+}
+
+fn freshStarMathWriter() StarMathWriter {
+
+    StarMathWriter { cell = cells.NewCell(starMathWriterFields()) }
+}
+
+fn NewStarMathWriter() StarMathWriter {
+    const made = freshStarMathWriter()
+    made
+}
+
+@threadlocal
+var starMathWriterTableKept cells.List<String> = cells.TextsOf([
+    "00b1", "+-",
+    "2213", "-+",
+    "00d7", "times",
+    "00f7", "div",
+    "22c5", "cdot",
+    "2217", "*",
+    "2218", "circ",
+    "2260", "<>",
+    "2264", "<=",
+    "2265", ">=",
+    "2a7d", "leslant",
+    "2a7e", "geslant",
+    "226a", "<<",
+    "226b", ">>",
+    "2248", "approx",
+    "223c", "sim",
+    "2243", "simeq",
+    "2261", "equiv",
+    "221d", "prop",
+    "2225", "parallel",
+    "22a5", "ortho",
+    "2223", "divides",
+    "2224", "ndivides",
+    "2208", "in",
+    "2209", "notin",
+    "220b", "owns",
+    "2282", "subset",
+    "2283", "supset",
+    "2286", "subseteq",
+    "2287", "supseteq",
+    "2284", "nsubset",
+    "2285", "nsupset",
+    "2288", "nsubseteq",
+    "2289", "nsupseteq",
+    "222a", "union",
+    "2229", "intersection",
+    "2216", "setminus",
+    "2192", "toward",
+    "21d0", "dlarrow",
+    "21d4", "dlrarrow",
+    "21d2", "drarrow",
+    "27f9", "drarrow",
+    "27fa", "dlrarrow",
+    "27f8", "dlarrow",
+    "221e", "infinity",
+    "2202", "partial",
+    "2207", "nabla",
+    "2203", "exists",
+    "2204", "notexists",
+    "2200", "forall",
+    "2205", "emptyset",
+    "2135", "aleph",
+    "211c", "Re",
+    "2111", "Im",
+    "2118", "wp",
+    "22ef", "dotsaxis",
+    "2026", "dotslow",
+    "22ee", "dotsvert",
+    "22f1", "dotsdown",
+    "2227", "and",
+    "2228", "or",
+    "00ac", "neg",
+    "2295", "circlePlus",
+    "2297", "circleTimes",
+    "2296", "circleMinus",
+    "2299", "odot",
+    "2298", "odivide",
+    "227a", "prec",
+    "227b", "succ",
+    "2aaf", "preccurlyeq",
+    "2ab0", "succcurlyeq",
+    "22a2", "vdash",
+    "22a8", "dvdash",
+    "2245", "cong",
+    "2250", "doteq",
+    "210f", "hbar",
+    "2113", "lambdabar",
+    "2220", "angle",
+    "2032", "'",
+    "00b0", "\"°\""
+])
+
+fn StarMathWriterTable() cells.List<String> { starMathWriterTableKept.With(fn(value cells.List<String>) cells.List<String> { value.Clone() }) }
+
+@threadlocal
+var starMathWriterGreekKept cells.List<String> = cells.TextsOf([
+    "03b1", "alpha", "03b2", "beta", "03b3", "gamma", "03b4", "delta", "03f5", "epsilon", "03b5",
+    "varepsilon", "03b6", "zeta", "03b7", "eta", "03b8", "theta", "03d1", "vartheta", "03b9", "iota",
+    "03ba", "kappa", "03bb", "lambda", "03bc", "mu", "03bd", "nu", "03be", "xi", "03bf", "omicron", "03c0",
+    "pi", "03d6", "varpi", "03c1", "rho", "03f1", "varrho", "03c3", "sigma", "03c2", "varsigma", "03c4",
+    "tau", "03c5", "upsilon", "03d5", "phi", "03c6", "varphi", "03c7", "chi", "03c8", "psi", "03c9",
+    "omega", "0393", "GAMMA", "0394", "DELTA", "0398", "THETA", "039b", "LAMBDA", "039e", "XI", "03a0",
+    "PI", "03a3", "SIGMA", "03a5", "UPSILON", "03a6", "PHI", "03a8", "PSI", "03a9", "OMEGA"
+])
+
+fn StarMathWriterGreek() cells.List<String> { starMathWriterGreekKept.With(fn(value cells.List<String>) cells.List<String> { value.Clone() }) }
+
+@threadlocal
+var starMathWriterNamesKept cells.Map<String, String> = cells.NullMap<String, String>()
+
+fn StarMathWriterNames() cells.Map<String, String> { starMathWriterNamesKept.With(fn(value cells.Map<String, String>) cells.Map<String, String> { value.Clone() }) }
+
+fn SetStarMathWriterNames(fresh cells.Map<String, String>) void {
+    starMathWriterNamesKept.Edit(fn(&value cells.Map<String, String>) void capture(fresh) { value = fresh.Clone() })
+}
+
+fn StarMathWriterEnsure() void {
+    if !StarMathWriterNames().IsNull() return
+    SetStarMathWriterNames(cells.TextTable())
+    var i = 0
+    while i + 1 < StarMathWriterTable().Size() {
+        const ch = SymbolsHex(StarMathWriterTable().At(i))
+        if !StarMathWriterNames().Has(ch) {
+            StarMathWriterNames().Set(strings.Copy(ch), StarMathWriterTable().At(i + 1))
+        }
+        i += 2
+    }
+    var i2 = 0
+    while i2 + 1 < StarMathWriterGreek().Size() {
+        const ch = SymbolsHex(StarMathWriterGreek().At(i2))
+        const n = StarMathWriterGreek().At(i2 + 1)
+        const upper = n == values.Up(n)
+        StarMathWriterNames().Set(strings.Copy(ch), "%" + (strings.Copy(n) if upper else "i" + n))
+        i2 += 2
+    }
+}
+
+fn StarMathWriterWrite(r Row) String {
+    StarMathWriterEnsure()
+    return cells.Strip(NewStarMathWriter().Row(r))
+}
+
+fn StarMathWriterDelim(d String, left bool) String {
+    if d == "" return "none"
+    if d == "(" return "("
+    if d == ")" return ")"
+    if d == "[" return "["
+    if d == "]" return "]"
+    if d == "{" return "lbrace"
+    if d == "}" return "rbrace"
+    if d == "|" {
+        return "lline" if left else "rline"
+    }
+    if d == "‖" {
+        return "ldline" if left else "rdline"
+    }
+    if d == "⟨" return "langle"
+    if d == "⟩" return "rangle"
+    if d == "⌊" return "lfloor"
+    if d == "⌋" return "rfloor"
+    if d == "⌈" return "lceil"
+    if d == "⌉" return "rceil"
+    if d == "⟦" return "ldbracket"
+    if d == "⟧" return "rdbracket"
+    return "none"
+}

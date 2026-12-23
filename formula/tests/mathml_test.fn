@@ -1,0 +1,173 @@
+package formula
+
+import sinty.cells
+import sinty.values
+import std.text as strings
+
+fn mathmlMml(xml String) Row {
+    var failure Option<values.Fault> = .None
+    while true {
+        const got = MathmlReaderParse(xml) else fault {
+            failure = .Some(fault)
+            break
+        }
+        return got.Root()
+    }
+    match failure {
+        Some(raised): {
+            if raised.Matches("Singularity.Apps.Formula.ParseError") {
+                const e = raised.Clone()
+                Check(false, "mathml parse error: " + e.Message + " in " + xml)
+                return NewRow()
+            } else {
+            }
+        }
+        None: {}
+    }
+    panic("not reached")
+}
+
+fn mathmlRoundtrip(tex String) void {
+    const a = Latex(tex)
+    const xml = MathmlWriterWrite(a, true, .None, true, .None, "", "application/x-tex")
+    const b = mathmlMml(xml)
+    Check(a.Equals(b.base), "mathml round trip of " + tex + "\n  " + Dump(a.base) + "\n  " + Dump(b.base) + "\n" + xml)
+    const compact = MathmlWriterWrite(a, true, .Some(strings.Copy(tex)), false, .None, "", "application/x-tex")
+    const c = mathmlMml(compact)
+    Check(a.Equals(c.base), "compact mathml round trip of " + tex)
+}
+
+fn mathmlContains(tex String, fragment String) void {
+    const xml = MathmlWriterWrite(Latex(tex), true, .None, false, .None, "", "application/x-tex")
+    Check(strings.Contains(xml, fragment), "mathml of " + tex + " contains " + fragment + "\n  " + xml)
+}
+
+fn mathmlReads(xml String, want String) void {
+    CheckEq(Dump(mathmlMml(xml).base), want, "read " + xml)
+}
+
+fn mathmlMain() i32 {
+    SetFailures(0)
+    SetPassed(0)
+    mathmlContains("x", "<mi>x</mi>")
+    mathmlContains("12.5", "<mn>12.5</mn>")
+    mathmlContains("a+b", "<mo>+</mo>")
+    mathmlContains("x^2", "<msup><mi>x</mi><mn>2</mn></msup>")
+    mathmlContains("x_i^2", "<msubsup><mi>x</mi><mi>i</mi><mn>2</mn></msubsup>")
+    mathmlContains("\\frac{a}{b}", "<mfrac><mi>a</mi><mi>b</mi></mfrac>")
+    mathmlContains("\\sqrt{x}", "<msqrt><mi>x</mi></msqrt>")
+    mathmlContains("\\sqrt[3]{x}", "<mroot><mi>x</mi><mn>3</mn></mroot>")
+    mathmlContains("\\sum_{i=1}^n", "<munderover><mo>∑</mo>")
+    mathmlContains("\\int_0^1", "<msubsup><mo>∫</mo>")
+    mathmlContains("\\hat{x}", "<mover accent=\"true\"><mi>x</mi><mo stretchy=\"false\">^</mo></mover>")
+    mathmlContains("\\overline{x}", "<mo stretchy=\"true\">‾</mo>")
+    mathmlContains("\\left( x \\right)", "<mo fence=\"true\" form=\"prefix\">(</mo>")
+    mathmlContains("\\mathbb{R}", "<mi mathvariant=\"double-struck\">R</mi>")
+    mathmlContains("\\text{if }", "<mtext>if </mtext>")
+    mathmlContains("\\sin x", "<mi>sin</mi><mo>⁡</mo><mi>x</mi>")
+    mathmlContains("\\begin{pmatrix} a & b \\end{pmatrix}", "<mtable><mtr><mtd><mi>a</mi></mtd><mtd><mi>b</mi></mtd></mtr></mtable>")
+    mathmlContains("\\begin{aligned} a &= b \\end{aligned}", "columnalign=\"right left\"")
+    mathmlContains("\\binom{n}{k}", "<mfrac linethickness=\"0\">")
+    mathmlContains("\\boxed{x}", "<menclose notation=\"box\">")
+    mathmlContains("\\textcolor{red}{x}", "<mstyle mathcolor=\"red\">")
+    mathmlContains("\\,", "<mspace width=\"0.1667em\"/>")
+    mathmlRoundtrip("x^{2}+y^{2}=z^{2}")
+    mathmlRoundtrip("\\frac{-b\\pm\\sqrt{b^{2}-4ac}}{2a}")
+    mathmlRoundtrip("\\sum_{i=1}^{n}i=\\frac{n(n+1)}{2}")
+    mathmlRoundtrip("\\int_{0}^{\\infty}e^{-x^{2}}\\,dx=\\frac{\\sqrt{\\pi}}{2}")
+    mathmlRoundtrip("e^{i\\pi}+1=0")
+    mathmlRoundtrip("\\lim_{x\\to 0}\\frac{\\sin x}{x}=1")
+    mathmlRoundtrip("\\binom{n}{k}=\\frac{n!}{k!(n-k)!}")
+    mathmlRoundtrip("\\begin{pmatrix} a & b \\\\ c & d \\end{pmatrix}")
+    mathmlRoundtrip("\\begin{vmatrix} 1 & 2 \\\\ 3 & 4 \\end{vmatrix}")
+    mathmlRoundtrip("f(x)=\\begin{cases} x & x\\geq 0 \\\\ -x & \\text{otherwise} \\end{cases}")
+    mathmlRoundtrip("\\begin{aligned} a & =b+c \\\\  & =d \\end{aligned}")
+    mathmlRoundtrip("\\hat{x}+\\vec{v}+\\overline{z}+\\tilde{a}+\\dot{b}")
+    mathmlRoundtrip("\\mathbf{F}=m\\mathbf{a}")
+    mathmlRoundtrip("\\mathbb{R}^{n}")
+    mathmlRoundtrip("\\left\\langle \\psi\\middle|\\phi\\right\\rangle")
+    mathmlRoundtrip("\\left[\\frac{a}{b}\\right]")
+    mathmlRoundtrip("\\sqrt[3]{x+1}")
+    mathmlRoundtrip("\\overbrace{a+b}^{n}")
+    mathmlRoundtrip("\\underbrace{1+\\cdots+1}_{k}")
+    mathmlRoundtrip("\\text{area}=\\pi r^{2}")
+    mathmlRoundtrip("\\nabla\\times\\mathbf{E}=-\\frac{\\partial\\mathbf{B}}{\\partial t}")
+    mathmlRoundtrip("f'(x)")
+    mathmlRoundtrip("\\xrightarrow[x]{f}")
+    mathmlRoundtrip("\\boxed{E=mc^{2}}")
+    mathmlRoundtrip("\\cancel{x}")
+    mathmlRoundtrip("\\begin{array}{c|l} a & b \\\\ c & d \\end{array}")
+    mathmlRoundtrip("\\dfrac{1}{2}+\\tfrac{1}{3}")
+    mathmlRoundtrip("\\textcolor{red}{x}")
+    mathmlRoundtrip("\\{x\\mid x>0\\}")
+    mathmlRoundtrip("\\oint_{C}\\mathbf{F}\\cdot d\\mathbf{r}")
+    mathmlRoundtrip("\\overset{!}{=}")
+    mathmlRoundtrip("\\underset{n}{\\arg\\max}")
+    mathmlRoundtrip("\\phantom{x}+\\hphantom{y}")
+    mathmlRoundtrip("{}_{2}^{4}He")
+    mathmlRoundtrip("\\int\\limits_{a}^{b}f")
+    mathmlRoundtrip("\\sum\\nolimits_{i}a_{i}")
+    mathmlReads("<math><mi>x</mi></math>", "[i:x]")
+    mathmlReads("<math xmlns=\"http://www.w3.org/1998/Math/MathML\"><mrow><mi>a</mi><mo>+</mo><mi>b</mi></mrow></math>", "[i:a o:+ i:b]")
+    mathmlReads("<m:math xmlns:m=\"http://www.w3.org/1998/Math/MathML\"><m:mfrac><m:mn>1</m:mn><m:mn>2</m:mn></m:mfrac></m:math>", "[frac{[n:1],[n:2]}]")
+    mathmlReads("<math><mfenced><mi>a</mi><mi>b</mi></mfenced></math>", "[fenced(()){[i:a o:, i:b]}]")
+    mathmlReads("<math><mrow><mo>(</mo><mfrac><mi>a</mi><mi>b</mi></mfrac><mo>)</mo></mrow></math>", "[fenced(()){[frac{[i:a],[i:b]}]}]")
+    mathmlReads("<math><mi>" + SymbolsCp(0x1d431) + "</mi></math>", "[i:x/bold]")
+    mathmlReads("<math><mi>ℝ</mi></math>", "[i:R/double-struck]")
+    mathmlReads("<math><mi>" + SymbolsCp(0x1d465) + "</mi></math>", "[i:x]")
+    mathmlReads("<math><mo>-</mo><mn>3</mn></math>", "[o:− n:3]")
+    mathmlReads("<math><mi>f</mi><mo>⁡</mo><mi>x</mi></math>", "[i:f i:x]")
+    mathmlReads("<math><mspace width=\"thinmathspace\"/></math>", "[sp(3)]")
+    mathmlReads("<math><mstyle displaystyle=\"true\"><mfrac><mn>1</mn><mn>2</mn></mfrac></mstyle></math>", "[frac{[n:1],[n:2]}]")
+    mathmlReads("<math><mtable><mlabeledtr><mtd><mtext>(1)</mtext></mtd><mtd><mi>x</mi></mtd></mlabeledtr></mtable></math>", "[i:x]")
+    mathmlReads("<math><semantics><mi>y</mi><annotation encoding=\"application/x-tex\">y</annotation></semantics></math>", "[i:y]")
+    mathmlReads("<math><menclose><mi>x</mi></menclose></math>", "[enclose{[i:x]}]")
+    mathmlReads("<math><merror><mtext>bad</mtext></merror></math>", "[t:b/normal t:a/normal t:d/normal]")
+    mathmlReads("<math><mmultiscripts><mi>X</mi><mi>a</mi><none/><mprescripts/><mi>b</mi><mi>c</mi></mmultiscripts></math>", "[scripts{_[i:b]^[i:c]} i:X scripts{_[i:a]}]")
+    var failure Option<values.Fault> = .None
+    while true {
+        const got = MathmlReaderParse("<math><mtable><mlabeledtr><mtd><mtext>(2.1)</mtext></mtd><mtd><mi>x</mi></mtd></mlabeledtr></mtable></math>") else fault {
+            failure = .Some(fault)
+            break
+        }
+        const r = got.Clone()
+        CheckEq(cells.Or(r.Tag(), ""), "2.1", "tag from mlabeledtr")
+        const xml = MathmlWriterWrite(r.Root(), true, .None, false, .Some("7"), "", "application/x-tex")
+        Check(strings.Contains(xml, "<mlabeledtr><mtd><mtext>(7)</mtext></mtd>"), "labeled row written")
+        break
+    }
+    match failure {
+        Some(raised): {
+            if raised.Matches("Singularity.Apps.Formula.ParseError") {
+                const e = raised.Clone()
+                Check(false, e.Message)
+            } else {
+            }
+        }
+        None: {}
+    }
+    var failure2 Option<values.Fault> = .None
+    while true {
+        const got = MathmlReaderParse("not xml at all") else fault {
+            failure2 = .Some(fault)
+            break
+        }
+        Check(false, "garbage should fail")
+        break
+    }
+    match failure2 {
+        Some(raised): {
+            if raised.Matches("Singularity.Apps.Formula.ParseError") {
+                const e = raised.Clone()
+                Check(true, "garbage rejected")
+            } else {
+            }
+        }
+        None: {}
+    }
+    return Finish("mathml")
+}
+
+test "mathml" {
+    if mathmlMain() != 0 { panic("failed checks") }
+}

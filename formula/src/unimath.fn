@@ -1,0 +1,272 @@
+package formula
+
+import sinty.cells
+import sinty.values
+
+struct unimathData {
+    made bool
+}
+
+struct Unimath implements cells.Handle<Unimath> {
+    cell cells.Cell<unimathData>
+
+    fn Clone(self) Unimath { Unimath { cell = self.cell.Clone() } }
+
+    fn Same(self, other Unimath) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoUnimath() Unimath { Unimath { cell = cells.NullCell<unimathData>() } }
+
+fn unimathFields() unimathData {
+
+    unimathData {
+        made = true
+    }
+}
+
+fn freshUnimath() Unimath {
+
+    Unimath { cell = cells.NewCell(unimathFields()) }
+}
+
+fn NewUnimath() Unimath {
+    const made = freshUnimath()
+    made
+}
+
+fn unimathLatinOrderMade() cells.List<MathVariant> {
+    const items = cells.NewList<MathVariant>(fn(value MathVariant) MathVariant { value }, fn(left MathVariant, right MathVariant) bool { left == right })
+    items.Add(MathVariant.Bold)
+    items.Add(MathVariant.Italic)
+    items.Add(MathVariant.BoldItalic)
+    items.Add(MathVariant.Script)
+    items.Add(MathVariant.BoldScript)
+    items.Add(MathVariant.Fraktur)
+    items.Add(MathVariant.DoubleStruck)
+    items.Add(MathVariant.BoldFraktur)
+    items.Add(MathVariant.SansSerif)
+    items.Add(MathVariant.BoldSansSerif)
+    items.Add(MathVariant.SansSerifItalic)
+    items.Add(MathVariant.SansSerifBoldItalic)
+    items.Add(MathVariant.Monospace)
+    items.Clone()
+}
+
+@threadlocal
+var unimathLatinOrderKept cells.List<MathVariant> = unimathLatinOrderMade()
+
+fn UnimathLatinOrder() cells.List<MathVariant> { unimathLatinOrderKept.With(fn(value cells.List<MathVariant>) cells.List<MathVariant> { value.Clone() }) }
+
+fn unimathGreekOrderMade() cells.List<MathVariant> {
+    const items = cells.NewList<MathVariant>(fn(value MathVariant) MathVariant { value }, fn(left MathVariant, right MathVariant) bool { left == right })
+    items.Add(MathVariant.Bold)
+    items.Add(MathVariant.Italic)
+    items.Add(MathVariant.BoldItalic)
+    items.Add(MathVariant.BoldSansSerif)
+    items.Add(MathVariant.SansSerifBoldItalic)
+    items.Clone()
+}
+
+@threadlocal
+var unimathGreekOrderKept cells.List<MathVariant> = unimathGreekOrderMade()
+
+fn UnimathGreekOrder() cells.List<MathVariant> { unimathGreekOrderKept.With(fn(value cells.List<MathVariant>) cells.List<MathVariant> { value.Clone() }) }
+
+fn unimathDigitOrderMade() cells.List<MathVariant> {
+    const items = cells.NewList<MathVariant>(fn(value MathVariant) MathVariant { value }, fn(left MathVariant, right MathVariant) bool { left == right })
+    items.Add(MathVariant.Bold)
+    items.Add(MathVariant.DoubleStruck)
+    items.Add(MathVariant.SansSerif)
+    items.Add(MathVariant.BoldSansSerif)
+    items.Add(MathVariant.Monospace)
+    items.Clone()
+}
+
+@threadlocal
+var unimathDigitOrderKept cells.List<MathVariant> = unimathDigitOrderMade()
+
+fn UnimathDigitOrder() cells.List<MathVariant> { unimathDigitOrderKept.With(fn(value cells.List<MathVariant>) cells.List<MathVariant> { value.Clone() }) }
+
+fn unimathHolesMade() cells.List<u32> {
+    const items = cells.NewList<u32>(fn(value u32) u32 { value }, fn(left u32, right u32) bool { left == right })
+    items.Add(0x1d455)
+    items.Add(0x210e)
+    items.Add(0x1d49d)
+    items.Add(0x212c)
+    items.Add(0x1d4a0)
+    items.Add(0x2130)
+    items.Add(0x1d4a1)
+    items.Add(0x2131)
+    items.Add(0x1d4a3)
+    items.Add(0x210b)
+    items.Add(0x1d4a4)
+    items.Add(0x2110)
+    items.Add(0x1d4a7)
+    items.Add(0x2112)
+    items.Add(0x1d4a8)
+    items.Add(0x2133)
+    items.Add(0x1d4ad)
+    items.Add(0x211b)
+    items.Add(0x1d4ba)
+    items.Add(0x212f)
+    items.Add(0x1d4bc)
+    items.Add(0x210a)
+    items.Add(0x1d4c4)
+    items.Add(0x2134)
+    items.Add(0x1d506)
+    items.Add(0x212d)
+    items.Add(0x1d50b)
+    items.Add(0x210c)
+    items.Add(0x1d50c)
+    items.Add(0x2111)
+    items.Add(0x1d515)
+    items.Add(0x211c)
+    items.Add(0x1d51d)
+    items.Add(0x2128)
+    items.Add(0x1d53a)
+    items.Add(0x2102)
+    items.Add(0x1d53f)
+    items.Add(0x210d)
+    items.Add(0x1d545)
+    items.Add(0x2115)
+    items.Add(0x1d547)
+    items.Add(0x2119)
+    items.Add(0x1d548)
+    items.Add(0x211a)
+    items.Add(0x1d549)
+    items.Add(0x211d)
+    items.Add(0x1d551)
+    items.Add(0x2124)
+    items.Clone()
+}
+
+@threadlocal
+var unimathHolesKept cells.List<u32> = unimathHolesMade()
+
+fn UnimathHoles() cells.List<u32> { unimathHolesKept.With(fn(value cells.List<u32>) cells.List<u32> { value.Clone() }) }
+
+fn UnimathLatinIndex(v MathVariant) i32 {
+    for i in range(0, UnimathLatinOrder().Size(), 1) {
+        if UnimathLatinOrder().At(i) == v return i
+    }
+    return -1
+}
+
+fn UnimathFillHole(cp u32) u32 {
+    var i = 0
+    while i + 1 < UnimathHoles().Size() {
+        if UnimathHoles().At(i) == cp return UnimathHoles().At(i + 1)
+        i += 2
+    }
+    return cp
+}
+
+fn UnimathGreekOffset(c u32) i32 {
+    if c >= 0x391 && c <= 0x3a9 {
+        return 17 if c == 0x3a2 else values.IntOfU32(values.SubU32(c, 0x391))
+    }
+    if c == 0x3f4 return 17
+    if c == 0x2207 return 25
+    if c >= 0x3b1 && c <= 0x3c9 return 26 + values.IntOfU32(values.SubU32(c, 0x3b1))
+    if c == 0x2202 return 51
+    if c == 0x3f5 return 52
+    if c == 0x3d1 return 53
+    if c == 0x3f0 return 54
+    if c == 0x3d5 return 55
+    if c == 0x3f1 return 56
+    if c == 0x3d6 return 57
+    return -1
+}
+
+fn UnimathStyled(c u32, v MathVariant) u32 {
+    if v == MathVariant.Default || v == MathVariant.Normal return c
+    if c >= 65 && c <= 90 || c >= 97 && c <= 122 {
+        const idx = UnimathLatinIndex(v)
+        if idx < 0 return c
+        const off u32 = values.AddU32(u32.From(26), values.SubU32(c, 97)) if c >= 97 else values.SubU32(c, 65)
+        return UnimathFillHole(values.AddU32(values.AddU32(u32.From(0x1d400), values.MulU32(values.UintOfI32(idx), 52)), off))
+    }
+    if c >= 48 && c <= 57 {
+        for i in range(0, UnimathDigitOrder().Size(), 1) {
+            if UnimathDigitOrder().At(i) == v return values.AddU32(values.UintOfI32(0x1d7ce + i * 10), values.SubU32(c, 48))
+        }
+        return c
+    }
+    const g = UnimathGreekOffset(c)
+    if g >= 0 {
+        for i in range(0, UnimathGreekOrder().Size(), 1) {
+            if UnimathGreekOrder().At(i) == v return values.UintOfI32(0x1d6a8 + i * 58 + g)
+        }
+        return c
+    }
+    if v == MathVariant.Italic {
+        if c == 0x131 return 0x1d6a4
+        if c == 0x237 return 0x1d6a5
+    }
+    return c
+}
+
+fn UnimathFromStyled(c u32, &v MathVariant) u32 {
+    var c2 = c
+    v = MathVariant.Default
+    var i = 0
+    while i + 1 < UnimathHoles().Size() {
+        if UnimathHoles().At(i + 1) == c2 {
+            c2 = UnimathHoles().At(i)
+            break
+        }
+        i += 2
+    }
+    if c2 >= 0x1d400 && c2 < values.UintOfI32(0x1d400 + 13 * 52) {
+        const off = values.SubU32(c2, 0x1d400)
+        v = UnimathLatinOrder().At(values.IntOfU32(off / 52))
+        const k = off % 52
+        return values.AddU32(u32.From(65), k) if k < 26 else values.SubU32(values.AddU32(u32.From(97), k), 26)
+    }
+    if c2 == 0x1d6a4 {
+        v = MathVariant.Italic
+        return 0x131
+    }
+    if c2 == 0x1d6a5 {
+        v = MathVariant.Italic
+        return 0x237
+    }
+    if c2 >= 0x1d6a8 && c2 < values.UintOfI32(0x1d6a8 + 5 * 58) {
+        const off = values.SubU32(c2, 0x1d6a8)
+        v = UnimathGreekOrder().At(values.IntOfU32(off / 58))
+        const g = values.IntOfU32(off % 58)
+        if g < 25 {
+            return 0x3f4 if g == 17 else values.UintOfI32(0x391 + g)
+        }
+        if g == 25 return 0x2207
+        if g < 51 return values.UintOfI32(0x3b1 + g - 26)
+        const items = cells.NewList<u32>(fn(value u32) u32 { value }, fn(left u32, right u32) bool { left == right })
+        items.Add(0x2202)
+        items.Add(0x3f5)
+        items.Add(0x3d1)
+        items.Add(0x3f0)
+        items.Add(0x3d5)
+        items.Add(0x3f1)
+        items.Add(0x3d6)
+        const tail = items.Clone()
+        return tail.At(g - 51)
+    }
+    if c2 >= 0x1d7ce && c2 <= 0x1d7ff {
+        const off = values.SubU32(c2, 0x1d7ce)
+        v = UnimathDigitOrder().At(values.IntOfU32(off / 10))
+        return values.AddU32(u32.From(48), off % 10)
+    }
+    return c2
+}
+
+fn UnimathItalicByDefault(c u32) bool {
+    if c >= 65 && c <= 90 || c >= 97 && c <= 122 return true
+    if c >= 0x3b1 && c <= 0x3c9 return true
+    if c == 0x3f5 || c == 0x3d1 || c == 0x3f0 || c == 0x3d5 || c == 0x3f1 || c == 0x3d6 return true
+    if c == 0x131 || c == 0x237 return true
+    return false
+}

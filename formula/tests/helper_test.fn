@@ -1,0 +1,52 @@
+package formula
+
+import sinty.drawing
+import sinty.equations
+import sinty.mathobjects
+import sinty.streams
+import sinty.values
+import std.format
+import std.text as strings
+
+fn helperRunChecks() void {
+    Check(equations.EquationEditorAvailable(), "the Formula helper is available")
+    const eq = mathobjects.NewEquationFromLatex("\\frac{a}{b}+x^{2}")
+    var ok = eq.Render(12.0, 2.0, streams.NoCancellable())
+    Check(ok, "LaTeX equation rendered through the helper")
+    Check(strings.Contains(eq.Mathml(), "<mfrac>"), "MathML produced from LaTeX: " + eq.Mathml())
+    Check(eq.WidthPt() > 10.0 && eq.AscentPt() > 5.0 && eq.DescentPt() > 1.0, "metrics " + values.Fixed(eq.WidthPt(), 1) + " x " + values.Fixed(eq.AscentPt(), 1) + " + " + values.Fixed(eq.DescentPt(), 1))
+    Check(!eq.Texture().IsNone() && values.Must(eq.Texture()).GetWidth() > 20, "texture loaded")
+    const surf = drawing.NewPicture(200, 80)
+    const cr = surf.Canvas()
+    eq.Paint(cr, 10.0, 50.0, 1.0)
+    const data = surf.Load()
+    var ink = 0
+    for y in range(0, surf.Height(), 1) {
+        for x in range(0, surf.Width(), 1) {
+            if data.At(x, y) / 16777216 > 0 { ink += 1 }
+        }
+    }
+    Check(ink > 50, "the equation paints on a Cairo context (" + format.I32(ink) + " pixels)")
+    const inl = mathobjects.EquationFromOmml("<m:oMath><m:sSup><m:e><m:r><m:t>e</m:t></m:r></m:e><m:sup><m:r><m:t>x</m:t></m:r></m:sup></m:sSup></m:oMath>")
+    ok = inl.Render(12.0, 2.0, streams.NoCancellable())
+    Check(ok && !inl.Display(), "inline OMML equation rendered")
+    const inlineHeight = inl.AscentPt() + inl.DescentPt()
+    const longeq = mathobjects.NewEquationFromLatex("a+b+c+d+e+f+g+h+i+j+k+l+m+n+o+p+q+r+s+t+u+v+w+x+y+z=0")
+    ok = longeq.Render(12.0, 2.0, streams.NoCancellable())
+    const wide = longeq.WidthPt()
+    longeq.SetMaxWidthPt(wide / 3.0)
+    ok = longeq.Render(12.0, 2.0, streams.NoCancellable())
+    Check(ok && longeq.WidthPt() < wide * 0.6 && longeq.AscentPt() + longeq.DescentPt() > inlineHeight * 2.0, "long equation broken to the column width (" + values.Fixed(longeq.WidthPt(), 0) + " < " + values.Fixed(wide, 0) + ")")
+}
+
+fn helperMain() i32 {
+    SetFailures(0)
+    SetPassed(0)
+    helperRunChecks()
+    Finish("helper")
+}
+
+test "helper" {
+    if !equations.EquationEditorAvailable() return
+    if helperMain() != 0 { panic("failed checks") }
+}

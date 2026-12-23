@@ -1,0 +1,134 @@
+package formula
+
+import sinty.cells
+import sinty.platform
+import sinty.values
+import std.format
+import std.text as strings
+
+fn inkWriterFont() MathFont {
+    for fam in cells.TextsOf(["FreeSans", "Cantarell", "Inter", "Bitstream Charter"]).Items() {
+        var matched Option<String> = .None
+        var result String = ""
+        const outcome = MathFontFindFile(fam, &result)
+        matched = .Some(strings.Copy(result))
+        const file = cells.CopyOption(outcome)
+        if file.IsNone() || !cells.IsText(matched, fam) continue
+        const f = MathFontLoadFile(cells.OrEmpty(file), fam, false)
+        if !f.IsNull() return f.Clone()
+    }
+    return NoMathFont()
+}
+
+fn inkWritten(f MathFont, ch String, x f64, y f64, size f64, seed u32) cells.List<InkStroke> {
+    const list = cells.Handles<InkStroke>()
+    const strokes = InkRecognizerGlyphStrokes(f, ch, false, 64, false)
+    if strokes.IsNull() return list
+    const rnd = platform.NewRandWithSeed(seed)
+    for s in strokes.Items() {
+        const t = NewInkStroke()
+        for p in s.Points().Items() {
+            t.Add(x + p.X * size / 64.0 + rnd.DoubleRange(-0.6, 0.6), y - size * 0.78 + p.Y * size / 64.0 + rnd.DoubleRange(-0.6, 0.6))
+        }
+        list.Add(t.Clone())
+    }
+    return list
+}
+
+fn inkLine(x0 f64, y0 f64, x1 f64, y1 f64) InkStroke {
+    const s = NewInkStroke()
+    for i in range(0, 20 + 1, 1) {
+        s.Add(x0 + (x1 - x0) * f64.From(i) / 20.0, y0 + (y1 - y0) * f64.From(i) / 20.0)
+    }
+    return s
+}
+
+fn inkMain() i32 {
+    SetFailures(0)
+    SetPassed(0)
+    const rec = InkRecognizerGetDefault()
+    rec.SetUserPath(.Some(values.JoinPath([values.TemporaryDirectory(), "ink-test-" + format.U32(values.RandomUint()) + ".json"])))
+    Check(rec.Templates().Size() > 150, "templates built from the installed fonts: " + format.I32(rec.Templates().Size()))
+    var f = inkWriterFont()
+    if f.IsNull() {
+        f = MathFontGetDefault(.None)
+    }
+    const sample = "0123456789abcdefghknpqrstuvwxyz+=()<>∑∫"
+    var total = 0
+    var right = 0
+    var top3 = 0
+    var i = 0
+    var c u32 = 0
+    const misses = cells.NewWriter()
+    while cells.NextChar(sample, &i, &c) {
+        const ch = cells.CharText(c)
+        const strokes = inkWritten(f, ch, 0.0, 0.0, 48.0, c)
+        if strokes.Size() == 0 continue
+        total += 1
+        const cands = rec.Classify(strokes, 3)
+        if cands.Size() > 0 && cands.At(0).Symbol() == ch {
+            right += 1
+        } else {
+            misses.Append(ch)
+            misses.Append("=")
+            misses.Append(cands.At(0).Symbol() if cands.Size() > 0 else "?")
+            misses.Append(" ")
+        }
+        for cand in cands.Items() {
+            if cand.Symbol() == ch {
+                top3 += 1
+            }
+        }
+    }
+    const acc = f64.From(right) / f64.From(total) if total > 0 else 0.0
+    const acc3 = f64.From(top3) / f64.From(total) if total > 0 else 0.0
+    values.Print("ink: " + f.Family() + " writing, top-1 " + format.I32(right) + "/" + format.I32(total) + " (" + values.Fixed(acc * 100.0, 0) + "%), top-3 " + format.I32(top3) + "/" + format.I32(total) + " (" + values.Fixed(acc3 * 100.0, 0) + "%); misses: " + misses.Text() + "\n")
+    Check(acc >= 0.7, "top-1 accuracy on a font never used for templates is at least 70%, got " + values.Fixed(acc * 100.0, 0) + "%")
+    Check(acc3 >= 0.9, "top-3 accuracy is at least 90%, got " + values.Fixed(acc3 * 100.0, 0) + "%")
+    const parser = NewInkParser(rec)
+    const strokes = cells.Handles<InkStroke>()
+    strokes.AddAll(inkWritten(f, "x", 0.0, 100.0, 48.0, 1))
+    strokes.AddAll(inkWritten(f, "2", 26.0, 84.0, 26.0, 2))
+    CheckEq(parser.Recognize(strokes), "x^{2}", "superscript recognized")
+    strokes.Clear()
+    strokes.AddAll(inkWritten(f, "1", 14.0, 88.0, 48.0, 3))
+    strokes.Add(inkLine(4.0, 96.0, 50.0, 96.0))
+    strokes.AddAll(inkWritten(f, "2", 14.0, 140.0, 48.0, 4))
+    CheckEq(parser.Recognize(strokes), "\\frac{1}{2}", "fraction recognized")
+    strokes.Clear()
+    strokes.AddAll(inkWritten(f, "a", 0.0, 100.0, 48.0, 5))
+    strokes.Add(inkLine(30.0, 88.0, 52.0, 88.0))
+    strokes.Add(inkLine(41.0, 77.0, 41.0, 99.0))
+    strokes.AddAll(inkWritten(f, "b", 56.0, 100.0, 48.0, 6))
+    const plus = parser.Recognize(strokes)
+    Check(parser.Symbols().Size() == 3, "crossing strokes form one plus sign, got " + format.I32(parser.Symbols().Size()) + " symbols")
+    CheckEq(plus, "a+b", "sum recognized")
+    strokes.Clear()
+    strokes.AddAll(inkWritten(f, "y", 0.0, 100.0, 48.0, 7))
+    strokes.Add(inkLine(30.0, 84.0, 52.0, 84.0))
+    strokes.Add(inkLine(30.0, 93.0, 52.0, 93.0))
+    strokes.AddAll(inkWritten(f, "3", 58.0, 100.0, 48.0, 8))
+    CheckEq(parser.Recognize(strokes), "y=3", "two parallel lines form an equals sign")
+    strokes.Clear()
+    strokes.AddAll(inkWritten(f, "k", 0.0, 100.0, 48.0, 9))
+    strokes.AddAll(inkWritten(f, "n", 28.0, 110.0, 26.0, 10))
+    CheckEq(parser.Recognize(strokes), "k_{n}", "subscript recognized")
+    const odd = cells.Handles<InkStroke>()
+    odd.Add(inkLine(0.0, 0.0, 10.0, 30.0))
+    odd.Add(inkLine(10.0, 30.0, 20.0, 0.0))
+    odd.Add(inkLine(20.0, 0.0, 30.0, 30.0))
+    rec.Learn("ω", odd)
+    const again = rec.Classify(odd, 1)
+    Check(again.Size() == 1 && again.At(0).Symbol() == "ω", "a corrected symbol is learned")
+    Check(rec.UserTemplateCount() == 1, "one user template stored")
+    const rec2 = NewInkRecognizerFromFonts(cells.Handles<MathFont>())
+    rec2.SetUserPath(rec.UserPath())
+    Check(values.FileExists(cells.OrEmpty(rec.UserPath())), "user templates saved")
+    rec.ForgetUser()
+    discard values.RemoveFile(cells.OrEmpty(rec.UserPath()))
+    return Finish("ink")
+}
+
+test "ink" {
+    if inkMain() != 0 { panic("failed checks") }
+}

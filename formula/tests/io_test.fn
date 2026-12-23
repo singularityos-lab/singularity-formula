@@ -1,0 +1,227 @@
+package formula
+
+import sinty.cells
+import sinty.platform
+import sinty.values
+import std.text as strings
+
+fn ioFixture(name String) String {
+    return values.JoinPath([cells.Or(values.EnvironmentText("FORMULA_FIXTURES"), "tests/fixtures"), strings.Copy(name)])
+}
+
+fn ioDocOf(tex String) FormulaDoc {
+    const d = NewFormulaDoc()
+    d.ApplyRoot(Latex(tex))
+    return d
+}
+
+fn ioMain() i32 {
+    SetFailures(0)
+    SetPassed(0)
+    var tmp Option<String> = .None
+    var failure Option<values.Fault> = .None
+    while true {
+        const got = platform.MakeTemporaryFolder("formula-io-XXXXXX") else fault {
+            failure = .Some(fault)
+            break
+        }
+        tmp = .Some(strings.Copy(got))
+        break
+    }
+    match failure {
+        Some(raised): {
+            if raised.Matches("GLib.FileError") {
+                const e = raised.Clone()
+                values.PrintError(e.Message + "
+")
+                return 1
+            } else {
+            }
+        }
+        None: {}
+    }
+    const samplesValue = cells.TextsOf(["x=\\frac{-b\\pm\\sqrt{b^{2}-4ac}}{2a}", "\\begin{pmatrix} a & b \\\\ c & d \\end{pmatrix}", "\\sum_{i=1}^{n}i^{2}", "\\begin{aligned} a & =b \\\\  & =c \\end{aligned}", "\\int_{0}^{1}f(x)\\,dx", "\\hat{x}+\\overline{y}"])
+    for s in samplesValue.Items() {
+        const d = ioDocOf(s)
+        var odf = values.NoOctets()
+        var failure2 Option<values.Fault> = .None
+        while true {
+            const got = FormatsWriteOdf(d) else fault {
+                failure2 = .Some(fault)
+                break
+            }
+            odf = got.Clone()
+            Check(FormatsIsZip(odf), "odf is a zip for " + s)
+            const got2 = NewZipReader(odf) else fault {
+                failure2 = .Some(fault)
+                break
+            }
+            const zr = got2.Clone()
+            const got3 = zr.ReadText("mimetype") else fault {
+                failure2 = .Some(fault)
+                break
+            }
+            CheckEq(cells.Or(got3, ""), FormatsOdfMime(), "odf mimetype first")
+            Check(zr.Has("META-INF/manifest.xml"), "odf manifest")
+            const got4 = FormatsReadOdf(odf) else fault {
+                failure2 = .Some(fault)
+                break
+            }
+            const back = got4.Clone()
+            Check(back.Root().Equals(d.Root().base), "odf round trip of " + s + "\n  " + Dump(d.Root().base) + "\n  " + Dump(back.Root().base))
+            const content = FormatsOdfContent(d)
+            Check(strings.Contains(content, "encoding=\"StarMath 5.0\""), "odf keeps a StarMath annotation")
+            break
+        }
+        match failure2 {
+            Some(e): {
+                Check(false, "odf " + s + ": " + e.Message)
+            }
+            None: {}
+        }
+        for ext in cells.TextsOf(["mml", "odf", "tex", "txt"]).Items() {
+            const path = values.JoinPath([cells.OrEmpty(tmp), "f." + ext])
+            var failure3 Option<values.Fault> = .None
+            while true {
+                const done = FormatsSave(d, path, MathFontGetDefault(.None), 20.0) else fault {
+                    failure3 = .Some(fault)
+                    break
+                }
+                discard done
+                const got = FormatsLoad(path) else fault {
+                    failure3 = .Some(fault)
+                    break
+                }
+                const back = got.Clone()
+                Check(back.Root().Equals(d.Root().base), "save and load ." + ext + " for " + s + "\n  " + Dump(d.Root().base) + "\n  " + Dump(back.Root().base))
+                discard values.RemoveFile(path)
+                break
+            }
+            match failure3 {
+                Some(e): {
+                    Check(false, "save/load ." + ext + ": " + e.Message)
+                }
+                None: {}
+            }
+        }
+    }
+    var failure2 Option<values.Fault> = .None
+    while true {
+        const got = FormatsLoad(ioFixture("lo-content.xml")) else fault {
+            failure2 = .Some(fault)
+            break
+        }
+        const lo = got.Clone()
+        CheckEq(LatexWriterWrite(lo.Root(), .None, .None), "x=\\frac{-b\\pm\\sqrt{b^{2}-4ac}}{2a}", "LibreOffice content.xml")
+        const got2 = FormatsLoad(ioFixture("word.mml")) else fault {
+            failure2 = .Some(fault)
+            break
+        }
+        const word = got2.Clone()
+        CheckEq(LatexWriterWrite(word.Root(), .None, .None), "\\sum_{k=0}^{n}\\binom{n}{k}x^{k}", "Word MathML")
+        const got3 = FormatsLoad(ioFixture("article.tex")) else fault {
+            failure2 = .Some(fault)
+            break
+        }
+        const art = got3.Clone()
+        CheckEq(LatexWriterWrite(art.Root(), .None, .None), "e^{i\\pi}+1=0", "LaTeX article body")
+        break
+    }
+    match failure2 {
+        Some(e): {
+            Check(false, "fixture: " + e.Message)
+        }
+        None: {}
+    }
+    const d3 = ioDocOf("\\frac{a}{b}")
+    const annotated = d3.ToMathml(true, true, .None, "application/x-tex")
+    Check(strings.Contains(annotated, "<annotation encoding=\"application/x-tex\">\\frac{a}{b}</annotation>"), "LaTeX annotation is intact\n" + annotated)
+    const d2 = ioDocOf("E=mc^{2}")
+    d2.SetNumbered(true)
+    const mml = d2.ToMathml(false, true, .None, "application/x-tex")
+    Check(strings.Contains(mml, "<mlabeledtr data-auto=\"true\">"), "numbered equation exported as labeled row")
+    var failure3 Option<values.Fault> = .None
+    while true {
+        const got = FormulaDocParseAny(mml) else fault {
+            failure3 = .Some(fault)
+            break
+        }
+        const back = got.Clone()
+        Check(back.Tag().IsNone() && back.Numbered(), "automatic number stays automatic")
+        const labs = back.Labels()
+        CheckEq(cells.Or(labs.At(0), ""), "1", "equation number read back")
+        CheckEq(LatexWriterWrite(back.Root(), .None, .None), "E=mc^{2}", "numbered body intact")
+        break
+    }
+    match failure3 {
+        Some(raised): {
+            if raised.Matches("Singularity.Apps.Formula.ParseError") {
+                const e = raised.Clone()
+                Check(false, e.Message)
+            } else {
+            }
+        }
+        None: {}
+    }
+    Check(strings.Contains(FormatsLatexDocument(d2), "\\begin{equation}"), "numbered LaTeX document uses equation")
+    CheckEq(StarMathWriterWrite(Latex("\\frac{a}{b}")), "{a} over {b}", "starmath fraction")
+    CheckEq(StarMathWriterWrite(Latex("\\sqrt{x}")), "sqrt{x}", "starmath sqrt")
+    CheckEq(StarMathWriterWrite(Latex("x^{2}")), "{x}^{2}", "starmath superscript")
+    CheckEq(StarMathWriterWrite(Latex("\\sum_{i=1}^{n}i")), "sum from{i = 1} to{n} i", "starmath sum")
+    CheckEq(StarMathWriterWrite(Latex("\\alpha\\leq\\beta")), "%ialpha <= %ibeta", "starmath greek")
+    CheckEq(StarMathWriterWrite(Latex("\\left(x\\right)")), "left ( x right )", "starmath brackets")
+    CheckEq(StarMathWriterWrite(Latex("\\begin{pmatrix} a & b \\\\ c & d \\end{pmatrix}")), "left ( matrix{{a} # {b} ## {c} # {d}} right )", "starmath matrix")
+    var failure4 Option<values.Fault> = .None
+    while true {
+        const got = FormulaDocParseAny("$x^2$") else fault {
+            failure4 = .Some(fault)
+            break
+        }
+        const any = got.Clone()
+        CheckEq(LatexWriterWrite(any.Root(), .None, .None), "x^{2}", "parse_any strips dollars")
+        const got2 = FormulaDocParseAny("a/b") else fault {
+            failure4 = .Some(fault)
+            break
+        }
+        const um = got2.Clone()
+        CheckEq(LatexWriterWrite(um.Root(), .None, .None), "\\frac{a}{b}", "parse_any takes UnicodeMath")
+        break
+    }
+    match failure4 {
+        Some(raised): {
+            if raised.Matches("Singularity.Apps.Formula.ParseError") {
+                const e = raised.Clone()
+                Check(false, e.Message)
+            } else {
+            }
+        }
+        None: {}
+    }
+    var failure5 Option<values.Fault> = .None
+    while true {
+        const got = FormatsLoadBytes(values.OctetsOfText(("PK" + cells.CharText(3) + cells.CharText(4) + "garbage")), "x.odf") else fault {
+            failure5 = .Some(fault)
+            break
+        }
+        Check(false, "broken odf should fail")
+        break
+    }
+    match failure5 {
+        Some(e): {
+            Check(true, "broken odf rejected")
+        }
+        None: {}
+    }
+    discard values.RemoveFile(cells.OrEmpty(tmp))
+    return Finish("io")
+}
+
+test "io" {
+    if ioMain() != 0 { panic("failed checks") }
+}
+
+fn testFolder(name String) String {
+    const path = values.JoinPath([values.TemporaryDirectory(), "formula-" + name + "-test"])
+    discard values.MakeDirectories(path)
+    path
+}

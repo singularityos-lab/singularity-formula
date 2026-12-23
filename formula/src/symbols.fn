@@ -1,0 +1,1336 @@
+package formula
+
+import sinty.cells
+import sinty.equations
+import sinty.mathobjects
+import sinty.numeric
+import sinty.values
+import std.format
+import std.text as strings
+
+struct symbolData {
+    command String
+    ch String
+    cls AtomClass
+    category String
+    name String
+    largeop bool
+    limits bool
+}
+
+struct Symbol implements cells.Handle<Symbol> {
+    cell cells.Cell<symbolData>
+
+    fn Clone(self) Symbol { Symbol { cell = self.cell.Clone() } }
+
+    fn Same(self, other Symbol) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Command(self) String { cells.Read(self.cell, fn(data symbolData) String { strings.Copy(data.command) }) }
+
+    fn SetCommand(self, value String) void { self.cell.Edit(fn(&data symbolData) void capture(value) { data.command = strings.Copy(value) }) }
+
+    fn Ch(self) String { cells.Read(self.cell, fn(data symbolData) String { strings.Copy(data.ch) }) }
+
+    fn SetCh(self, value String) void { self.cell.Edit(fn(&data symbolData) void capture(value) { data.ch = strings.Copy(value) }) }
+
+    fn Cls(self) AtomClass { cells.Read(self.cell, fn(data symbolData) AtomClass { data.cls }) }
+
+    fn SetCls(self, value AtomClass) void { self.cell.Edit(fn(&data symbolData) void capture(value) { data.cls = value }) }
+
+    fn Category(self) String { cells.Read(self.cell, fn(data symbolData) String { strings.Copy(data.category) }) }
+
+    fn SetCategory(self, value String) void { self.cell.Edit(fn(&data symbolData) void capture(value) { data.category = strings.Copy(value) }) }
+
+    fn Name(self) String { cells.Read(self.cell, fn(data symbolData) String { strings.Copy(data.name) }) }
+
+    fn SetName(self, value String) void { self.cell.Edit(fn(&data symbolData) void capture(value) { data.name = strings.Copy(value) }) }
+
+    fn Largeop(self) bool { cells.Read(self.cell, fn(data symbolData) bool { data.largeop }) }
+
+    fn SetLargeop(self, value bool) void { self.cell.Edit(fn(&data symbolData) void capture(value) { data.largeop = value }) }
+
+    fn Limits(self) bool { cells.Read(self.cell, fn(data symbolData) bool { data.limits }) }
+
+    fn SetLimits(self, value bool) void { self.cell.Edit(fn(&data symbolData) void capture(value) { data.limits = value }) }
+}
+
+fn NoSymbol() Symbol { Symbol { cell = cells.NullCell<symbolData>() } }
+
+fn symbolFields() symbolData {
+
+    symbolData {
+        command = ""
+        ch = ""
+        cls = AtomClass.None
+        category = ""
+        name = ""
+        largeop = false
+        limits = false
+    }
+}
+
+fn freshSymbol() Symbol {
+
+    Symbol { cell = cells.NewCell(symbolFields()) }
+}
+
+fn NewSymbol(command String, ch String, cls AtomClass, category String, name String, largeop bool, limits bool) Symbol {
+    const made = freshSymbol()
+    made.SetCommand(strings.Copy(command))
+    made.SetCh(strings.Copy(ch))
+    made.SetCls(cls)
+    made.SetCategory(strings.Copy(category))
+    made.SetName(strings.Copy(name))
+    made.SetLargeop(largeop)
+    made.SetLimits(limits)
+    made
+}
+
+struct accentInfoData {
+    command String
+    mark String
+    stretchy bool
+    under bool
+    name String
+}
+
+struct AccentInfo implements cells.Handle<AccentInfo> {
+    cell cells.Cell<accentInfoData>
+
+    fn Clone(self) AccentInfo { AccentInfo { cell = self.cell.Clone() } }
+
+    fn Same(self, other AccentInfo) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Command(self) String { cells.Read(self.cell, fn(data accentInfoData) String { strings.Copy(data.command) }) }
+
+    fn SetCommand(self, value String) void { self.cell.Edit(fn(&data accentInfoData) void capture(value) { data.command = strings.Copy(value) }) }
+
+    fn Mark(self) String { cells.Read(self.cell, fn(data accentInfoData) String { strings.Copy(data.mark) }) }
+
+    fn SetMark(self, value String) void { self.cell.Edit(fn(&data accentInfoData) void capture(value) { data.mark = strings.Copy(value) }) }
+
+    fn Stretchy(self) bool { cells.Read(self.cell, fn(data accentInfoData) bool { data.stretchy }) }
+
+    fn SetStretchy(self, value bool) void { self.cell.Edit(fn(&data accentInfoData) void capture(value) { data.stretchy = value }) }
+
+    fn Under(self) bool { cells.Read(self.cell, fn(data accentInfoData) bool { data.under }) }
+
+    fn SetUnder(self, value bool) void { self.cell.Edit(fn(&data accentInfoData) void capture(value) { data.under = value }) }
+
+    fn Name(self) String { cells.Read(self.cell, fn(data accentInfoData) String { strings.Copy(data.name) }) }
+
+    fn SetName(self, value String) void { self.cell.Edit(fn(&data accentInfoData) void capture(value) { data.name = strings.Copy(value) }) }
+}
+
+fn NoAccentInfo() AccentInfo { AccentInfo { cell = cells.NullCell<accentInfoData>() } }
+
+fn accentInfoFields() accentInfoData {
+
+    accentInfoData {
+        command = ""
+        mark = ""
+        stretchy = false
+        under = false
+        name = ""
+    }
+}
+
+fn freshAccentInfo() AccentInfo {
+
+    AccentInfo { cell = cells.NewCell(accentInfoFields()) }
+}
+
+fn NewAccentInfo(command String, mark String, stretchy bool, under bool, name String) AccentInfo {
+    const made = freshAccentInfo()
+    made.SetCommand(strings.Copy(command))
+    made.SetMark(strings.Copy(mark))
+    made.SetStretchy(stretchy)
+    made.SetUnder(under)
+    made.SetName(strings.Copy(name))
+    made
+}
+
+struct symbolsData {
+    made bool
+}
+
+struct Symbols implements cells.Handle<Symbols> {
+    cell cells.Cell<symbolsData>
+
+    fn Clone(self) Symbols { Symbols { cell = self.cell.Clone() } }
+
+    fn Same(self, other Symbols) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoSymbols() Symbols { Symbols { cell = cells.NullCell<symbolsData>() } }
+
+fn symbolsFields() symbolsData {
+
+    symbolsData {
+        made = true
+    }
+}
+
+fn freshSymbols() Symbols {
+
+    Symbols { cell = cells.NewCell(symbolsFields()) }
+}
+
+fn NewSymbols() Symbols {
+    const made = freshSymbols()
+    made
+}
+
+@threadlocal
+var symbolsFunctionNamesKept cells.List<String> = cells.TextsOf([
+    "sin", "cos", "tan", "cot", "sec", "csc", "arcsin", "arccos", "arctan", "arccot", "arcsec", "arccsc",
+    "sinh", "cosh", "tanh", "coth", "sech", "csch", "arsinh", "arcosh", "artanh", "log", "ln", "lg", "exp",
+    "det", "dim", "ker", "hom", "deg", "arg", "gcd", "lcm", "max", "min", "sup", "inf", "lim", "liminf",
+    "limsup", "Pr", "sgn", "tr", "rank", "mod"
+])
+
+fn SymbolsFunctionNames() cells.List<String> { symbolsFunctionNamesKept.With(fn(value cells.List<String>) cells.List<String> { value.Clone() }) }
+
+@threadlocal
+var symbolsLimitFunctionNamesKept cells.List<String> = cells.TextsOf(["lim", "liminf", "limsup", "max", "min", "sup", "inf", "det", "gcd", "lcm", "Pr"])
+
+fn SymbolsLimitFunctionNames() cells.List<String> { symbolsLimitFunctionNamesKept.With(fn(value cells.List<String>) cells.List<String> { value.Clone() }) }
+
+@threadlocal
+var symbolsTableKept cells.List<String> = symbolsTableRows()
+
+fn symbolsTableRows() cells.List<String> {
+    const made = cells.Texts()
+    made.AddAll(cells.TextsOf([
+        "alpha", "03b1", "o", "greek", "alpha",
+        "beta", "03b2", "o", "greek", "beta",
+        "gamma", "03b3", "o", "greek", "gamma",
+        "delta", "03b4", "o", "greek", "delta",
+        "epsilon", "03f5", "o", "greek", "epsilon",
+        "varepsilon", "03b5", "o", "greek", "epsilon variant",
+        "zeta", "03b6", "o", "greek", "zeta",
+        "eta", "03b7", "o", "greek", "eta",
+        "theta", "03b8", "o", "greek", "theta",
+        "vartheta", "03d1", "o", "greek", "theta variant",
+        "iota", "03b9", "o", "greek", "iota",
+        "kappa", "03ba", "o", "greek", "kappa",
+        "varkappa", "03f0", "o", "greek", "kappa variant",
+        "lambda", "03bb", "o", "greek", "lambda",
+        "mu", "03bc", "o", "greek", "mu",
+        "nu", "03bd", "o", "greek", "nu",
+        "xi", "03be", "o", "greek", "xi",
+        "omicron", "03bf", "o", "greek", "omicron",
+        "pi", "03c0", "o", "greek", "pi",
+        "varpi", "03d6", "o", "greek", "pi variant",
+        "rho", "03c1", "o", "greek", "rho",
+        "varrho", "03f1", "o", "greek", "rho variant",
+        "sigma", "03c3", "o", "greek", "sigma",
+        "varsigma", "03c2", "o", "greek", "final sigma",
+        "tau", "03c4", "o", "greek", "tau",
+        "upsilon", "03c5", "o", "greek", "upsilon",
+        "phi", "03d5", "o", "greek", "phi",
+        "varphi", "03c6", "o", "greek", "phi variant",
+        "chi", "03c7", "o", "greek", "chi",
+        "psi", "03c8", "o", "greek", "psi",
+        "omega", "03c9", "o", "greek", "omega",
+        "Gamma", "0393", "o", "greek", "capital gamma",
+        "Delta", "0394", "o", "greek", "capital delta",
+        "Theta", "0398", "o", "greek", "capital theta",
+        "Lambda", "039b", "o", "greek", "capital lambda",
+        "Xi", "039e", "o", "greek", "capital xi",
+        "Pi", "03a0", "o", "greek", "capital pi",
+        "Sigma", "03a3", "o", "greek", "capital sigma",
+        "Upsilon", "03a5", "o", "greek", "capital upsilon",
+        "Phi", "03a6", "o", "greek", "capital phi",
+        "Psi", "03a8", "o", "greek", "capital psi",
+        "Omega", "03a9", "o", "greek", "capital omega",
+        "digamma", "03dd", "o", "greek", "digamma",
+        "pm", "00b1", "b", "operators", "plus minus",
+        "mp", "2213", "b", "operators", "minus plus",
+        "times", "00d7", "b", "operators", "times",
+        "div", "00f7", "b", "operators", "division",
+        "cdot", "22c5", "b", "operators", "dot",
+        "ast", "2217", "b", "operators", "asterisk",
+        "star", "22c6", "b", "operators", "star",
+        "circ", "2218", "b", "operators", "ring operator",
+        "bullet", "2219", "b", "operators", "bullet",
+        "oplus", "2295", "b", "operators", "circled plus",
+        "ominus", "2296", "b", "operators", "circled minus",
+        "otimes", "2297", "b", "operators", "circled times",
+        "oslash", "2298", "b", "operators", "circled slash",
+        "odot", "2299", "b", "operators", "circled dot",
+        "setminus", "2216", "b", "sets", "set minus",
+        "cap", "2229", "b", "sets", "intersection",
+        "cup", "222a", "b", "sets", "union",
+        "uplus", "228e", "b", "sets", "multiset union",
+        "sqcap", "2293", "b", "sets", "square cap",
+        "sqcup", "2294", "b", "sets", "square cup",
+        "wedge", "2227", "b", "logic", "logical and",
+        "land", "2227", "b", "logic", "logical and",
+        "vee", "2228", "b", "logic", "logical or",
+        "lor", "2228", "b", "logic", "logical or",
+        "wr", "2240", "b", "operators", "wreath product",
+        "diamond", "22c4", "b", "operators", "diamond",
+        "bigtriangleup", "25b3", "b", "operators", "triangle up",
+        "bigtriangledown", "25bd", "b", "operators", "triangle down",
+        "triangleleft", "25c1", "b", "operators", "triangle left",
+        "triangleright", "25b7", "b", "operators", "triangle right",
+        "dagger", "2020", "b", "operators", "dagger",
+        "ddagger", "2021", "b", "operators", "double dagger",
+        "amalg", "2a3f", "b", "operators", "amalgamation",
+        "dotplus", "2214", "b", "operators", "dot plus",
+        "ltimes", "22c9", "b", "operators", "left semidirect product",
+        "rtimes", "22ca", "b", "operators", "right semidirect product",
+        "le", "2264", "r", "relations", "less than or equal",
+        "leq", "2264", "r", "relations", "less than or equal",
+        "ge", "2265", "r", "relations", "greater than or equal",
+        "geq", "2265", "r", "relations", "greater than or equal",
+        "neq", "2260", "r", "relations", "not equal",
+        "ne", "2260", "r", "relations", "not equal",
+        "leqslant", "2a7d", "r", "relations", "less than or slanted equal",
+        "geqslant", "2a7e", "r", "relations", "greater than or slanted equal",
+        "ll", "226a", "r", "relations", "much less than",
+        "gg", "226b", "r", "relations", "much greater than",
+        "approx", "2248", "r", "relations", "approximately equal",
+        "sim", "223c", "r", "relations", "similar",
+        "simeq", "2243", "r", "relations", "asymptotically equal",
+        "cong", "2245", "r", "relations", "congruent",
+        "equiv", "2261", "r", "relations", "identical",
+        "propto", "221d", "r", "relations", "proportional",
+        "asymp", "224d", "r", "relations", "equivalent",
+        "doteq", "2250", "r", "relations", "approaches the limit",
+        "triangleq", "225c", "r", "relations", "defined as",
+        "coloneqq", "2254", "r", "relations", "colon equals",
+        "lesssim", "2272", "r", "relations", "less than or equivalent"
+    ]))
+    made.AddAll(cells.TextsOf([
+        "gtrsim", "2273", "r", "relations", "greater than or equivalent",
+        "prec", "227a", "r", "relations", "precedes",
+        "succ", "227b", "r", "relations", "succeeds",
+        "preceq", "2aaf", "r", "relations", "precedes or equal",
+        "succeq", "2ab0", "r", "relations", "succeeds or equal",
+        "perp", "22a5", "r", "relations", "perpendicular",
+        "parallel", "2225", "r", "relations", "parallel",
+        "mid", "2223", "r", "relations", "divides",
+        "nmid", "2224", "r", "relations", "does not divide",
+        "smile", "2323", "r", "relations", "smile",
+        "frown", "2322", "r", "relations", "frown",
+        "bowtie", "22c8", "r", "relations", "bowtie",
+        "models", "22a8", "r", "logic", "models",
+        "vdash", "22a2", "r", "logic", "proves",
+        "dashv", "22a3", "r", "logic", "left tack",
+        "in", "2208", "r", "sets", "element of",
+        "notin", "2209", "r", "sets", "not an element of",
+        "ni", "220b", "r", "sets", "contains as member",
+        "subset", "2282", "r", "sets", "subset",
+        "supset", "2283", "r", "sets", "superset",
+        "subseteq", "2286", "r", "sets", "subset or equal",
+        "supseteq", "2287", "r", "sets", "superset or equal",
+        "subsetneq", "228a", "r", "sets", "proper subset",
+        "supsetneq", "228b", "r", "sets", "proper superset",
+        "nsubseteq", "2288", "r", "sets", "not a subset",
+        "sqsubset", "228f", "r", "sets", "square subset",
+        "sqsupset", "2290", "r", "sets", "square superset",
+        "sqsubseteq", "2291", "r", "sets", "square subset or equal",
+        "sqsupseteq", "2292", "r", "sets", "square superset or equal",
+        "therefore", "2234", "r", "logic", "therefore",
+        "because", "2235", "r", "logic", "because",
+        "leftarrow", "2190", "r", "arrows", "left arrow",
+        "gets", "2190", "r", "arrows", "left arrow",
+        "rightarrow", "2192", "r", "arrows", "right arrow",
+        "to", "2192", "r", "arrows", "right arrow",
+        "leftrightarrow", "2194", "r", "arrows", "left right arrow",
+        "uparrow", "2191", "r", "arrows", "up arrow",
+        "downarrow", "2193", "r", "arrows", "down arrow",
+        "updownarrow", "2195", "r", "arrows", "up down arrow",
+        "Leftarrow", "21d0", "r", "arrows", "double left arrow",
+        "Rightarrow", "21d2", "r", "arrows", "double right arrow",
+        "Leftrightarrow", "21d4", "r", "arrows", "double left right arrow",
+        "Uparrow", "21d1", "r", "arrows", "double up arrow",
+        "Downarrow", "21d3", "r", "arrows", "double down arrow",
+        "Updownarrow", "21d5", "r", "arrows", "double up down arrow",
+        "longleftarrow", "27f5", "r", "arrows", "long left arrow",
+        "longrightarrow", "27f6", "r", "arrows", "long right arrow",
+        "longleftrightarrow", "27f7", "r", "arrows", "long left right arrow",
+        "Longleftarrow", "27f8", "r", "arrows", "long double left arrow",
+        "Longrightarrow", "27f9", "r", "arrows", "long double right arrow",
+        "Longleftrightarrow", "27fa", "r", "arrows", "long double left right arrow",
+        "implies", "27f9", "r", "logic", "implies",
+        "impliedby", "27f8", "r", "logic", "is implied by",
+        "iff", "27fa", "r", "logic", "if and only if",
+        "mapsto", "21a6", "r", "arrows", "maps to",
+        "longmapsto", "27fc", "r", "arrows", "long maps to",
+        "hookrightarrow", "21aa", "r", "arrows", "hook right arrow",
+        "hookleftarrow", "21a9", "r", "arrows", "hook left arrow",
+        "nearrow", "2197", "r", "arrows", "north east arrow",
+        "searrow", "2198", "r", "arrows", "south east arrow",
+        "swarrow", "2199", "r", "arrows", "south west arrow",
+        "nwarrow", "2196", "r", "arrows", "north west arrow",
+        "rightharpoonup", "21c0", "r", "arrows", "right harpoon up",
+        "rightharpoondown", "21c1", "r", "arrows", "right harpoon down",
+        "leftharpoonup", "21bc", "r", "arrows", "left harpoon up",
+        "leftharpoondown", "21bd", "r", "arrows", "left harpoon down",
+        "rightleftharpoons", "21cc", "r", "arrows", "equilibrium",
+        "leftrightharpoons", "21cb", "r", "arrows", "reverse equilibrium",
+        "twoheadrightarrow", "21a0", "r", "arrows", "surjection",
+        "rightarrowtail", "21a3", "r", "arrows", "injection",
+        "leadsto", "21dd", "r", "arrows", "leads to",
+        "circlearrowright", "21bb", "r", "arrows", "clockwise arrow",
+        "circlearrowleft", "21ba", "r", "arrows", "anticlockwise arrow",
+        "rightrightarrows", "21c9", "r", "arrows", "paired right arrows",
+        "leftleftarrows", "21c7", "r", "arrows", "paired left arrows",
+        "sum", "2211", "L", "bigops", "sum",
+        "prod", "220f", "L", "bigops", "product",
+        "coprod", "2210", "L", "bigops", "coproduct",
+        "int", "222b", "I", "bigops", "integral",
+        "iint", "222c", "I", "bigops", "double integral",
+        "iiint", "222d", "I", "bigops", "triple integral",
+        "iiiint", "2a0c", "I", "bigops", "quadruple integral",
+        "oint", "222e", "I", "bigops", "contour integral",
+        "oiint", "222f", "I", "bigops", "surface integral",
+        "oiiint", "2230", "I", "bigops", "volume integral",
+        "bigcap", "22c2", "L", "bigops", "n-ary intersection",
+        "bigcup", "22c3", "L", "bigops", "n-ary union",
+        "bigsqcup", "2a06", "L", "bigops", "n-ary square union",
+        "bigvee", "22c1", "L", "bigops", "n-ary logical or",
+        "bigwedge", "22c0", "L", "bigops", "n-ary logical and",
+        "bigodot", "2a00", "L", "bigops", "n-ary circled dot",
+        "bigoplus", "2a01", "L", "bigops", "n-ary circled plus",
+        "bigotimes", "2a02", "L", "bigops", "n-ary circled times",
+        "biguplus", "2a04", "L", "bigops", "n-ary multiset union",
+        "infty", "221e", "o", "misc", "infinity",
+        "partial", "2202", "o", "misc", "partial derivative",
+        "nabla", "2207", "o", "misc", "nabla",
+        "forall", "2200", "o", "logic", "for all",
+        "exists", "2203", "o", "logic", "there exists",
+        "nexists", "2204", "o", "logic", "there does not exist"
+    ]))
+    made.AddAll(cells.TextsOf([
+        "neg", "00ac", "o", "logic", "not",
+        "lnot", "00ac", "o", "logic", "not",
+        "top", "22a4", "o", "logic", "top",
+        "bot", "22a5", "o", "logic", "bottom",
+        "emptyset", "2205", "o", "sets", "empty set",
+        "varnothing", "2205", "o", "sets", "empty set",
+        "complement", "2201", "o", "sets", "complement",
+        "aleph", "2135", "o", "sets", "aleph",
+        "beth", "2136", "o", "sets", "beth",
+        "hbar", "210f", "o", "misc", "h bar",
+        "ell", "2113", "o", "misc", "script l",
+        "wp", "2118", "o", "misc", "Weierstrass p",
+        "Re", "211c", "o", "misc", "real part",
+        "Im", "2111", "o", "misc", "imaginary part",
+        "imath", "0131", "o", "misc", "dotless i",
+        "jmath", "0237", "o", "misc", "dotless j",
+        "prime", "2032", "o", "misc", "prime",
+        "angle", "2220", "o", "misc", "angle",
+        "measuredangle", "2221", "o", "misc", "measured angle",
+        "triangle", "25b3", "o", "misc", "triangle",
+        "square", "25a1", "o", "misc", "square",
+        "Box", "25a1", "o", "misc", "square",
+        "lozenge", "25ca", "o", "misc", "lozenge",
+        "degree", "00b0", "o", "misc", "degree",
+        "ldots", "2026", "i", "misc", "horizontal ellipsis",
+        "dots", "2026", "i", "misc", "horizontal ellipsis",
+        "cdots", "22ef", "i", "misc", "midline ellipsis",
+        "vdots", "22ee", "o", "misc", "vertical ellipsis",
+        "ddots", "22f1", "o", "misc", "diagonal ellipsis",
+        "spadesuit", "2660", "o", "misc", "spades",
+        "heartsuit", "2661", "o", "misc", "hearts",
+        "diamondsuit", "2662", "o", "misc", "diamonds",
+        "clubsuit", "2663", "o", "misc", "clubs",
+        "flat", "266d", "o", "misc", "flat",
+        "natural", "266e", "o", "misc", "natural",
+        "sharp", "266f", "o", "misc", "sharp",
+        "checkmark", "2713", "o", "misc", "check mark",
+        "qed", "220e", "o", "misc", "end of proof",
+        "S", "00a7", "o", "misc", "section",
+        "P", "00b6", "o", "misc", "paragraph",
+        "surd", "221a", "o", "misc", "radical sign",
+        "backslash", "005c", "o", "misc", "backslash",
+        "colon", "003a", "p", "misc", "colon",
+        "vert", "007c", "o", "delimiters", "vertical bar",
+        "Vert", "2016", "o", "delimiters", "double vertical bar",
+        "lbrace", "007b", "(", "delimiters", "left brace",
+        "rbrace", "007d", ")", "delimiters", "right brace",
+        "lbrack", "005b", "(", "delimiters", "left bracket",
+        "rbrack", "005d", ")", "delimiters", "right bracket",
+        "langle", "27e8", "(", "delimiters", "left angle",
+        "rangle", "27e9", ")", "delimiters", "right angle",
+        "lfloor", "230a", "(", "delimiters", "left floor",
+        "rfloor", "230b", ")", "delimiters", "right floor",
+        "lceil", "2308", "(", "delimiters", "left ceiling",
+        "rceil", "2309", ")", "delimiters", "right ceiling",
+        "lvert", "007c", "(", "delimiters", "left vertical bar",
+        "rvert", "007c", ")", "delimiters", "right vertical bar",
+        "lVert", "2016", "(", "delimiters", "left double bar",
+        "rVert", "2016", ")", "delimiters", "right double bar",
+        "llbracket", "27e6", "(", "delimiters", "left white bracket",
+        "rrbracket", "27e7", ")", "delimiters", "right white bracket",
+        "lgroup", "27ee", "(", "delimiters", "left group",
+        "rgroup", "27ef", ")", "delimiters", "right group",
+        "nless", "226e", "r", "negated", "not less than",
+        "ngtr", "226f", "r", "negated", "not greater than",
+        "nleq", "2270", "r", "negated", "neither less than nor equal",
+        "ngeq", "2271", "r", "negated", "neither greater than nor equal",
+        "nequiv", "2262", "r", "negated", "not identical",
+        "nsim", "2241", "r", "negated", "not similar",
+        "nsimeq", "2244", "r", "negated", "not asymptotically equal",
+        "ncong", "2247", "r", "negated", "not congruent",
+        "napprox", "2249", "r", "negated", "not approximately equal",
+        "nasymp", "226d", "r", "negated", "not equivalent",
+        "notni", "220c", "r", "negated", "does not contain",
+        "nsubset", "2284", "r", "negated", "not a subset",
+        "nsupset", "2285", "r", "negated", "not a superset",
+        "nsupseteq", "2289", "r", "negated", "not a superset or equal",
+        "nprec", "2280", "r", "negated", "does not precede",
+        "nsucc", "2281", "r", "negated", "does not succeed",
+        "npreceq", "22e0", "r", "negated", "does not precede or equal",
+        "nsucceq", "22e1", "r", "negated", "does not succeed or equal",
+        "nparallel", "2226", "r", "negated", "not parallel",
+        "nvdash", "22ac", "r", "negated", "does not prove",
+        "nvDash", "22ad", "r", "negated", "not true",
+        "ntriangleleft", "22ea", "r", "negated", "not normal subgroup",
+        "ntriangleright", "22eb", "r", "negated", "does not contain as normal subgroup",
+        "lneq", "2a87", "r", "negated", "less than and not equal",
+        "gneq", "2a88", "r", "negated", "greater than and not equal",
+        "lnsim", "22e6", "r", "negated", "less than but not equivalent",
+        "gnsim", "22e7", "r", "negated", "greater than but not equivalent",
+        "lnapprox", "2a89", "r", "negated", "less than and not approximate",
+        "gnapprox", "2a8a", "r", "negated", "greater than and not approximate",
+        "nleftarrow", "219a", "r", "negated", "not left arrow",
+        "nrightarrow", "219b", "r", "negated", "not right arrow",
+        "nleftrightarrow", "21ae", "r", "negated", "not left right arrow",
+        "nLeftarrow", "21cd", "r", "negated", "not implied by",
+        "nRightarrow", "21cf", "r", "negated", "does not imply",
+        "nLeftrightarrow", "21ce", "r", "negated", "not if and only if",
+        "gimel", "2137", "o", "letterlike", "gimel",
+        "daleth", "2138", "o", "letterlike", "daleth"
+    ]))
+    made.AddAll(cells.TextsOf([
+        "mho", "2127", "o", "letterlike", "mho",
+        "eth", "00f0", "o", "letterlike", "eth",
+        "Finv", "2132", "o", "letterlike", "turned F",
+        "Game", "2141", "o", "letterlike", "turned G",
+        "Angstrom", "212b", "o", "letterlike", "angstrom",
+        "Eulerconst", "2107", "o", "letterlike", "Euler constant",
+        "DD", "2145", "o", "letterlike", "double-struck capital d",
+        "dd", "2146", "o", "letterlike", "double-struck d, differential",
+        "ee", "2147", "o", "letterlike", "double-struck e, exponential",
+        "ii", "2148", "o", "letterlike", "double-struck i, imaginary",
+        "jj", "2149", "o", "letterlike", "double-struck j",
+        "Planckconst", "210e", "o", "letterlike", "Planck constant",
+        "BbbC", "2102", "o", "letterlike", "complex numbers",
+        "BbbH", "210d", "o", "letterlike", "quaternions",
+        "BbbN", "2115", "o", "letterlike", "natural numbers",
+        "BbbP", "2119", "o", "letterlike", "primes",
+        "BbbQ", "211a", "o", "letterlike", "rational numbers",
+        "BbbR", "211d", "o", "letterlike", "real numbers",
+        "BbbZ", "2124", "o", "letterlike", "integers",
+        "scrB", "212c", "o", "letterlike", "script capital B",
+        "scrE", "2130", "o", "letterlike", "script capital E",
+        "scrF", "2131", "o", "letterlike", "script capital F",
+        "scrH", "210b", "o", "letterlike", "script capital H",
+        "scrI", "2110", "o", "letterlike", "script capital I",
+        "scrL", "2112", "o", "letterlike", "script capital L, Laplace transform",
+        "scrM", "2133", "o", "letterlike", "script capital M",
+        "scrR", "211b", "o", "letterlike", "script capital R",
+        "scre", "212f", "o", "letterlike", "script small e",
+        "scrg", "210a", "o", "letterlike", "script small g",
+        "scro", "2134", "o", "letterlike", "script small o",
+        "frakC", "212d", "o", "letterlike", "fraktur capital C",
+        "frakH", "210c", "o", "letterlike", "fraktur capital H",
+        "frakZ", "2128", "o", "letterlike", "fraktur capital Z",
+        "tcohm", "2126", "o", "letterlike", "ohm",
+        "backepsilon", "03f6", "o", "letterlike", "reversed epsilon",
+        "varkappa2", "03f0", "o", "letterlike", "kappa symbol",
+        "gangle", "2220", "o", "geometry", "angle",
+        "gmeasuredangle", "2221", "o", "geometry", "measured angle",
+        "sphericalangle", "2222", "o", "geometry", "spherical angle",
+        "rightangle", "221f", "o", "geometry", "right angle",
+        "measuredrightangle", "22be", "o", "geometry", "right angle with arc",
+        "righttriangle", "22bf", "o", "geometry", "right triangle",
+        "gperp", "22a5", "r", "geometry", "perpendicular",
+        "gparallel", "2225", "r", "geometry", "parallel",
+        "gtriangle", "25b3", "o", "geometry", "triangle",
+        "blacktriangle", "25b2", "o", "geometry", "black triangle",
+        "gsquare", "25a1", "o", "geometry", "square",
+        "blacksquare", "25a0", "o", "geometry", "black square",
+        "rectangle", "25ad", "o", "geometry", "rectangle",
+        "parallelogram", "25b1", "o", "geometry", "parallelogram",
+        "gdiamond", "25c7", "o", "geometry", "diamond shape",
+        "bigcirc", "25cb", "o", "geometry", "circle",
+        "odotcircle", "2299", "o", "geometry", "circle with centre",
+        "arc", "2312", "o", "geometry", "arc",
+        "gcong", "2245", "r", "geometry", "congruent",
+        "gsim", "223c", "r", "geometry", "similar",
+        "gdegree", "00b0", "o", "geometry", "degree",
+        "gprime", "2032", "o", "geometry", "minute of arc",
+        "dprime", "2033", "o", "geometry", "second of arc",
+        "measeq", "225e", "r", "geometry", "measured by",
+        "gequal", "225c", "r", "geometry", "equal by definition",
+        "propor", "2237", "r", "geometry", "proportion",
+        "mathcalA", "1d49c", "o", "script", "script capital A",
+        "mathcalB", "212c", "o", "script", "script capital B",
+        "mathcalC", "1d49e", "o", "script", "script capital C",
+        "mathcalD", "1d49f", "o", "script", "script capital D",
+        "mathcalE", "2130", "o", "script", "script capital E",
+        "mathcalF", "2131", "o", "script", "script capital F",
+        "mathcalG", "1d4a2", "o", "script", "script capital G",
+        "mathcalH", "210b", "o", "script", "script capital H",
+        "mathcalI", "2110", "o", "script", "script capital I",
+        "mathcalJ", "1d4a5", "o", "script", "script capital J",
+        "mathcalK", "1d4a6", "o", "script", "script capital K",
+        "mathcalL", "2112", "o", "script", "script capital L",
+        "mathcalM", "2133", "o", "script", "script capital M",
+        "mathcalN", "1d4a9", "o", "script", "script capital N",
+        "mathcalO", "1d4aa", "o", "script", "script capital O",
+        "mathcalP", "1d4ab", "o", "script", "script capital P",
+        "mathcalQ", "1d4ac", "o", "script", "script capital Q",
+        "mathcalR", "211b", "o", "script", "script capital R",
+        "mathcalS", "1d4ae", "o", "script", "script capital S",
+        "mathcalT", "1d4af", "o", "script", "script capital T",
+        "mathcalU", "1d4b0", "o", "script", "script capital U",
+        "mathcalV", "1d4b1", "o", "script", "script capital V",
+        "mathcalW", "1d4b2", "o", "script", "script capital W",
+        "mathcalX", "1d4b3", "o", "script", "script capital X",
+        "mathcalY", "1d4b4", "o", "script", "script capital Y",
+        "mathcalZ", "1d4b5", "o", "script", "script capital Z",
+        "mathfrakA", "1d504", "o", "script", "fraktur capital A",
+        "mathfrakB", "1d505", "o", "script", "fraktur capital B",
+        "mathfrakC", "212d", "o", "script", "fraktur capital C",
+        "mathfrakD", "1d507", "o", "script", "fraktur capital D",
+        "mathfrakE", "1d508", "o", "script", "fraktur capital E",
+        "mathfrakF", "1d509", "o", "script", "fraktur capital F",
+        "mathfrakG", "1d50a", "o", "script", "fraktur capital G",
+        "mathfrakH", "210c", "o", "script", "fraktur capital H",
+        "mathfrakI", "2111", "o", "script", "fraktur capital I",
+        "mathfrakJ", "1d50d", "o", "script", "fraktur capital J",
+        "mathfrakK", "1d50e", "o", "script", "fraktur capital K",
+        "mathfrakL", "1d50f", "o", "script", "fraktur capital L"
+    ]))
+    made.AddAll(cells.TextsOf([
+        "mathfrakM", "1d510", "o", "script", "fraktur capital M",
+        "mathfrakN", "1d511", "o", "script", "fraktur capital N",
+        "mathfrakO", "1d512", "o", "script", "fraktur capital O",
+        "mathfrakP", "1d513", "o", "script", "fraktur capital P",
+        "mathfrakQ", "1d514", "o", "script", "fraktur capital Q",
+        "mathfrakR", "211c", "o", "script", "fraktur capital R",
+        "mathfrakS", "1d516", "o", "script", "fraktur capital S",
+        "mathfrakT", "1d517", "o", "script", "fraktur capital T",
+        "mathfrakU", "1d518", "o", "script", "fraktur capital U",
+        "mathfrakV", "1d519", "o", "script", "fraktur capital V",
+        "mathfrakW", "1d51a", "o", "script", "fraktur capital W",
+        "mathfrakX", "1d51b", "o", "script", "fraktur capital X",
+        "mathfrakY", "1d51c", "o", "script", "fraktur capital Y",
+        "mathfrakZ", "2128", "o", "script", "fraktur capital Z",
+        "mathbbA", "1d538", "o", "script", "double-struck capital A",
+        "mathbbB", "1d539", "o", "script", "double-struck capital B",
+        "mathbbC", "2102", "o", "script", "double-struck capital C",
+        "mathbbD", "1d53b", "o", "script", "double-struck capital D",
+        "mathbbE", "1d53c", "o", "script", "double-struck capital E",
+        "mathbbF", "1d53d", "o", "script", "double-struck capital F",
+        "mathbbG", "1d53e", "o", "script", "double-struck capital G",
+        "mathbbH", "210d", "o", "script", "double-struck capital H",
+        "mathbbI", "1d540", "o", "script", "double-struck capital I",
+        "mathbbJ", "1d541", "o", "script", "double-struck capital J",
+        "mathbbK", "1d542", "o", "script", "double-struck capital K",
+        "mathbbL", "1d543", "o", "script", "double-struck capital L",
+        "mathbbM", "1d544", "o", "script", "double-struck capital M",
+        "mathbbN", "2115", "o", "script", "double-struck capital N",
+        "mathbbO", "1d546", "o", "script", "double-struck capital O",
+        "mathbbP", "2119", "o", "script", "double-struck capital P",
+        "mathbbQ", "211a", "o", "script", "double-struck capital Q",
+        "mathbbR", "211d", "o", "script", "double-struck capital R",
+        "mathbbS", "1d54a", "o", "script", "double-struck capital S",
+        "mathbbT", "1d54b", "o", "script", "double-struck capital T",
+        "mathbbU", "1d54c", "o", "script", "double-struck capital U",
+        "mathbbV", "1d54d", "o", "script", "double-struck capital V",
+        "mathbbW", "1d54e", "o", "script", "double-struck capital W",
+        "mathbbX", "1d54f", "o", "script", "double-struck capital X",
+        "mathbbY", "1d550", "o", "script", "double-struck capital Y",
+        "mathbbZ", "2124", "o", "script", "double-struck capital Z"
+    ]))
+    made
+}
+
+fn SymbolsTable() cells.List<String> { symbolsTableKept.With(fn(value cells.List<String>) cells.List<String> { value.Clone() }) }
+
+@threadlocal
+var symbolsAccentsValueKept cells.List<String> = cells.TextsOf([
+    "hat", "0302", "0", "0", "hat", "widehat", "0302", "1", "0", "wide hat", "check", "030c", "0", "0",
+    "caron", "widecheck", "030c", "1", "0", "wide caron", "tilde", "0303", "0", "0", "tilde", "widetilde",
+    "0303", "1", "0", "wide tilde", "acute", "0301", "0", "0", "acute", "grave", "0300", "0", "0", "grave",
+    "dot", "0307", "0", "0", "dot", "ddot", "0308", "0", "0", "double dot", "dddot", "20db", "0", "0",
+    "triple dot", "breve", "0306", "0", "0", "breve", "bar", "0304", "0", "0", "bar", "vec", "20d7", "0",
+    "0", "vector", "mathring", "030a", "0", "0", "ring", "overline", "203e", "1", "0", "overline",
+    "underline", "005f", "1", "1", "underline", "overrightarrow", "2192", "1", "0", "right arrow above",
+    "overleftarrow", "2190", "1", "0", "left arrow above", "overleftrightarrow", "2194", "1", "0",
+    "left right arrow above", "underrightarrow", "2192", "1", "1", "right arrow below", "underleftarrow",
+    "2190", "1", "1", "left arrow below", "overbrace", "23de", "1", "0", "brace above", "underbrace",
+    "23df", "1", "1", "brace below", "overparen", "23dc", "1", "0", "parenthesis above", "underparen",
+    "23dd", "1", "1", "parenthesis below", "overbracket", "23b4", "1", "0", "bracket above",
+    "underbracket", "23b5", "1", "1", "bracket below"
+])
+
+fn SymbolsAccentsValue() cells.List<String> { symbolsAccentsValueKept.With(fn(value cells.List<String>) cells.List<String> { value.Clone() }) }
+
+@threadlocal
+var symbolsDelimsKept cells.List<String> = cells.TextsOf([
+    "(", "0028",
+    ")", "0029",
+    "[", "005b",
+    "]", "005d",
+    "\\{", "007b",
+    "\\}", "007d",
+    "\\lbrace", "007b",
+    "\\rbrace", "007d",
+    "\\lbrack", "005b",
+    "\\rbrack", "005d",
+    "\\langle", "27e8",
+    "\\rangle", "27e9",
+    "<", "27e8",
+    ">", "27e9",
+    "|", "007c",
+    "\\|", "2016",
+    "\\vert", "007c",
+    "\\Vert", "2016",
+    "\\lvert", "007c",
+    "\\rvert", "007c",
+    "\\lVert", "2016",
+    "\\rVert", "2016",
+    "\\lfloor", "230a",
+    "\\rfloor", "230b",
+    "\\lceil", "2308",
+    "\\rceil", "2309",
+    "/", "002f",
+    "\\backslash", "005c",
+    "\\uparrow", "2191",
+    "\\downarrow", "2193",
+    "\\updownarrow", "2195",
+    "\\Uparrow", "21d1",
+    "\\Downarrow", "21d3",
+    "\\Updownarrow", "21d5",
+    "\\llbracket", "27e6",
+    "\\rrbracket", "27e7",
+    "\\lgroup", "27ee",
+    "\\rgroup", "27ef",
+    "\\langle", "27e8",
+    "\\rangle", "27e9"
+])
+
+fn SymbolsDelims() cells.List<String> { symbolsDelimsKept.With(fn(value cells.List<String>) cells.List<String> { value.Clone() }) }
+
+@threadlocal
+var symbolsTexFunctionNamesKept cells.List<String> = cells.TextsOf([
+    "arccos", "arcsin", "arctan", "arg", "cos", "cosh", "cot", "coth", "csc", "deg", "det", "dim", "exp",
+    "gcd", "hom", "inf", "ker", "lg", "lim", "liminf", "limsup", "ln", "log", "max", "min", "Pr", "sec",
+    "sin", "sinh", "sup", "tan", "tanh"
+])
+
+fn SymbolsTexFunctionNames() cells.List<String> { symbolsTexFunctionNamesKept.With(fn(value cells.List<String>) cells.List<String> { value.Clone() }) }
+
+@threadlocal
+var symbolsCommandsKept cells.Map<String, Symbol> = cells.NullMap<String, Symbol>()
+
+fn SymbolsCommands() cells.Map<String, Symbol> { symbolsCommandsKept.With(fn(value cells.Map<String, Symbol>) cells.Map<String, Symbol> { value.Clone() }) }
+
+fn SetSymbolsCommands(fresh cells.Map<String, Symbol>) void {
+    symbolsCommandsKept.Edit(fn(&value cells.Map<String, Symbol>) void capture(fresh) { value = fresh.Clone() })
+}
+
+@threadlocal
+var symbolsCharsKept cells.Map<String, Symbol> = cells.NullMap<String, Symbol>()
+
+fn SymbolsChars() cells.Map<String, Symbol> { symbolsCharsKept.With(fn(value cells.Map<String, Symbol>) cells.Map<String, Symbol> { value.Clone() }) }
+
+fn SetSymbolsChars(fresh cells.Map<String, Symbol>) void {
+    symbolsCharsKept.Edit(fn(&value cells.Map<String, Symbol>) void capture(fresh) { value = fresh.Clone() })
+}
+
+@threadlocal
+var symbolsAllListKept cells.List<Symbol> = cells.NullList<Symbol>()
+
+fn SymbolsAllList() cells.List<Symbol> { symbolsAllListKept.With(fn(value cells.List<Symbol>) cells.List<Symbol> { value.Clone() }) }
+
+fn SetSymbolsAllList(fresh cells.List<Symbol>) void {
+    symbolsAllListKept.Edit(fn(&value cells.List<Symbol>) void capture(fresh) { value = fresh.Clone() })
+}
+
+@threadlocal
+var symbolsAccentsKept cells.Map<String, AccentInfo> = cells.NullMap<String, AccentInfo>()
+
+fn SymbolsAccents() cells.Map<String, AccentInfo> { symbolsAccentsKept.With(fn(value cells.Map<String, AccentInfo>) cells.Map<String, AccentInfo> { value.Clone() }) }
+
+fn SetSymbolsAccents(fresh cells.Map<String, AccentInfo>) void {
+    symbolsAccentsKept.Edit(fn(&value cells.Map<String, AccentInfo>) void capture(fresh) { value = fresh.Clone() })
+}
+
+@threadlocal
+var symbolsAccentMarksKept cells.Map<String, AccentInfo> = cells.NullMap<String, AccentInfo>()
+
+fn SymbolsAccentMarks() cells.Map<String, AccentInfo> { symbolsAccentMarksKept.With(fn(value cells.Map<String, AccentInfo>) cells.Map<String, AccentInfo> { value.Clone() }) }
+
+fn SetSymbolsAccentMarks(fresh cells.Map<String, AccentInfo>) void {
+    symbolsAccentMarksKept.Edit(fn(&value cells.Map<String, AccentInfo>) void capture(fresh) { value = fresh.Clone() })
+}
+
+@threadlocal
+var symbolsAccentListKept cells.List<AccentInfo> = cells.NullList<AccentInfo>()
+
+fn SymbolsAccentList() cells.List<AccentInfo> { symbolsAccentListKept.With(fn(value cells.List<AccentInfo>) cells.List<AccentInfo> { value.Clone() }) }
+
+fn SetSymbolsAccentList(fresh cells.List<AccentInfo>) void {
+    symbolsAccentListKept.Edit(fn(&value cells.List<AccentInfo>) void capture(fresh) { value = fresh.Clone() })
+}
+
+@threadlocal
+var symbolsDelimitersKept cells.Map<String, String> = cells.NullMap<String, String>()
+
+fn SymbolsDelimiters() cells.Map<String, String> { symbolsDelimitersKept.With(fn(value cells.Map<String, String>) cells.Map<String, String> { value.Clone() }) }
+
+fn SetSymbolsDelimiters(fresh cells.Map<String, String>) void {
+    symbolsDelimitersKept.Edit(fn(&value cells.Map<String, String>) void capture(fresh) { value = fresh.Clone() })
+}
+
+@threadlocal
+var symbolsDelimiterNamesKept cells.Map<String, String> = cells.NullMap<String, String>()
+
+fn SymbolsDelimiterNames() cells.Map<String, String> { symbolsDelimiterNamesKept.With(fn(value cells.Map<String, String>) cells.Map<String, String> { value.Clone() }) }
+
+fn SetSymbolsDelimiterNames(fresh cells.Map<String, String>) void {
+    symbolsDelimiterNamesKept.Edit(fn(&value cells.Map<String, String>) void capture(fresh) { value = fresh.Clone() })
+}
+
+@threadlocal
+var symbolsFunctionsKept cells.Set<String> = cells.NullSet<String>()
+
+fn SymbolsFunctions() cells.Set<String> { symbolsFunctionsKept.With(fn(value cells.Set<String>) cells.Set<String> { value.Clone() }) }
+
+fn SetSymbolsFunctions(fresh cells.Set<String>) void {
+    symbolsFunctionsKept.Edit(fn(&value cells.Set<String>) void capture(fresh) { value = fresh.Clone() })
+}
+
+@threadlocal
+var symbolsLimitFunctionsKept cells.Set<String> = cells.NullSet<String>()
+
+fn SymbolsLimitFunctions() cells.Set<String> { symbolsLimitFunctionsKept.With(fn(value cells.Set<String>) cells.Set<String> { value.Clone() }) }
+
+fn SetSymbolsLimitFunctions(fresh cells.Set<String>) void {
+    symbolsLimitFunctionsKept.Edit(fn(&value cells.Set<String>) void capture(fresh) { value = fresh.Clone() })
+}
+
+@threadlocal
+var symbolsAutocorrectKept mathobjects.AutoCorrect = mathobjects.NoAutoCorrect()
+
+fn SymbolsAutocorrect() mathobjects.AutoCorrect { symbolsAutocorrectKept.With(fn(value mathobjects.AutoCorrect) mathobjects.AutoCorrect { value.Clone() }) }
+
+fn SetSymbolsAutocorrect(fresh mathobjects.AutoCorrect) void {
+    symbolsAutocorrectKept.Edit(fn(&value mathobjects.AutoCorrect) void capture(fresh) { value = fresh.Clone() })
+}
+
+fn SymbolsHex(code String) String {
+    var v u32 = 0
+    for i in range(0, cells.Length(code), 1) {
+        const c = cells.ByteAt(code, i)
+        v = values.AddU32(values.MulU32(v, 16), values.UintOfI32(i32.From(values.SmallOfU8(c)) - 48) if cells.IsDigit(values.UintOfI8(values.SmallOfU8(c))) else values.AddU32(values.SubU32(values.LowerChar(values.UintOfI8(values.SmallOfU8(c))), 97), 10))
+    }
+    return format.U32(v)
+}
+
+fn SymbolsCp(code u32) String {
+    return format.U32(code)
+}
+
+fn SymbolsEnsure() void {
+    if !SymbolsCommands().IsNull() return
+    SetSymbolsCommands(cells.TextMap<Symbol>(fn(value Symbol) Symbol { value.Clone() }))
+    SetSymbolsChars(cells.TextMap<Symbol>(fn(value Symbol) Symbol { value.Clone() }))
+    SetSymbolsAllList(cells.Handles<Symbol>())
+    var i = 0
+    while i + 4 < SymbolsTable().Size() {
+        var cls = AtomClass.Ord
+        var large = false
+        var lim = false
+        const subject = SymbolsTable().At(i + 2)
+        if subject == "b" {
+            cls = AtomClass.Bin
+        }
+        if subject == "r" {
+            cls = AtomClass.Rel
+        }
+        if subject == "p" {
+            cls = AtomClass.Punct
+        }
+        if subject == "(" {
+            cls = AtomClass.Open
+        }
+        if subject == ")" {
+            cls = AtomClass.Close
+        }
+        if subject == "i" {
+            cls = AtomClass.Inner
+        }
+        if subject == "L" {
+            cls = AtomClass.Op
+            large = true
+            lim = true
+        }
+        if subject == "I" {
+            cls = AtomClass.Op
+            large = true
+        }
+        if subject != "b" && subject != "r" && subject != "p" && subject != "(" && subject != ")" && subject != "i" && subject != "L" && subject != "I" {
+            cls = AtomClass.Ord
+        }
+        const s = NewSymbol(SymbolsTable().At(i), SymbolsHex(SymbolsTable().At(i + 1)), cls, SymbolsTable().At(i + 3), SymbolsTable().At(i + 4), large, lim)
+        SymbolsCommands().Set(s.Command(), s.Clone())
+        if !SymbolsChars().Has(s.Ch()) {
+            SymbolsChars().Set(s.Ch(), s.Clone())
+        }
+        SymbolsAllList().Add(s.Clone())
+        i += 5
+    }
+    SetSymbolsAccents(cells.TextMap<AccentInfo>(fn(value AccentInfo) AccentInfo { value.Clone() }))
+    SetSymbolsAccentMarks(cells.TextMap<AccentInfo>(fn(value AccentInfo) AccentInfo { value.Clone() }))
+    SetSymbolsAccentList(cells.Handles<AccentInfo>())
+    var i2 = 0
+    while i2 + 4 < SymbolsAccentsValue().Size() {
+        const a = NewAccentInfo(SymbolsAccentsValue().At(i2), SymbolsHex(SymbolsAccentsValue().At(i2 + 1)), SymbolsAccentsValue().At(i2 + 2) == "1", SymbolsAccentsValue().At(i2 + 3) == "1", SymbolsAccentsValue().At(i2 + 4))
+        SymbolsAccents().Set(a.Command(), a.Clone())
+        const key = a.Mark() + ("s" if a.Stretchy() else "") + ("u" if a.Under() else "")
+        if !SymbolsAccentMarks().Has(key) {
+            SymbolsAccentMarks().Set(strings.Copy(key), a.Clone())
+        }
+        SymbolsAccentList().Add(a.Clone())
+        i2 += 5
+    }
+    const preferred = cells.TextsOf(["to", "leq", "geq", "neq", "leftarrow", "wedge", "vee", "neg", "emptyset", "ldots", "mid", "perp"])
+    for pref in preferred.Items() {
+        const ps = values.ValueOr<Symbol>(SymbolsCommands().Get(pref), NoSymbol())
+        if !ps.IsNull() {
+            SymbolsChars().Set(ps.Ch(), ps.Clone())
+        }
+    }
+    SetSymbolsDelimiters(cells.TextTable())
+    SetSymbolsDelimiterNames(cells.TextTable())
+    var i3 = 0
+    while i3 + 1 < SymbolsDelims().Size() {
+        const ch = SymbolsHex(SymbolsDelims().At(i3 + 1))
+        SymbolsDelimiters().Set(SymbolsDelims().At(i3), strings.Copy(ch))
+        if !SymbolsDelimiterNames().Has(ch) {
+            SymbolsDelimiterNames().Set(strings.Copy(ch), SymbolsDelims().At(i3))
+        }
+        i3 += 2
+    }
+    SymbolsDelimiters().Set(".", "")
+    SymbolsDelimiterNames().Set("{", "\\{")
+    SymbolsDelimiterNames().Set("}", "\\}")
+    SymbolsDelimiterNames().Set(SymbolsHex("2016"), "\\|")
+    SymbolsDelimiterNames().Set(SymbolsHex("27e8"), "\\langle")
+    SymbolsDelimiterNames().Set(SymbolsHex("27e9"), "\\rangle")
+    SetSymbolsFunctions(cells.TextSet())
+    for f in SymbolsFunctionNames().Items() {
+        discard SymbolsFunctions().Add(strings.Copy(f))
+    }
+    SetSymbolsLimitFunctions(cells.TextSet())
+    for f2 in SymbolsLimitFunctionNames().Items() {
+        discard SymbolsLimitFunctions().Add(strings.Copy(f2))
+    }
+}
+
+fn SymbolsByCommand(cmd String) Symbol {
+    SymbolsEnsure()
+    return values.ValueOr<Symbol>(SymbolsCommands().Get(cmd), NoSymbol())
+}
+
+fn SymbolsByChar(ch String) Symbol {
+    SymbolsEnsure()
+    return values.ValueOr<Symbol>(SymbolsChars().Get(ch), NoSymbol())
+}
+
+fn SymbolsAll() cells.List<Symbol> {
+    SymbolsEnsure()
+    return SymbolsAllList()
+}
+
+fn SymbolsAccent(cmd String) AccentInfo {
+    SymbolsEnsure()
+    return values.ValueOr<AccentInfo>(SymbolsAccents().Get(cmd), NoAccentInfo())
+}
+
+fn SymbolsAccentForMark(mark String, stretchy bool, under bool) AccentInfo {
+    SymbolsEnsure()
+    const m = SymbolsNormalizeAccent(mark)
+    var a = values.ValueOr<AccentInfo>(SymbolsAccentMarks().Get(m + ("s" if stretchy else "") + ("u" if under else "")), NoAccentInfo())
+    if a.IsNull() {
+        a = values.ValueOr<AccentInfo>(SymbolsAccentMarks().Get(m + ("s" if !stretchy else "") + ("u" if under else "")), NoAccentInfo())
+    }
+    return a
+}
+
+fn SymbolsAllAccents() cells.List<AccentInfo> {
+    SymbolsEnsure()
+    return SymbolsAccentList()
+}
+
+fn SymbolsNormalizeAccent(mark String) String {
+    if mark == "^" || mark == "ˆ" return "̂"
+    if mark == "~" || mark == "˜" return "̃"
+    if mark == "¯" || mark == "ˉ" return "̄"
+    if mark == "˘" return "̆"
+    if mark == "˙" return "̇"
+    if mark == "¨" return "̈"
+    if mark == "ˇ" return "̌"
+    if mark == "´" || mark == "ˊ" return "́"
+    if mark == "`" || mark == "ˋ" return "̀"
+    if mark == "˚" return "̊"
+    if mark == "̲" || mark == "_" return "_"
+    if mark == "―" || mark == "̅" return "‾"
+    return strings.Copy(mark)
+}
+
+fn SymbolsSpacingAccent(mark String) String {
+    if mark == "̂" return "^"
+    if mark == "̃" return "~"
+    if mark == "̄" return "¯"
+    if mark == "̆" return "˘"
+    if mark == "̇" return "˙"
+    if mark == "̈" return "¨"
+    if mark == "̌" return "ˇ"
+    if mark == "́" return "´"
+    if mark == "̀" return "`"
+    if mark == "̊" return "˚"
+    if mark == "⃗" return SymbolsCp(0x2192)
+    return strings.Copy(mark)
+}
+
+fn SymbolsDelimiter(name String) Option<String> {
+    SymbolsEnsure()
+    return SymbolsDelimiters().Get(name)
+}
+
+fn SymbolsDelimiterName(ch String) String {
+    SymbolsEnsure()
+    if ch == "" return "."
+    const n = SymbolsDelimiterNames().Get(ch)
+    return cells.Or(n, ch)
+}
+
+fn SymbolsIsFunction(name String) bool {
+    SymbolsEnsure()
+    if !SymbolsAutocorrect().IsNull() {
+        if SymbolsAutocorrect().IsFunction(name) return true
+        return SymbolsFunctions().Has(name) && !equations.IsDefaultFunction(name)
+    }
+    return SymbolsFunctions().Has(name)
+}
+
+fn SymbolsFunctionHasLimits(name String) bool {
+    SymbolsEnsure()
+    return SymbolsLimitFunctions().Has(name)
+}
+
+fn SymbolsCharClass(ch String) AtomClass {
+    SymbolsEnsure()
+    const s = values.ValueOr<Symbol>(SymbolsChars().Get(ch), NoSymbol())
+    if !s.IsNull() return s.Cls()
+    if ch == "+" || ch == "-" || ch == "−" || ch == "*" return AtomClass.Bin
+    if ch == "=" || ch == "<" || ch == ">" || ch == ":" return AtomClass.Rel
+    if ch == "," || ch == ";" return AtomClass.Punct
+    if ch == "(" || ch == "[" || ch == "{" return AtomClass.Open
+    if ch == ")" || ch == "]" || ch == "}" || ch == "!" || ch == "?" return AtomClass.Close
+    return AtomClass.Ord
+}
+
+fn SymbolsIsLargeOp(ch String) bool {
+    SymbolsEnsure()
+    const s = values.ValueOr<Symbol>(SymbolsChars().Get(ch), NoSymbol())
+    return !s.IsNull() && s.Largeop()
+}
+
+fn SymbolsHasLimits(ch String) bool {
+    SymbolsEnsure()
+    const s = values.ValueOr<Symbol>(SymbolsChars().Get(ch), NoSymbol())
+    return !s.IsNull() && s.Limits()
+}
+
+fn SymbolsIsIntegral(ch String) bool {
+    SymbolsEnsure()
+    const s = values.ValueOr<Symbol>(SymbolsChars().Get(ch), NoSymbol())
+    return !s.IsNull() && s.Largeop() && !s.Limits()
+}
+
+fn SymbolsIsFence(ch String) bool {
+    return !SymbolsMatchingClose(ch).IsNone() || !SymbolsMatchingOpen(ch).IsNone()
+}
+
+fn SymbolsMatchingClose(open String) Option<String> {
+    if open == "(" return .Some(")")
+    if open == "[" return .Some("]")
+    if open == "{" return .Some("}")
+    if open == "|" return .Some("|")
+    if open == "‖" return .Some("‖")
+    if open == "⟨" return .Some("⟩")
+    if open == "⌊" return .Some("⌋")
+    if open == "⌈" return .Some("⌉")
+    if open == "⟦" return .Some("⟧")
+    if open == "⟮" return .Some("⟯")
+    return .None
+}
+
+fn SymbolsMatchingOpen(close String) Option<String> {
+    if close == ")" return .Some("(")
+    if close == "]" return .Some("[")
+    if close == "}" return .Some("{")
+    if close == "|" return .Some("|")
+    if close == "‖" return .Some("‖")
+    if close == "⟩" return .Some("⟨")
+    if close == "⌋" return .Some("⌊")
+    if close == "⌉" return .Some("⌈")
+    if close == "⟧" return .Some("⟦")
+    if close == "⟯" return .Some("⟮")
+    return .None
+}
+
+fn SymbolsCommandForChar(ch String) Option<String> {
+    SymbolsEnsure()
+    const s = values.ValueOr<Symbol>(SymbolsChars().Get(ch), NoSymbol())
+    return .Some(s.Command()) if !s.IsNull() else .None
+}
+
+fn SymbolsNamedSpace(cmd String, &width f64) bool {
+    if cmd == "," || cmd == "thinspace" {
+        width = 3.0 / 18.0
+        return true
+    }
+    if cmd == ":" || cmd == ">" || cmd == "medspace" {
+        width = 4.0 / 18.0
+        return true
+    }
+    if cmd == ";" || cmd == "thickspace" {
+        width = 5.0 / 18.0
+        return true
+    }
+    if cmd == "!" || cmd == "negthinspace" {
+        width = -3.0 / 18.0
+        return true
+    }
+    if cmd == "negmedspace" {
+        width = -4.0 / 18.0
+        return true
+    }
+    if cmd == "negthickspace" {
+        width = -5.0 / 18.0
+        return true
+    }
+    if cmd == " " || cmd == "space" {
+        width = 1.0 / 3.0
+        return true
+    }
+    if cmd == "enspace" {
+        width = 0.5
+        return true
+    }
+    if cmd == "quad" {
+        width = 1.0
+        return true
+    }
+    if cmd == "qquad" {
+        width = 2.0
+        return true
+    }
+    width = 0.0
+    return false
+}
+
+fn SymbolsSpaceCommand(w f64) String {
+    const widths = cells.RealsOf([3.0 / 18.0, 4.0 / 18.0, 5.0 / 18.0, -3.0 / 18.0, 1.0, 2.0, 1.0 / 3.0, 0.5, -4.0 / 18.0, -5.0 / 18.0])
+    const names = cells.TextsOf(["\\,", "\\:", "\\;", "\\!", "\\quad", "\\qquad", "\\ ", "\\enspace", "\\negmedspace", "\\negthickspace"])
+    for i in range(0, widths.Size(), 1) {
+        if numeric.Abs(widths.At(i) - w) < 1e-4 return names.At(i)
+    }
+    return "\\hspace{" + FormatNum(w) + "em}"
+}
+
+fn SymbolsFontCommand(cmd String, &variant MathVariant) bool {
+    if cmd == "mathbf" || cmd == "textbf" {
+        variant = MathVariant.Bold
+        return true
+    }
+    if cmd == "mathit" || cmd == "textit" {
+        variant = MathVariant.Italic
+        return true
+    }
+    if cmd == "mathrm" || cmd == "mathup" || cmd == "operatorname" {
+        variant = MathVariant.Normal
+        return true
+    }
+    if cmd == "mathbb" {
+        variant = MathVariant.DoubleStruck
+        return true
+    }
+    if cmd == "mathcal" || cmd == "mathscr" {
+        variant = MathVariant.Script
+        return true
+    }
+    if cmd == "mathfrak" {
+        variant = MathVariant.Fraktur
+        return true
+    }
+    if cmd == "mathsf" || cmd == "textsf" {
+        variant = MathVariant.SansSerif
+        return true
+    }
+    if cmd == "mathtt" || cmd == "texttt" {
+        variant = MathVariant.Monospace
+        return true
+    }
+    if cmd == "boldsymbol" || cmd == "bm" || cmd == "mathbfit" {
+        variant = MathVariant.BoldItalic
+        return true
+    }
+    if cmd == "mathbfcal" {
+        variant = MathVariant.BoldScript
+        return true
+    }
+    if cmd == "mathbffrak" {
+        variant = MathVariant.BoldFraktur
+        return true
+    }
+    if cmd == "mathbfsf" {
+        variant = MathVariant.BoldSansSerif
+        return true
+    }
+    if cmd == "mathsfit" {
+        variant = MathVariant.SansSerifItalic
+        return true
+    }
+    if cmd == "mathbfsfit" {
+        variant = MathVariant.SansSerifBoldItalic
+        return true
+    }
+    variant = MathVariant.Default
+    return false
+}
+
+fn SymbolsIsTexFunction(name String) bool {
+    for f in SymbolsTexFunctionNames().Items() {
+        if f == name return true
+    }
+    return false
+}
+
+fn SymbolsIsLetter(c u32) bool {
+    return cells.IsLetter(c)
+}
+
+fn SymbolsFontCommandFor(v MathVariant) Option<String> {
+    match v {
+        Bold: {
+            return .Some("mathbf")
+        }
+        Italic: {
+            return .Some("mathit")
+        }
+        Normal: {
+            return .Some("mathrm")
+        }
+        DoubleStruck: {
+            return .Some("mathbb")
+        }
+        Script: {
+            return .Some("mathcal")
+        }
+        Fraktur: {
+            return .Some("mathfrak")
+        }
+        SansSerif: {
+            return .Some("mathsf")
+        }
+        Monospace: {
+            return .Some("mathtt")
+        }
+        BoldItalic: {
+            return .Some("boldsymbol")
+        }
+        BoldScript: {
+            return .Some("mathbfcal")
+        }
+        BoldFraktur: {
+            return .Some("mathbffrak")
+        }
+        BoldSansSerif: {
+            return .Some("mathbfsf")
+        }
+        SansSerifItalic: {
+            return .Some("mathsfit")
+        }
+        SansSerifBoldItalic: {
+            return .Some("mathbfsfit")
+        }
+        _: {
+            return .None
+        }
+    }
+}
+
+struct formatData {
+    made bool
+}
+
+struct Format implements cells.Handle<Format> {
+    cell cells.Cell<formatData>
+
+    fn Clone(self) Format { Format { cell = self.cell.Clone() } }
+
+    fn Same(self, other Format) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoFormat() Format { Format { cell = cells.NullCell<formatData>() } }
+
+fn formatFields() formatData {
+
+    formatData {
+        made = true
+    }
+}
+
+fn freshFormat() Format {
+
+    Format { cell = cells.NewCell(formatFields()) }
+}
+
+fn NewFormat() Format {
+    const made = freshFormat()
+    made
+}
+
+fn FormatNum(v f64) String {
+    if numeric.Abs(v - numeric.Round(v)) < 1e-9 return format.I32(values.IntOfF64(numeric.Round(v)))
+    var s = values.Fixed(v, 4)
+    s = values.Replaced(s, ",", ".")
+    while strings.EndsWith(s, "0") {
+        s = cells.Substring(s, 0, cells.Length(s) - 1)
+    }
+    if strings.EndsWith(s, ".") {
+        s = cells.Substring(s, 0, cells.Length(s) - 1)
+    }
+    return s
+}

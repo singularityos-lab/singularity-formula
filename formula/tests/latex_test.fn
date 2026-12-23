@@ -1,0 +1,179 @@
+package formula
+
+import sinty.cells
+import sinty.values
+
+fn latexStructure(src String, want String) void {
+    CheckEq(Dump(Latex(src).base), want, "structure of " + src)
+}
+
+fn latexRoundtrip(src String, want Option<String>) void {
+    const a = Latex(src)
+    const out1 = LatexWriterWrite(a, .None, .None)
+    CheckEq(out1, cells.Or(want, src), "write of " + src)
+    const b = Latex(out1)
+    Check(a.Equals(b.base), "reparse equality of " + src + " (" + Dump(a.base) + " vs " + Dump(b.base) + ")")
+}
+
+fn latexParseFails(src String) void {
+    var failure Option<values.Fault> = .None
+    while true {
+        const got = LatexParserParse(src) else fault {
+            failure = .Some(fault)
+            break
+        }
+        Check(false, "expected a parse error for " + src)
+        break
+    }
+    match failure {
+        Some(raised): {
+            if raised.Matches("Singularity.Apps.Formula.ParseError") {
+                const e = raised.Clone()
+                Check(LatexParserErrorPosition(e) >= 0, "error position for " + src)
+            } else {
+            }
+        }
+        None: {}
+    }
+}
+
+fn latexMain() i32 {
+    SetFailures(0)
+    SetPassed(0)
+    latexStructure("x", "[i:x]")
+    latexStructure("x+1", "[i:x o:+ n:1]")
+    latexStructure("12.5", "[n:1 n:2 n:. n:5]")
+    latexStructure("a-b", "[i:a o:− i:b]")
+    latexStructure("x^2", "[i:x scripts{^[n:2]}]")
+    latexStructure("x_i^2", "[i:x scripts{_[i:i]^[n:2]}]")
+    latexStructure("x^12", "[i:x scripts{^[n:1]} n:2]")
+    latexStructure("x^{12}", "[i:x scripts{^[n:1 n:2]}]")
+    latexStructure("f'", "[i:f scripts{^[o:′]}]")
+    latexStructure("f''(x)", "[i:f scripts{^[o:′ o:′]} fenced(()){[i:x]}]")
+    latexStructure("\\frac{a}{b}", "[frac{[i:a],[i:b]}]")
+    latexStructure("\\frac12", "[frac{[n:1],[n:2]}]")
+    latexStructure("a \\over b", "[frac{[i:a],[i:b]}]")
+    latexStructure("{n \\choose k}", "[fenced(()){[frac{[i:n],[i:k]}]}]")
+    latexStructure("\\binom{n}{k}", "[fenced(()){[frac{[i:n],[i:k]}]}]")
+    latexStructure("\\sqrt{x}", "[radical{[i:x]}]")
+    latexStructure("\\sqrt[3]{x}", "[radical{[n:3],[i:x]}]")
+    latexStructure("\\left( x \\right)", "[fenced(()){[i:x]}]")
+    latexStructure("\\left. x \\right|", "[fenced(|){[i:x]}]")
+    latexStructure("\\left\\{ a \\middle| b \\right\\}", "[fenced({}){[i:a o:| i:b]}]")
+    latexStructure("\\alpha+\\Omega", "[i:α o:+ i:Ω]")
+    latexStructure("\\sum_{i=1}^{n} i", "[o:∑ scripts{_[i:i o:= n:1]^[i:n]} i:i]")
+    latexStructure("\\int_0^1 f", "[o:∫ scripts{_[n:0]^[n:1]} i:f]")
+    latexStructure("\\hat{x}", "[accent(̂){[i:x]}]")
+    latexStructure("\\overline{AB}", "[accent(‾){[i:A i:B]}]")
+    latexStructure("\\overbrace{a+b}^{n}", "[accent(⏞){[i:a o:+ i:b]} scripts{^[i:n]}]")
+    latexStructure("\\mathbf{v}", "[i:v/bold]")
+    latexStructure("\\mathbb{R}", "[i:R/double-struck]")
+    latexStructure("\\text{if } x", "[t:i/normal t:f/normal t: /normal i:x]")
+    latexStructure("\\sin x", "[i:sin i:x]")
+    latexStructure("\\operatorname{sgn} x", "[i:sgn i:x]")
+    latexStructure("a\\,b\\quad c", "[i:a sp(3) i:b sp(18) i:c]")
+    latexStructure("\\begin{pmatrix} a & b \\\\ c & d \\end{pmatrix}", "[table(pmatrix){[i:a],[i:b],[i:c],[i:d]}]")
+    latexStructure("\\begin{cases} 1 & x>0 \\\\ 0 & \\text{otherwise} \\end{cases}", "[table(cases){[n:1],[i:x o:> n:0],[n:0],[t:o/normal t:t/normal t:h/normal t:e/normal t:r/normal t:w/normal t:i/normal t:s/normal t:e/normal]}]")
+    latexStructure("\\begin{aligned} a &= b \\\\ &= c \\end{aligned}", "[table(aligned){[i:a],[o:= i:b],[],[o:= i:c]}]")
+    latexStructure("x \\not= y", "[i:x o:≠ i:y]")
+    latexStructure("\\not\\in", "[o:∉]")
+    latexStructure("\\xrightarrow[a]{b}", "[underover{[i:b],[o:→],[i:a]}]")
+    latexStructure("\\boxed{x}", "[enclose{[i:x]}]")
+    latexStructure("\\textcolor{red}{x}", "[style{[i:x]}]")
+    latexStructure("{\\displaystyle x}", "[style{[i:x]}]")
+    latexStructure("\\big( x \\big)", "[o:( i:x o:)]")
+    latexStructure("f(x)", "[i:f fenced(()){[i:x]}]")
+    latexStructure("(a+b)^2", "[fenced(()){[i:a o:+ i:b]} scripts{^[n:2]}]")
+    latexStructure("(\\frac{a}{b})", "[o:( frac{[i:a],[i:b]} o:)]")
+    latexStructure("|x|+|y|", "[fenced(||){[i:x]} o:+ fenced(||){[i:y]}]")
+    latexStructure("\\lim_{x \\to 0}", "[i:lim scripts{_[i:x o:→ n:0]}]")
+    latexStructure("{}^{14}C", "[scripts{^[n:1 n:4]} i:C]")
+    latexStructure("\\{ a \\}", "[fenced({}){[i:a]}]")
+    latexStructure("\\foo", "[i:\\foo]")
+    latexStructure("a % comment\n + b", "[i:a o:+ i:b]")
+    latexRoundtrip("x^{2}+y^{2}=z^{2}", .None)
+    latexRoundtrip("x^2+y^2=z^2", .Some("x^{2}+y^{2}=z^{2}"))
+    latexRoundtrip("\\frac{-b\\pm\\sqrt{b^{2}-4ac}}{2a}", .None)
+    latexRoundtrip("\\sum_{i=1}^{n}i=\\frac{n\\left(n+1\\right)}{2}", .Some("\\sum_{i=1}^{n}i=\\frac{n(n+1)}{2}"))
+    latexRoundtrip("\\int_{0}^{\\infty}e^{-x^{2}}\\,dx=\\frac{\\sqrt{\\pi}}{2}", .None)
+    latexRoundtrip("e^{i\\pi}+1=0", .None)
+    latexRoundtrip("\\lim_{x\\to 0}\\frac{\\sin x}{x}=1", .None)
+    latexRoundtrip("\\binom{n}{k}=\\frac{n!}{k!\\left(n-k\\right)!}", .Some("\\binom{n}{k}=\\frac{n!}{k!(n-k)!}"))
+    latexRoundtrip("\\begin{pmatrix} a & b \\\\ c & d \\end{pmatrix}", .None)
+    latexRoundtrip("\\begin{vmatrix} 1 & 2 \\\\ 3 & 4 \\end{vmatrix}", .None)
+    latexRoundtrip("f\\left(x\\right)=\\begin{cases} x & x\\geq 0 \\\\ -x & \\text{otherwise} \\end{cases}", .Some("f(x)=\\begin{cases} x & x\\geq 0 \\\\ -x & \\text{otherwise} \\end{cases}"))
+    latexRoundtrip("\\begin{aligned} a & =b+c \\\\  & =d \\end{aligned}", .Some("\\begin{aligned} a & =b+c \\\\  & =d \\end{aligned}"))
+    latexRoundtrip("\\hat{x}+\\vec{v}+\\overline{z}", .None)
+    latexRoundtrip("\\mathbf{F}=m\\mathbf{a}", .None)
+    latexRoundtrip("\\mathbb{R}^{n}", .None)
+    latexRoundtrip("\\left\\langle \\psi\\middle|\\phi\\right\\rangle", .None)
+    latexRoundtrip("\\left[\\frac{a}{b}\\right]", .None)
+    latexRoundtrip("\\sqrt[3]{x+1}", .None)
+    latexRoundtrip("\\overbrace{a+b}^{n}", .None)
+    latexRoundtrip("\\underbrace{1+\\cdots+1}_{k}", .None)
+    latexRoundtrip("\\text{area}=\\pi r^{2}", .None)
+    latexRoundtrip("\\nabla\\times\\mathbf{E}=-\\frac{\\partial\\mathbf{B}}{\\partial t}", .None)
+    latexRoundtrip("f'\\left(x\\right)", .Some("f'(x)"))
+    latexRoundtrip("\\xrightarrow[x]{f}", .None)
+    latexRoundtrip("\\boxed{E=mc^{2}}", .None)
+    latexRoundtrip("\\cancel{x}", .None)
+    latexRoundtrip("a\\bmod b", .None)
+    latexRoundtrip("\\operatorname{sgn} x", .Some("\\operatorname{sgn}x"))
+    latexRoundtrip("\\begin{array}{c|l} a & b \\\\ c & d \\end{array}", .None)
+    latexRoundtrip("\\dfrac{1}{2}+\\tfrac{1}{3}", .None)
+    latexRoundtrip("\\textcolor{red}{x}", .None)
+    latexRoundtrip("\\alpha\\beta\\gamma", .None)
+    latexRoundtrip("\\left\\lfloor x\\right\\rfloor", .Some("\\lfloor x\\rfloor"))
+    latexRoundtrip("\\left\\{ x\\mid x>0\\right\\}", .Some("\\{x\\mid x>0\\}"))
+    latexRoundtrip("\\{x\\mid x>0\\}", .None)
+    latexRoundtrip("\\prod_{p}\\frac{1}{1-p^{-s}}", .None)
+    latexRoundtrip("\\oint_{C}\\mathbf{F}\\cdot d\\mathbf{r}", .None)
+    latexRoundtrip("x\\neq y", .None)
+    latexRoundtrip("A\\subseteq B\\cup C", .None)
+    latexRoundtrip("\\forall x\\exists y:x<y", .Some("\\forall x\\exists y:x<y"))
+    CheckEq(LatexWriterWrite(Latex("x"), .Some("1.2"), .None), "x\\tag{1.2}", "tag written")
+    var failure Option<values.Fault> = .None
+    while true {
+        const got = LatexParserParse("E=mc^2 \\tag{3}") else fault {
+            failure = .Some(fault)
+            break
+        }
+        const r = got.Clone()
+        CheckEq(cells.Or(r.Tag(), ""), "3", "tag parsed")
+        const got2 = LatexParserParse("E=mc^2 \\notag") else fault {
+            failure = .Some(fault)
+            break
+        }
+        const r2 = got2.Clone()
+        Check(r2.Notag(), "notag parsed")
+        break
+    }
+    match failure {
+        Some(raised): {
+            if raised.Matches("Singularity.Apps.Formula.ParseError") {
+                const e = raised.Clone()
+                Check(false, e.Message)
+            } else {
+            }
+        }
+        None: {}
+    }
+    for item in GalleryAll().Items() {
+        const g = Latex(item.Latex())
+        Check(g.Size() > 0, "gallery formula parses: " + item.Title())
+        const g2 = Latex(LatexWriterWrite(g, .None, .None))
+        Check(g.Equals(g2.base), "gallery formula round trip: " + item.Title())
+    }
+    latexParseFails("\\frac{a}{b")
+    latexParseFails("a}")
+    latexParseFails("\\left( x")
+    latexParseFails("\\begin{pmatrix} a \\end{bmatrix}")
+    latexParseFails("\\begin{nothing} a \\end{nothing}")
+    latexParseFails("a & b")
+    latexParseFails("x^")
+    return Finish("latex")
+}
+
+test "latex" {
+    if latexMain() != 0 { panic("failed checks") }
+}

@@ -1,0 +1,307 @@
+package formula
+
+import sinty
+import sinty.cells
+import sinty.equations
+import sinty.i18n
+import sinty.mathobjects
+import sinty.values
+import sit
+import std.text as strings
+
+struct autoCorrectViewData {
+    ac mathobjects.AutoCorrect
+    entriesGroup Option<sinty.PreferencesGroup>
+    functionsGroup Option<sinty.PreferencesGroup>
+    keyRow Option<sinty.EntryRow>
+    valueRow Option<sinty.EntryRow>
+    functionRow Option<sinty.EntryRow>
+    enabledRow Option<sinty.SwitchRow>
+    outsideRow Option<sinty.SwitchRow>
+    query String
+    syncing bool
+}
+
+struct AutoCorrectView implements cells.Handle<AutoCorrectView> {
+    native Option<sit.Box>
+    cell cells.Cell<autoCorrectViewData>
+
+    fn Clone(self) AutoCorrectView { AutoCorrectView { native = self.native cell = self.cell.Clone() } }
+
+    fn Same(self, other AutoCorrectView) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn base(self) sit.Box { values.Must(self.native) }
+
+    fn Ac(self) mathobjects.AutoCorrect { cells.Read(self.cell, fn(data autoCorrectViewData) mathobjects.AutoCorrect { data.ac.Clone() }) }
+
+    fn SetAc(self, value mathobjects.AutoCorrect) void { self.cell.Edit(fn(&data autoCorrectViewData) void capture(value) { data.ac = value.Clone() }) }
+
+    fn EntriesGroup(self) sinty.PreferencesGroup { cells.Read(self.cell, fn(data autoCorrectViewData) sinty.PreferencesGroup { values.Must(data.entriesGroup) }) }
+
+    fn SetEntriesGroup(self, value sinty.PreferencesGroup) void { self.cell.Edit(fn(&data autoCorrectViewData) void capture(value) { data.entriesGroup = .Some(value) }) }
+
+    fn FunctionsGroup(self) sinty.PreferencesGroup { cells.Read(self.cell, fn(data autoCorrectViewData) sinty.PreferencesGroup { values.Must(data.functionsGroup) }) }
+
+    fn SetFunctionsGroup(self, value sinty.PreferencesGroup) void { self.cell.Edit(fn(&data autoCorrectViewData) void capture(value) { data.functionsGroup = .Some(value) }) }
+
+    fn KeyRow(self) sinty.EntryRow { cells.Read(self.cell, fn(data autoCorrectViewData) sinty.EntryRow { values.Must(data.keyRow) }) }
+
+    fn SetKeyRow(self, value sinty.EntryRow) void { self.cell.Edit(fn(&data autoCorrectViewData) void capture(value) { data.keyRow = .Some(value) }) }
+
+    fn ValueRow(self) sinty.EntryRow { cells.Read(self.cell, fn(data autoCorrectViewData) sinty.EntryRow { values.Must(data.valueRow) }) }
+
+    fn SetValueRow(self, value sinty.EntryRow) void { self.cell.Edit(fn(&data autoCorrectViewData) void capture(value) { data.valueRow = .Some(value) }) }
+
+    fn FunctionRow(self) sinty.EntryRow { cells.Read(self.cell, fn(data autoCorrectViewData) sinty.EntryRow { values.Must(data.functionRow) }) }
+
+    fn SetFunctionRow(self, value sinty.EntryRow) void { self.cell.Edit(fn(&data autoCorrectViewData) void capture(value) { data.functionRow = .Some(value) }) }
+
+    fn EnabledRow(self) sinty.SwitchRow { cells.Read(self.cell, fn(data autoCorrectViewData) sinty.SwitchRow { values.Must(data.enabledRow) }) }
+
+    fn SetEnabledRow(self, value sinty.SwitchRow) void { self.cell.Edit(fn(&data autoCorrectViewData) void capture(value) { data.enabledRow = .Some(value) }) }
+
+    fn OutsideRow(self) sinty.SwitchRow { cells.Read(self.cell, fn(data autoCorrectViewData) sinty.SwitchRow { values.Must(data.outsideRow) }) }
+
+    fn SetOutsideRow(self, value sinty.SwitchRow) void { self.cell.Edit(fn(&data autoCorrectViewData) void capture(value) { data.outsideRow = .Some(value) }) }
+
+    fn Query(self) String { cells.Read(self.cell, fn(data autoCorrectViewData) String { strings.Copy(data.query) }) }
+
+    fn SetQuery(self, value String) void { self.cell.Edit(fn(&data autoCorrectViewData) void capture(value) { data.query = strings.Copy(value) }) }
+
+    fn Syncing(self) bool { cells.Read(self.cell, fn(data autoCorrectViewData) bool { data.syncing }) }
+
+    fn SetSyncing(self, value bool) void { self.cell.Edit(fn(&data autoCorrectViewData) void capture(value) { data.syncing = value }) }
+
+    fn Filter(self, text String) void {
+        self.SetQuery(values.Down(cells.Strip(text)))
+        self.Rebuild()
+    }
+
+    fn Save(self) void {
+        var failure Option<values.Fault> = .None
+        while true {
+            const done = self.Ac().Save() else fault {
+                failure = .Some(fault)
+                break
+            }
+            discard done
+            break
+        }
+        match failure {
+            Some(e): {
+                values.Warn("math autocorrect: " + e.Message)
+            }
+            None: {}
+        }
+    }
+
+    fn AddEntry(self) void {
+        const k = cells.Strip(self.KeyRow().Entry.GetText())
+        const v = self.ValueRow().Entry.GetText()
+        if k == "" || v == "" return
+        if !strings.StartsWith(k, "\\") && cells.CharCount(k) < 2 return
+        self.Ac().SetEntry(k, v)
+        self.Save()
+        self.KeyRow().Entry.SetText("")
+        self.ValueRow().Entry.SetText("")
+    }
+
+    fn AddFunction(self) void {
+        const f = cells.Strip(self.FunctionRow().Entry.GetText())
+        if f == "" return
+        self.Ac().AddFunction(f)
+        self.Save()
+        self.FunctionRow().Entry.SetText("")
+    }
+
+    fn Rebuild(self) void {
+        self.SetSyncing(true)
+        self.EnabledRow().SetActive(self.Ac().Enabled())
+        self.OutsideRow().SetActive(self.Ac().ReplaceOutsideMath())
+        self.SetSyncing(false)
+        const kept = self.FunctionRow().AsWidget()
+        const group = self.FunctionsGroup()
+        const shown = cells.NewList<sit.WidgetRef>(fn(value sit.WidgetRef) sit.WidgetRef { value }, fn(left sit.WidgetRef, right sit.WidgetRef) bool { left.Id() == right.Id() })
+        group.GetRows().Visit(fn(row sit.WidgetRef) void capture(kept, shown) {
+            if row.Id() != kept.Id() { shown.Add(row) }
+        })
+        for row in shown.Items() { group.RemoveRow(row) }
+        const flow = sit.NewFlowBox()
+        flow.SetSelectionMode(sit.SelectionMode.None)
+        flow.SetColumnSpacing(4)
+        flow.SetRowSpacing(4)
+        flow.SetMaxChildrenPerLine(4)
+        for f in self.Ac().Functions().Items() {
+            if self.Query() != "" && !strings.Contains(values.Down(f), self.Query()) continue
+            const chip = sit.NewButton()
+            chip.AddCssClass("formula-function-chip")
+            const box = sit.NewBox(sit.Orientation.Horizontal, 4)
+            box.Append(sit.NewLabel(f))
+            const x = sit.NewImageFromIconName("window-close-symbolic")
+            x.SetPixelSize(12)
+            box.Append(x)
+            chip.SetChild(box)
+            chip.SetTooltipText(i18n.Fill1(i18n.Tr("Remove \"%s\""), f))
+            const name = strings.Copy(f)
+            const owner = self.Clone()
+            const name2 = strings.Copy(name)
+            discard chip.OnClicked(fn() void capture($owner, $name2) {
+                owner.Ac().RemoveFunction(name2)
+                owner.Save()
+            })
+            flow.Append(chip)
+        }
+        const holder = sit.NewListBoxRow()
+        holder.SetActivatable(false)
+        holder.SetSelectable(false)
+        holder.SetChild(flow)
+        self.FunctionsGroup().AddRow(holder)
+        self.EntriesGroup().Clear()
+        var shown = 0
+        const keys = self.Ac().Keys()
+        keys.Sort(fn(a String, b String) i32 capture(self) {
+            const ca = self.Ac().IsCustom(a)
+            const cb = self.Ac().IsCustom(b)
+            if ca != cb {
+                return -1 if ca else 1
+            }
+            return strings.Compare(values.Down(a), values.Down(b))
+        })
+        for k in keys.Items() {
+            const v = cells.Or(self.Ac().Lookup(k), "")
+            if self.Query() != "" && !strings.Contains(values.Down(k), self.Query()) && !strings.Contains(values.Down(v), self.Query()) continue
+            if shown >= 120 break
+            shown += 1
+            const row = sinty.NewActionRow(k, AutoCorrectViewDisplayValue(v))
+            if self.Ac().IsCustom(k) {
+                const tag = sit.NewLabel(i18n.Tr("Yours"))
+                tag.AddCssClass("caption")
+                tag.AddCssClass("dim-label")
+                row.AddSuffix(tag)
+            }
+            const rm = sit.NewButtonFromIconName("user-trash-symbolic")
+            rm.AddCssClass("flat")
+            rm.SetValign(sit.Align.Center)
+            rm.SetTooltipText(i18n.Tr("Remove"))
+            const key = strings.Copy(k)
+            const owner = self.Clone()
+            const key2 = strings.Copy(key)
+            discard rm.OnClicked(fn() void capture($owner, $key2) {
+                owner.Ac().RemoveEntry(key2)
+                owner.Save()
+            })
+            row.AddSuffix(rm)
+            self.EntriesGroup().AddRow(row.AsWidget())
+        }
+        if shown == 0 {
+            const none = sinty.NewActionRow(i18n.Tr("No Matches"), i18n.Tr("No entry matches your search."))
+            self.EntriesGroup().AddRow(none.AsWidget())
+        }
+    }
+}
+
+fn NoAutoCorrectView() AutoCorrectView { AutoCorrectView { native = .None cell = cells.NullCell<autoCorrectViewData>() } }
+
+fn autoCorrectViewFields() autoCorrectViewData {
+
+    autoCorrectViewData {
+        ac = equations.AutoCorrect { Path = "" Enabled = false ReplaceOutsideMath = false }
+        entriesGroup = .None
+        functionsGroup = .None
+        keyRow = .None
+        valueRow = .None
+        functionRow = .None
+        enabledRow = .None
+        outsideRow = .None
+        query = ""
+        syncing = false
+    }
+}
+
+fn freshAutoCorrectView() AutoCorrectView {
+    const base = sit.NewBox(sit.Orientation.Horizontal, 0)
+    AutoCorrectView { native = .Some(base) cell = cells.NewCell(autoCorrectViewFields()) }
+}
+
+fn NewAutoCorrectView(ac mathobjects.AutoCorrect) AutoCorrectView {
+    const made = freshAutoCorrectView()
+    made.base().SetOrientation(sit.Orientation.Vertical)
+    made.base().SetSpacing(12)
+    made.SetAc(ac.Clone())
+    made.base().SetMarginStart(6)
+    made.base().SetMarginEnd(6)
+    made.base().SetMarginBottom(12)
+    const options = sinty.NewDescribedPreferencesGroup(i18n.Tr("Math AutoCorrect"), i18n.Tr("Type a name such as \\alpha and a space to replace it"))
+    made.SetEnabledRow(sinty.NewSwitchRow(i18n.Tr("Replace While Typing"), "", ac.Enabled()))
+    const owner = made.Clone()
+    const ac2 = ac.Clone()
+    discard made.EnabledRow().Switch.OnNotify("active", fn() void capture($owner, $ac2) {
+        if owner.Syncing() return
+        ac2.SetEnabled(owner.EnabledRow().GetActive())
+        owner.Save()
+    })
+    options.AddRow(made.EnabledRow().AsWidget())
+    made.SetOutsideRow(sinty.NewSwitchRow(i18n.Tr("Use Outside Equations"), i18n.Tr("Write replaces names in normal text too"), ac.ReplaceOutsideMath()))
+    const owner2 = made.Clone()
+    const ac3 = ac.Clone()
+    discard made.OutsideRow().Switch.OnNotify("active", fn() void capture($owner2, $ac3) {
+        if owner2.Syncing() return
+        ac3.SetReplaceOutsideMath(owner2.OutsideRow().GetActive())
+        owner2.Save()
+    })
+    options.AddRow(made.OutsideRow().AsWidget())
+    made.base().Append(options.AsWidget())
+    const addGroup = sinty.NewPreferencesGroup(i18n.Tr("New Entry"))
+    made.SetKeyRow(sinty.NewEntryRow(i18n.Tr("Replace, for example \\RR"), ""))
+    made.SetValueRow(sinty.NewEntryRow(i18n.Tr("With, for example ℝ"), ""))
+    const owner3 = made.Clone()
+    discard made.ValueRow().Entry.OnActivate(fn() void capture($owner3) { discard owner3.AddEntry() })
+    addGroup.AddRow(made.KeyRow().AsWidget())
+    addGroup.AddRow(made.ValueRow().AsWidget())
+    const addBtn = sit.NewButtonWithLabel(i18n.Tr("Add Entry"))
+    addBtn.AddCssClass("pill")
+    addBtn.SetHalign(sit.Align.End)
+    addBtn.SetMarginTop(6)
+    const owner4 = made.Clone()
+    discard addBtn.OnClicked(fn() void capture($owner4) { discard owner4.AddEntry() })
+    addGroup.Root.Append(addBtn)
+    made.base().Append(addGroup.AsWidget())
+    made.SetFunctionsGroup(sinty.NewDescribedPreferencesGroup(i18n.Tr("Recognized Functions"), i18n.Tr("Names typed in an equation that are set upright, like sin")))
+    made.SetFunctionRow(sinty.NewEntryRow(i18n.Tr("Add a function name"), ""))
+    const owner5 = made.Clone()
+    discard made.FunctionRow().Entry.OnActivate(fn() void capture($owner5) { discard owner5.AddFunction() })
+    made.FunctionsGroup().AddRow(made.FunctionRow().AsWidget())
+    made.base().Append(made.FunctionsGroup().AsWidget())
+    made.SetEntriesGroup(sinty.NewPreferencesGroup(i18n.Tr("Entries")))
+    made.base().Append(made.EntriesGroup().AsWidget())
+    const reset = sit.NewButtonWithLabel(i18n.Tr("Restore Defaults"))
+    reset.AddCssClass("pill")
+    reset.SetHalign(sit.Align.Center)
+    const ac4 = ac.Clone()
+    const owner6 = made.Clone()
+    discard reset.OnClicked(fn() void capture($ac4, $owner6) {
+        ac4.Reset()
+        owner6.Save()
+    })
+    made.base().Append(reset)
+    const owner7 = made.Clone()
+    discard ac.OnChanged(fn() void capture($owner7) {
+        owner7.Rebuild()
+    })
+    made.Rebuild()
+    made
+}
+
+fn AutoCorrectViewDisplayValue(v String) String {
+    if cells.CharCount(v) == 1 {
+        const c = cells.CharAt(v, 0)
+        if c >= 0x300 && c <= 0x36f || c >= 0x20d0 && c <= 0x20ff return "◌" + v
+        if c == 0x2061 || c == 0x2062 || c == 0x200b || c == 0x200c return "U+" + values.HexUpper(u64.From(c), 4)
+        if c == 0x2003 || c == 0x2002 || c == 0x2005 || c == 0x2004 || c == 0x2006 || c == 0x205f || c == 0x200a || c == 0xa0 return i18n.Tr("space")
+    }
+    return strings.Copy(v)
+}

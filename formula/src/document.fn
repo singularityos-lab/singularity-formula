@@ -1,0 +1,501 @@
+package formula
+
+import gvariant
+import sinty.cells
+import sinty.equations
+import sinty.values
+import std.format
+import std.text as strings
+
+enum LinearSyntax {
+    Latex
+    Unicodemath
+}
+
+methods LinearSyntax {
+    fn Value(self) i32 {
+        match self {
+            Latex: 0
+            Unicodemath: 1
+        }
+    }
+}
+
+/// Returns the value with a number, or the first one.
+fn LinearSyntaxOf(value i32) LinearSyntax {
+    if value == 1 return LinearSyntax.Unicodemath
+    LinearSyntax.Latex
+}
+
+struct formulaDocData {
+    root Row
+    display bool
+    tag Option<String>
+    notag bool
+    label Option<String>
+    justification equations.Justification
+    numberStyle equations.NumberStyle
+    lineWidth f64
+    breakAfter bool
+    wrapIndent f64
+    wrapRight bool
+    numbered bool
+    firstNumber i32
+    numberPrefix String
+    path Option<String>
+    modified bool
+    changedEvent cells.Signal<bool>
+}
+
+struct FormulaDoc implements cells.Handle<FormulaDoc> {
+    cell cells.Cell<formulaDocData>
+
+    fn Clone(self) FormulaDoc { FormulaDoc { cell = self.cell.Clone() } }
+
+    fn Same(self, other FormulaDoc) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn RootKept(self) Row { cells.Read(self.cell, fn(data formulaDocData) Row { data.root.Clone() }) }
+
+    fn SetRootKept(self, value Row) void { self.cell.Edit(fn(&data formulaDocData) void capture(value) { data.root = value.Clone() }) }
+
+    fn Display(self) bool { cells.Read(self.cell, fn(data formulaDocData) bool { data.display }) }
+
+    fn SetDisplay(self, value bool) void { self.cell.Edit(fn(&data formulaDocData) void capture(value) { data.display = value }) }
+
+    fn Tag(self) Option<String> { cells.Read(self.cell, fn(data formulaDocData) Option<String> { cells.CopyOption(data.tag) }) }
+
+    fn SetTag(self, value Option<String>) void { self.cell.Edit(fn(&data formulaDocData) void capture(value) { data.tag = cells.CopyOption(value) }) }
+
+    fn Notag(self) bool { cells.Read(self.cell, fn(data formulaDocData) bool { data.notag }) }
+
+    fn SetNotag(self, value bool) void { self.cell.Edit(fn(&data formulaDocData) void capture(value) { data.notag = value }) }
+
+    fn Label(self) Option<String> { cells.Read(self.cell, fn(data formulaDocData) Option<String> { cells.CopyOption(data.label) }) }
+
+    fn SetLabel(self, value Option<String>) void { self.cell.Edit(fn(&data formulaDocData) void capture(value) { data.label = cells.CopyOption(value) }) }
+
+    fn Justification(self) equations.Justification { cells.Read(self.cell, fn(data formulaDocData) equations.Justification { data.justification }) }
+
+    fn SetJustification(self, value equations.Justification) void { self.cell.Edit(fn(&data formulaDocData) void capture(value) { data.justification = value }) }
+
+    fn NumberStyle(self) equations.NumberStyle { cells.Read(self.cell, fn(data formulaDocData) equations.NumberStyle { data.numberStyle }) }
+
+    fn SetNumberStyle(self, value equations.NumberStyle) void { self.cell.Edit(fn(&data formulaDocData) void capture(value) { data.numberStyle = value }) }
+
+    fn LineWidth(self) f64 { cells.Read(self.cell, fn(data formulaDocData) f64 { data.lineWidth }) }
+
+    fn SetLineWidth(self, value f64) void { self.cell.Edit(fn(&data formulaDocData) void capture(value) { data.lineWidth = value }) }
+
+    fn BreakAfter(self) bool { cells.Read(self.cell, fn(data formulaDocData) bool { data.breakAfter }) }
+
+    fn SetBreakAfter(self, value bool) void { self.cell.Edit(fn(&data formulaDocData) void capture(value) { data.breakAfter = value }) }
+
+    fn WrapIndent(self) f64 { cells.Read(self.cell, fn(data formulaDocData) f64 { data.wrapIndent }) }
+
+    fn SetWrapIndent(self, value f64) void { self.cell.Edit(fn(&data formulaDocData) void capture(value) { data.wrapIndent = value }) }
+
+    fn WrapRight(self) bool { cells.Read(self.cell, fn(data formulaDocData) bool { data.wrapRight }) }
+
+    fn SetWrapRight(self, value bool) void { self.cell.Edit(fn(&data formulaDocData) void capture(value) { data.wrapRight = value }) }
+
+    fn Numbered(self) bool { cells.Read(self.cell, fn(data formulaDocData) bool { data.numbered }) }
+
+    fn SetNumbered(self, value bool) void { self.cell.Edit(fn(&data formulaDocData) void capture(value) { data.numbered = value }) }
+
+    fn FirstNumber(self) i32 { cells.Read(self.cell, fn(data formulaDocData) i32 { data.firstNumber }) }
+
+    fn SetFirstNumber(self, value i32) void { self.cell.Edit(fn(&data formulaDocData) void capture(value) { data.firstNumber = value }) }
+
+    fn NumberPrefix(self) String { cells.Read(self.cell, fn(data formulaDocData) String { strings.Copy(data.numberPrefix) }) }
+
+    fn SetNumberPrefix(self, value String) void { self.cell.Edit(fn(&data formulaDocData) void capture(value) { data.numberPrefix = strings.Copy(value) }) }
+
+    fn Path(self) Option<String> { cells.Read(self.cell, fn(data formulaDocData) Option<String> { cells.CopyOption(data.path) }) }
+
+    fn SetPath(self, value Option<String>) void { self.cell.Edit(fn(&data formulaDocData) void capture(value) { data.path = cells.CopyOption(value) }) }
+
+    fn Modified(self) bool { cells.Read(self.cell, fn(data formulaDocData) bool { data.modified }) }
+
+    fn SetModified(self, value bool) void { self.cell.Edit(fn(&data formulaDocData) void capture(value) { data.modified = value }) }
+
+    fn OnChanged(self, $handler fn() void) u64 { cells.Read(self.cell, fn(data formulaDocData) cells.Signal<bool> { data.changedEvent.Clone() }).Connect(fn(_value bool) void capture($handler) { handler() }) }
+
+    fn EmitChanged(self) void { cells.Read(self.cell, fn(data formulaDocData) cells.Signal<bool> { data.changedEvent.Clone() }).Emit(true) }
+
+    fn ForgetChanged(self, id u64) void { cells.Read(self.cell, fn(data formulaDocData) cells.Signal<bool> { data.changedEvent.Clone() }).Disconnect(id) }
+
+    fn DisconnectHandler(self, id u64) void {
+        cells.Read(self.cell, fn(data formulaDocData) cells.Signal<bool> { data.changedEvent.Clone() }).Disconnect(id)
+    }
+
+    fn Root(self) Row {
+        return self.RootKept()
+    }
+
+    fn SaveState(self) gvariant.Variant {
+        var d = newStateWriter()
+        d.put("root", gvariant.String(MathmlWriterWrite(self.Root(), true, .None, false, .None, "", "application/x-tex")))
+        d.put("display", gvariant.Bool(self.Display()))
+        if !self.Tag().IsNone() { d.put("tag", gvariant.String(cells.OrEmpty(self.Tag()))) }
+        d.put("notag", gvariant.Bool(self.Notag()))
+        if !self.Label().IsNone() { d.put("label", gvariant.String(cells.OrEmpty(self.Label()))) }
+        d.put("justification", gvariant.String(equations.JustificationToMathml(self.Justification())))
+        d.put("number-style", gvariant.String(equations.NumberStyleName(self.NumberStyle())))
+        d.put("line-width", gvariant.Double(self.LineWidth()))
+        d.put("break-after", gvariant.Bool(self.BreakAfter()))
+        d.put("wrap-indent", gvariant.Double(self.WrapIndent()))
+        d.put("wrap-right", gvariant.Bool(self.WrapRight()))
+        d.put("numbered", gvariant.Bool(self.Numbered()))
+        d.put("first-number", gvariant.Int32(self.FirstNumber()))
+        d.put("number-prefix", gvariant.String(self.NumberPrefix()))
+        d.put("modified", gvariant.Bool(self.Modified()))
+        d.end()
+    }
+
+    fn ApplyState(self, saved gvariant.Variant) void {
+        self.SetDisplay(stateFlag(saved, "display", self.Display()))
+        self.SetTag(StateText(saved, "tag"))
+        self.SetNotag(stateFlag(saved, "notag", self.Notag()))
+        self.SetLabel(StateText(saved, "label"))
+        const justification = StateText(saved, "justification")
+        if !justification.IsNone() { self.SetJustification(equations.ParseJustification(cells.OrEmpty(justification))) }
+        const style = StateText(saved, "number-style")
+        if !style.IsNone() { self.SetNumberStyle(equations.ParseNumberStyle(cells.OrEmpty(style))) }
+        self.SetLineWidth(stateReal(saved, "line-width", self.LineWidth()))
+        self.SetBreakAfter(stateFlag(saved, "break-after", self.BreakAfter()))
+        self.SetWrapIndent(stateReal(saved, "wrap-indent", self.WrapIndent()))
+        self.SetWrapRight(stateFlag(saved, "wrap-right", self.WrapRight()))
+        self.SetNumbered(stateFlag(saved, "numbered", self.Numbered()))
+        const first = StateValue(saved, "first-number", "i")
+        match first {
+            Some(value): { self.SetFirstNumber(values.IntOfI64(value.Signed())) }
+            None: {}
+        }
+        self.SetNumberPrefix(cells.Or(StateText(saved, "number-prefix"), self.NumberPrefix()))
+        self.SetModified(stateFlag(saved, "modified", self.Modified()))
+    }
+
+    fn ApplyRoot(self, r Row) void {
+        self.SetRootKept(r.Clone())
+        self.RootKept().base.SetParent(NoFormulaNode())
+    }
+
+    fn IsEmpty(self) bool {
+        return self.Root().Size() == 0
+    }
+
+    fn LinesTable(self) Table {
+        if self.Root().Size() == 1 && self.Root().Get(0).IsTable() {
+            const t = self.Root().Get(0).AsTable()
+            if t.Kind() == TableKind.Align || t.Kind() == TableKind.Gather return t
+        }
+        return NoTable()
+    }
+
+    fn Labels(self) cells.List<Option<String>> {
+        const t = self.LinesTable()
+        var n = self.FirstNumber()
+        if !t.IsNull() {
+            const items = cells.NewList<Option<String>>(fn(value Option<String>) Option<String> { cells.CopyOption(value) }, cells.SameOption)
+            items.Resize(t.RowCount(), .None)
+            const res = items.Clone()
+            var i = 0
+            while i < t.RowCount() {
+                if !t.Tags().At(i).IsNone() {
+                    res.Set(i, t.Tags().At(i))
+                } else {
+                    if self.Numbered() && !t.Notag().At(i) {
+                        const before = n
+                        n += 1
+                        res.Set(i, .Some(self.NumberPrefix() + format.I32(before)))
+                    } else {
+                        res.Set(i, .None)
+                    }
+                }
+                i += 1
+            }
+            return res.Copy()
+        }
+        const items = cells.NewList<Option<String>>(fn(value Option<String>) Option<String> { cells.CopyOption(value) }, cells.SameOption)
+        items.Resize(1, .None)
+        const one = items.Clone()
+        if !self.Tag().IsNone() {
+            one.Set(0, self.Tag())
+        } else {
+            if self.Numbered() && !self.Notag() && self.Root().Size() > 0 {
+                one.Set(0, .Some(self.NumberPrefix() + format.I32(self.FirstNumber())))
+            } else {
+                one.Set(0, .None)
+            }
+        }
+        return one.Copy()
+    }
+
+    fn FormatLabel(self, bare String) String {
+        const subject = self.NumberStyle()
+        if subject == equations.NumberStyle.Brackets return "[" + bare + "]"
+        if subject == equations.NumberStyle.Plain return strings.Copy(bare)
+        return "(" + bare + ")"
+    }
+
+    fn References(self) cells.Map<String, String> {
+        const map = cells.TextTable()
+        const labs = self.Labels()
+        const t = self.LinesTable()
+        if !t.IsNull() {
+            var i = 0
+            while i < t.RowCount() && i < labs.Size() {
+                if !t.Names().At(i).IsNone() && !labs.At(i).IsNone() {
+                    map.Set(cells.OrEmpty(t.Names().At(i)), cells.OrEmpty(labs.At(i)))
+                }
+                i += 1
+            }
+        } else {
+            if !self.Label().IsNone() && labs.Size() > 0 && !labs.At(0).IsNone() {
+                map.Set(cells.OrEmpty(self.Label()), cells.OrEmpty(labs.At(0)))
+            }
+        }
+        return map
+    }
+
+    fn UniqueLabel(self) String {
+        const existing = self.References()
+        var n = 1
+        while existing.Has("eq" + format.I32(n)) {
+            n += 1
+        }
+        const t = self.LinesTable()
+        if !t.IsNull() {
+            var clash = true
+            while clash {
+                clash = false
+                for nm in t.Names().Items() {
+                    if cells.IsText(nm, "eq" + format.I32(n)) {
+                        clash = true
+                    }
+                }
+                if clash {
+                    n += 1
+                }
+            }
+        }
+        return "eq" + format.I32(n)
+    }
+
+    fn ToLatex(self) String {
+        return LatexWriterWrite(self.Root(), self.Tag(), self.Label() if self.LinesTable().IsNull() else .None)
+    }
+
+    fn ToUnicodemath(self) String {
+        return UnicodeMathWrite(self.Root(), self.Tag())
+    }
+
+    fn ToLinear(self, syntax LinearSyntax) String {
+        return self.ToLatex() if syntax == LinearSyntax.Latex else self.ToUnicodemath()
+    }
+
+    fn ToMathml(self, pretty bool, annotate bool, annotation Option<String>, encoding String) String {
+        const labels = self.Labels()
+        const single = labels.At(0) if self.LinesTable().IsNull() else .None
+        var r = self.Root()
+        const t = self.LinesTable()
+        if !t.IsNull() {
+            var any = false
+            for l in labels.Items() {
+                if !l.IsNone() {
+                    any = true
+                }
+            }
+            if any {
+                const copy = t.Copy().AsTable()
+                SetMathmlWriterAutoRows(cells.IntSet())
+                var i = 0
+                while i < copy.RowCount() {
+                    if copy.Tags().At(i).IsNone() && !labels.At(i).IsNone() {
+                        discard MathmlWriterAutoRows().Add(i)
+                    }
+                    copy.Tags().Set(i, labels.At(i))
+                    i += 1
+                }
+                r = NewRow()
+                r.Append(copy.base)
+            }
+        }
+        var note = cells.CopyOption(annotation)
+        if note.IsNone() && annotate {
+            note = .Some(self.ToLatex())
+        }
+        SetMathmlWriterRefs(self.References())
+        SetMathmlWriterNumberStyle(self.NumberStyle())
+        SetMathmlWriterAutoSingle(t.IsNull() && self.Tag().IsNone() && !single.IsNone())
+        var xml = MathmlWriterWrite(r, self.Display(), note, pretty, single, "", encoding)
+        SetMathmlWriterRefs(cells.NullMap<String, String>())
+        SetMathmlWriterAutoRows(cells.NullSet<i32>())
+        SetMathmlWriterAutoSingle(false)
+        const extra = cells.NewWriter()
+        if self.Justification() != equations.Justification.CenterGroup {
+            extra.Append(" data-justification=\"")
+            extra.Append(equations.JustificationToMathml(self.Justification()))
+            extra.Append("\"")
+        }
+        if self.NumberStyle() != equations.NumberStyle.Parens {
+            extra.Append(" data-number-style=\"")
+            extra.Append(equations.NumberStyleName(self.NumberStyle()))
+            extra.Append("\"")
+        }
+        if self.Numbered() {
+            extra.Append(" data-numbered=\"true\"")
+        }
+        if self.FirstNumber() != 1 {
+            extra.Append(" data-first-number=\"")
+            extra.Append(format.I32(self.FirstNumber()))
+            extra.Append("\"")
+        }
+        if !self.Label().IsNone() && self.LinesTable().IsNull() {
+            extra.Append(" data-label=\"")
+            extra.Append(cells.EscapeMarkup(cells.OrEmpty(self.Label())))
+            extra.Append("\"")
+        }
+        if extra.Len() > 0 {
+            const at = cells.IndexOf(xml, "<math", 0)
+            const end = cells.IndexOf(xml, ">", at) if at >= 0 else -1
+            if end > 0 {
+                xml = cells.Substring(xml, 0, end) + extra.Text() + cells.Substring(xml, end, -1)
+            }
+        }
+        return xml
+    }
+}
+
+fn NoFormulaDoc() FormulaDoc { FormulaDoc { cell = cells.NullCell<formulaDocData>() } }
+
+fn formulaDocFields() formulaDocData {
+
+    formulaDocData {
+        root = NoRow()
+        display = true
+        tag = .None
+        notag = false
+        label = .None
+        justification = equations.Justification.CenterGroup
+        numberStyle = equations.NumberStyle.Parens
+        lineWidth = 0.0
+        breakAfter = false
+        wrapIndent = 2.0
+        wrapRight = false
+        numbered = false
+        firstNumber = 1
+        numberPrefix = ""
+        path = .None
+        modified = false
+        changedEvent = cells.NewSignal<bool>()
+    }
+}
+
+fn freshFormulaDoc() FormulaDoc {
+
+    FormulaDoc { cell = cells.NewCell(formulaDocFields()) }
+}
+
+fn NewFormulaDoc() FormulaDoc {
+    const made = freshFormulaDoc()
+    made.SetRootKept(NewRow())
+    made
+}
+
+fn NewFormulaDocFromResult(r ParseResult) FormulaDoc {
+    const made = freshFormulaDoc()
+    made.SetRootKept(r.Root())
+    made.SetTag(r.Tag())
+    made.SetNotag(r.Notag())
+    made.SetLabel(r.Label())
+    made
+}
+
+fn FormulaDocFromState(saved gvariant.Variant) Result<FormulaDoc, values.Fault> {
+    const got = MathmlReaderParse(cells.OrEmpty(StateText(saved, "root"))) else fault { return .Err(fault) }
+    const doc = NewFormulaDocFromResult(got)
+    doc.ApplyState(saved)
+    .Ok(doc)
+}
+
+fn FormulaDocParseLinear(text String, syntax LinearSyntax) Result<FormulaDoc, values.Fault> {
+    var chosen ParseResult = NoParseResult()
+    if syntax == LinearSyntax.Latex {
+        const got = LatexParserParse(text) else fault { return .Err(fault) }
+        chosen = got.Clone()
+    } else {
+        const got2 = UnicodeMathParseResult(text) else fault { return .Err(fault) }
+        chosen = got2.Clone()
+    }
+    const res = chosen.Clone()
+    return .Ok(NewFormulaDocFromResult(res))
+}
+
+fn FormulaDocParseAny(text String) Result<FormulaDoc, values.Fault> {
+    var t = cells.Strip(text)
+    if strings.StartsWith(t, "<") && (strings.Contains(t, "<math") || strings.Contains(t, ":math")) {
+        const reader = NewMathmlReader()
+        const got = reader.Read(t) else fault { return .Err(fault) }
+        const res = got.Clone()
+        const d = NewFormulaDocFromResult(res)
+        d.SetDisplay(reader.Display())
+        reader.ApplyDocument(d)
+        return .Ok(d)
+    }
+    if strings.StartsWith(t, "$$") && strings.EndsWith(t, "$$") && cells.Length(t) > 4 {
+        t = cells.Substring(t, 2, cells.Length(t) - 4)
+    } else {
+        if strings.StartsWith(t, "\\[") && strings.EndsWith(t, "\\]") {
+            t = cells.Substring(t, 2, cells.Length(t) - 4)
+        } else {
+            if strings.StartsWith(t, "$") && strings.EndsWith(t, "$") && cells.Length(t) > 2 {
+                t = cells.Substring(t, 1, cells.Length(t) - 2)
+            } else {
+                if strings.StartsWith(t, "\\(") && strings.EndsWith(t, "\\)") {
+                    t = cells.Substring(t, 2, cells.Length(t) - 4)
+                }
+            }
+        }
+    }
+    if FormulaDocLooksLikeLatex(t) {
+        const got = FormulaDocParseLinear(t, LinearSyntax.Latex) else fault { return .Err(fault) }
+        return .Ok(got.Clone())
+    }
+    var failure Option<values.Fault> = .None
+    while true {
+        const got = FormulaDocParseLinear(t, LinearSyntax.Unicodemath) else fault {
+            failure = .Some(fault)
+            break
+        }
+        return .Ok(got.Clone())
+    }
+    match failure {
+        Some(raised): {
+            if raised.Matches("Singularity.Apps.Formula.ParseError") {
+                const e = raised.Clone()
+                const got = FormulaDocParseLinear(t, LinearSyntax.Latex) else fault { return .Err(fault) }
+                return .Ok(got.Clone())
+            } else {
+                return .Err(raised.Clone())
+            }
+        }
+        None: {}
+    }
+    panic("not reached")
+}
+
+fn FormulaDocLooksLikeLatex(t String) bool {
+    if strings.Contains(t, "\\frac") || strings.Contains(t, "\\begin") || strings.Contains(t, "\\left") || strings.Contains(t, "{") || strings.Contains(t, "\\sqrt") return true
+    if strings.Contains(t, "^{") || strings.Contains(t, "_{") return true
+    var i = 0
+    var c u32 = 0
+    while cells.NextChar(t, &i, &c) {
+        if c > 127 return false
+    }
+    return strings.Contains(t, "\\")
+}

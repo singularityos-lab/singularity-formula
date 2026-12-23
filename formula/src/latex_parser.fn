@@ -1,0 +1,1464 @@
+package formula
+
+import sinty.cells
+import sinty.i18n
+import sinty.numeric
+import sinty.values
+import std.format
+import std.text as strings
+
+struct parseResultData {
+    root Row
+    tag Option<String>
+    notag bool
+    label Option<String>
+}
+
+struct ParseResult implements cells.Handle<ParseResult> {
+    cell cells.Cell<parseResultData>
+
+    fn Clone(self) ParseResult { ParseResult { cell = self.cell.Clone() } }
+
+    fn Same(self, other ParseResult) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Root(self) Row { cells.Read(self.cell, fn(data parseResultData) Row { data.root.Clone() }) }
+
+    fn SetRoot(self, value Row) void { self.cell.Edit(fn(&data parseResultData) void capture(value) { data.root = value.Clone() }) }
+
+    fn Tag(self) Option<String> { cells.Read(self.cell, fn(data parseResultData) Option<String> { cells.CopyOption(data.tag) }) }
+
+    fn SetTag(self, value Option<String>) void { self.cell.Edit(fn(&data parseResultData) void capture(value) { data.tag = cells.CopyOption(value) }) }
+
+    fn Notag(self) bool { cells.Read(self.cell, fn(data parseResultData) bool { data.notag }) }
+
+    fn SetNotag(self, value bool) void { self.cell.Edit(fn(&data parseResultData) void capture(value) { data.notag = value }) }
+
+    fn Label(self) Option<String> { cells.Read(self.cell, fn(data parseResultData) Option<String> { cells.CopyOption(data.label) }) }
+
+    fn SetLabel(self, value Option<String>) void { self.cell.Edit(fn(&data parseResultData) void capture(value) { data.label = cells.CopyOption(value) }) }
+}
+
+fn NoParseResult() ParseResult { ParseResult { cell = cells.NullCell<parseResultData>() } }
+
+fn parseResultFields() parseResultData {
+
+    parseResultData {
+        root = NoRow()
+        tag = .None
+        notag = false
+        label = .None
+    }
+}
+
+fn freshParseResult() ParseResult {
+
+    ParseResult { cell = cells.NewCell(parseResultFields()) }
+}
+
+fn NewParseResult(root Row) ParseResult {
+    const made = freshParseResult()
+    made.SetRoot(root.Clone())
+    made
+}
+
+struct latexParserData {
+    src String
+    pos i32
+    rowTag Option<String>
+    rowNotag bool
+    rowLabel Option<String>
+    depth i32
+}
+
+struct LatexParser implements cells.Handle<LatexParser> {
+    cell cells.Cell<latexParserData>
+
+    fn Clone(self) LatexParser { LatexParser { cell = self.cell.Clone() } }
+
+    fn Same(self, other LatexParser) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Src(self) String { cells.Read(self.cell, fn(data latexParserData) String { strings.Copy(data.src) }) }
+
+    fn SetSrc(self, value String) void { self.cell.Edit(fn(&data latexParserData) void capture(value) { data.src = strings.Copy(value) }) }
+
+    fn Pos(self) i32 { cells.Read(self.cell, fn(data latexParserData) i32 { data.pos }) }
+
+    fn SetPos(self, value i32) void { self.cell.Edit(fn(&data latexParserData) void capture(value) { data.pos = value }) }
+
+    fn RowTag(self) Option<String> { cells.Read(self.cell, fn(data latexParserData) Option<String> { cells.CopyOption(data.rowTag) }) }
+
+    fn SetRowTag(self, value Option<String>) void { self.cell.Edit(fn(&data latexParserData) void capture(value) { data.rowTag = cells.CopyOption(value) }) }
+
+    fn RowNotag(self) bool { cells.Read(self.cell, fn(data latexParserData) bool { data.rowNotag }) }
+
+    fn SetRowNotag(self, value bool) void { self.cell.Edit(fn(&data latexParserData) void capture(value) { data.rowNotag = value }) }
+
+    fn RowLabel(self) Option<String> { cells.Read(self.cell, fn(data latexParserData) Option<String> { cells.CopyOption(data.rowLabel) }) }
+
+    fn SetRowLabel(self, value Option<String>) void { self.cell.Edit(fn(&data latexParserData) void capture(value) { data.rowLabel = cells.CopyOption(value) }) }
+
+    fn Depth(self) i32 { cells.Read(self.cell, fn(data latexParserData) i32 { data.depth }) }
+
+    fn SetDepth(self, value i32) void { self.cell.Edit(fn(&data latexParserData) void capture(value) { data.depth = value }) }
+
+    fn Error(self, message String) values.Fault {
+        return values.NewFault("Singularity.Apps.Formula.ParseError.SYNTAX", format.I32(self.Pos()) + ":" + message)
+    }
+
+    fn AtEnd(self) bool {
+        return self.Pos() >= cells.Length(self.Src())
+    }
+
+    fn Peek(self) u32 {
+        if self.Pos() >= cells.Length(self.Src()) return 0
+        return cells.CharAt(self.Src(), self.Pos())
+    }
+
+    fn PeekStr(self) String {
+        if self.Pos() >= cells.Length(self.Src()) return ""
+        return cells.CharText(self.Peek())
+    }
+
+    fn Next(self) u32 {
+        var c u32 = 0
+        var i = self.Pos()
+        if !cells.NextChar(self.Src(), &i, &c) return 0
+        self.SetPos(i)
+        return c
+    }
+
+    fn SkipSpace(self) void {
+        while !self.AtEnd() {
+            const c = self.Peek()
+            if c == 32 || c == 9 || c == 10 || c == 13 {
+                discard self.Next()
+            } else {
+                if c == 37 {
+                    while !self.AtEnd() && self.Peek() != 10 {
+                        discard self.Next()
+                    }
+                } else {
+                    break
+                }
+            }
+        }
+    }
+
+    fn LookingAt(self, s String) bool {
+        return strings.StartsWith(cells.Substring(self.Src(), self.Pos(), -1), s)
+    }
+
+    fn ReadCommandName(self) String {
+        const start = self.Pos()
+        if self.AtEnd() return ""
+        const c = self.Peek()
+        if cells.IsLetter(c) && c < 128 {
+            while !self.AtEnd() && cells.IsLetter(self.Peek()) && self.Peek() < 128 {
+                discard self.Next()
+            }
+            if !self.AtEnd() && self.Peek() == 42 {
+                const n = cells.Substring(self.Src(), start, self.Pos() - start)
+                if n == "operatorname" || n == "tag" || n == "align" || n == "gather" {
+                    discard self.Next()
+                }
+            }
+        } else {
+            discard self.Next()
+        }
+        return cells.Substring(self.Src(), start, self.Pos() - start)
+    }
+
+    fn PeekCommand(self) String {
+        if self.AtEnd() || self.Peek() != 92 return ""
+        const save = self.Pos()
+        discard self.Next()
+        const n = self.ReadCommandName()
+        self.SetPos(save)
+        return n
+    }
+
+    fn ParseRow(self, stop i32) Result<Row, values.Fault> {
+        self.SetDepth(self.Depth() + 1)
+        if self.Depth() > 200 {
+            return .Err(self.Error(i18n.Tr("The formula is nested too deeply")))
+        }
+        var row = NewRow()
+        var numerator = NoRow()
+        var infix = ""
+        while true {
+            self.SkipSpace()
+            if self.AtEnd() {
+                if (stop & 1) == 1 break
+                return .Err(self.Error(i18n.Tr("Missing closing brace")))
+            }
+            const c = self.Peek()
+            if c == 125 {
+                if (stop & 2) == 2 break
+                return .Err(self.Error(i18n.Tr("Unmatched closing brace")))
+            }
+            if c == 93 && (stop & 4) == 4 break
+            if c == 38 {
+                if (stop & 8) == 8 break
+                return .Err(self.Error(i18n.Tr("\"&\" is only allowed inside a matrix or an alignment")))
+            }
+            if c == 92 {
+                const cmd = self.PeekCommand()
+                if cmd == "\\" || cmd == "cr" {
+                    if (stop & 8) == 8 break
+                    discard self.Next()
+                    discard self.ReadCommandName()
+                    continue
+                }
+                if cmd == "right" || cmd == "middle" {
+                    if (stop & 16) == 16 break
+                    return .Err(self.Error(i18n.Fill1(i18n.Tr("\"\\%s\" without a matching \"\\left\""), cmd)))
+                }
+                if cmd == "end" {
+                    if (stop & 32) == 32 || (stop & 8) == 8 break
+                    return .Err(self.Error(i18n.Tr("\"\\end\" without a matching \"\\begin\"")))
+                }
+                if cmd == "over" || cmd == "atop" || cmd == "choose" || cmd == "above" || cmd == "brace" || cmd == "brack" {
+                    discard self.Next()
+                    discard self.ReadCommandName()
+                    if cmd == "above" {
+                        const got = self.ParseDimensionArg() else fault { return .Err(fault) }
+                    }
+                    numerator = row.Clone()
+                    row = NewRow()
+                    infix = strings.Copy(cmd)
+                    continue
+                }
+                if cmd == "displaystyle" || cmd == "textstyle" || cmd == "scriptstyle" || cmd == "scriptscriptstyle" || cmd == "color" {
+                    discard self.Next()
+                    discard self.ReadCommandName()
+                    const st = NewStyle(NoRow())
+                    if cmd == "displaystyle" {
+                        st.SetDisplay(1)
+                        st.SetScriptLevel(0)
+                    }
+                    if cmd == "textstyle" {
+                        st.SetDisplay(0)
+                        st.SetScriptLevel(0)
+                    }
+                    if cmd == "scriptstyle" {
+                        st.SetDisplay(0)
+                        st.SetScriptLevel(1)
+                    }
+                    if cmd == "scriptscriptstyle" {
+                        st.SetDisplay(0)
+                        st.SetScriptLevel(2)
+                    }
+                    if cmd != "displaystyle" && cmd != "textstyle" && cmd != "scriptstyle" && cmd != "scriptscriptstyle" {
+                        const got = self.ReadBracedText() else fault { return .Err(fault) }
+                        st.SetColor(.Some(strings.Copy(got)))
+                    }
+                    const got = self.ParseRow(stop) else fault { return .Err(fault) }
+                    const rest = got.Clone()
+                    st.Body().MoveFrom(rest)
+                    row.Append(st.base)
+                    break
+                }
+            }
+            const done = self.ParseAtom(row, false) else fault { return .Err(fault) }
+            discard done
+        }
+        self.SetDepth(self.Depth() - 1)
+        FencesRebuild(row, false)
+        if !numerator.IsNull() {
+            const frac = NewFrac(numerator, row)
+            const result = NewRow()
+            if infix == "atop" {
+                frac.SetLine(false)
+            }
+            if infix == "choose" || infix == "brace" || infix == "brack" {
+                frac.SetLine(false)
+                const o = "(" if infix == "choose" else ("{" if infix == "brace" else "[")
+                const cl = ")" if infix == "choose" else ("}" if infix == "brace" else "]")
+                const body = NewRow()
+                body.Append(frac.base)
+                result.Append(NewFenced(o, cl, body).base)
+            } else {
+                result.Append(frac.base)
+            }
+            return .Ok(result)
+        }
+        return .Ok(row)
+    }
+
+    fn ParseArgument(self) Result<Row, values.Fault> {
+        self.SkipSpace()
+        if self.AtEnd() {
+            return .Err(self.Error(i18n.Tr("Missing argument")))
+        }
+        const c = self.Peek()
+        if c == 123 {
+            discard self.Next()
+            const got = self.ParseRow(2) else fault { return .Err(fault) }
+            const r = got.Clone()
+            const done = self.Expect(125) else fault { return .Err(fault) }
+            discard done
+            return .Ok(r)
+        }
+        if c == 125 || c == 38 || c == 94 || c == 95 {
+            return .Err(self.Error(i18n.Tr("Missing argument")))
+        }
+        const row = NewRow()
+        const done = self.ParseAtom(row, true) else fault { return .Err(fault) }
+        discard done
+        return .Ok(row)
+    }
+
+    fn ParseOptional(self) Result<Row, values.Fault> {
+        self.SkipSpace()
+        if self.Peek() != 91 return .Ok(NoRow())
+        discard self.Next()
+        const got = self.ParseRow(4 | 2) else fault { return .Err(fault) }
+        const r = got.Clone()
+        const done = self.Expect(93) else fault { return .Err(fault) }
+        discard done
+        return .Ok(r)
+    }
+
+    fn Expect(self, c u32) Result<bool, values.Fault> {
+        self.SkipSpace()
+        if self.Peek() != c {
+            return .Err(self.Error(i18n.Fill1(i18n.Tr("Expected \"%s\""), cells.CharText(c))))
+        }
+        discard self.Next()
+        .Ok(true)
+    }
+
+    fn ReadBracedText(self) Result<String, values.Fault> {
+        self.SkipSpace()
+        if self.Peek() != 123 {
+            if self.AtEnd() {
+                return .Err(self.Error(i18n.Tr("Missing argument")))
+            }
+            return .Ok(cells.CharText(self.Next()))
+        }
+        discard self.Next()
+        const start = self.Pos()
+        var level = 1
+        while !self.AtEnd() {
+            const c = self.Peek()
+            if c == 92 {
+                discard self.Next()
+                if !self.AtEnd() {
+                    discard self.Next()
+                }
+                continue
+            }
+            if c == 123 {
+                level += 1
+            }
+            if c == 125 {
+                level -= 1
+                if level == 0 break
+            }
+            discard self.Next()
+        }
+        if self.AtEnd() {
+            return .Err(self.Error(i18n.Tr("Missing closing brace")))
+        }
+        const s = cells.Substring(self.Src(), start, self.Pos() - start)
+        discard self.Next()
+        return .Ok(s)
+    }
+
+    fn ParseDimensionArg(self) Result<f64, values.Fault> {
+        self.SkipSpace()
+        var t Option<String> = .None
+        if self.Peek() == 123 {
+            const got = self.ReadBracedText() else fault { return .Err(fault) }
+            t = .Some(strings.Copy(got))
+        } else {
+            const start = self.Pos()
+            while !self.AtEnd() && (cells.IsDigit(self.Peek()) || self.Peek() == 46 || self.Peek() == 45 || self.Peek() == 43) {
+                discard self.Next()
+            }
+            while !self.AtEnd() && cells.IsLetter(self.Peek()) {
+                discard self.Next()
+                if self.Pos() - start > 12 break
+            }
+            t = .Some(cells.Substring(self.Src(), start, self.Pos() - start))
+        }
+        return .Ok(LatexParserDimensionToEm(cells.OrEmpty(t)))
+    }
+
+    fn ReadDelimiter(self) Result<String, values.Fault> {
+        self.SkipSpace()
+        if self.AtEnd() {
+            return .Err(self.Error(i18n.Tr("Missing delimiter")))
+        }
+        var name Option<String> = .None
+        if self.Peek() == 92 {
+            discard self.Next()
+            name = .Some("\\" + self.ReadCommandName())
+        } else {
+            name = .Some(cells.CharText(self.Next()))
+        }
+        const d = SymbolsDelimiter(cells.OrEmpty(name))
+        if d.IsNone() {
+            const sym = SymbolsByCommand(cells.Substring(cells.OrEmpty(name), 1, -1)) if strings.StartsWith(cells.OrEmpty(name), "\\") else NoSymbol()
+            if !sym.IsNull() return .Ok(sym.Ch())
+            return .Err(self.Error(i18n.Fill1(i18n.Tr("\"%s\" is not a delimiter"), cells.OrEmpty(name))))
+        }
+        return .Ok(cells.OrEmpty(d))
+    }
+
+    fn AttachScript(self, row Row, sup bool) Result<bool, values.Fault> {
+        const got = self.ParseArgument() else fault { return .Err(fault) }
+        const arg = got.Clone()
+        var s = NoScripts()
+        if row.Size() > 0 {
+            s = row.Get(row.Size() - 1).AsScripts()
+        }
+        if !s.IsNull() && !s.Pre() && (sup && s.Sup().IsNull() || !sup && s.Sub().IsNull()) {
+            if sup {
+                s.ApplySup(arg)
+            } else {
+                s.ApplySub(arg)
+            }
+            return .Ok(true)
+        }
+        s = NewScripts(NoRow() if sup else arg.Clone(), arg.Clone() if sup else NoRow())
+        row.Append(s.base)
+        .Ok(true)
+    }
+
+    fn AddPrime(self, row Row, count i32) void {
+        var s = NoScripts()
+        if row.Size() > 0 {
+            s = row.Get(row.Size() - 1).AsScripts()
+        }
+        if s.IsNull() || s.Pre() || !s.Sup().IsNull() && !LatexParserIsPrimeRow(s.Sup()) {
+            s = NewScripts(NoRow(), NewRow())
+            row.Append(s.base)
+        } else {
+            if s.Sup().IsNull() {
+                s.ApplySup(NewRow())
+            }
+        }
+        for i in range(0, count, 1) {
+            const t = NewTokenOp("′")
+            t.SetPrime(true)
+            s.Sup().Append(t.base)
+        }
+    }
+
+    fn ParseAtom(self, row Row, single bool) Result<bool, values.Fault> {
+        self.SkipSpace()
+        const c = self.Peek()
+        if c == 123 {
+            discard self.Next()
+            const got = self.ParseRow(2) else fault { return .Err(fault) }
+            const body = got.Clone()
+            const done = self.Expect(125) else fault { return .Err(fault) }
+            discard done
+            self.SkipSpace()
+            const scriptsFollow = !self.AtEnd() && (self.Peek() == 94 || self.Peek() == 95)
+            if body.Size() == 0 {
+                if single {
+                    row.Append(NewGroup(body).base)
+                    return .Ok(true)
+                }
+                if scriptsFollow {
+                    const tmp = NewRow()
+                    tmp.Append(NewGroup(NoRow()).base)
+                    while !self.AtEnd() && (self.Peek() == 94 || self.Peek() == 95) {
+                        const up = self.Next() == 94
+                        const done2 = self.AttachScript(tmp, up) else fault { return .Err(fault) }
+                        discard done2
+                        self.SkipSpace()
+                    }
+                    const baseFollows = !self.AtEnd() && self.Peek() != 125 && self.Peek() != 38 && self.Peek() != 93 && self.PeekCommand() != "\\" && self.PeekCommand() != "right" && self.PeekCommand() != "end"
+                    const ps = tmp.Get(tmp.Size() - 1).AsScripts()
+                    if !ps.IsNull() && baseFollows {
+                        discard tmp.RemoveAt(tmp.Size() - 1)
+                        ps.SetPre(true)
+                        row.Append(ps.base)
+                    } else {
+                        row.MoveFrom(tmp)
+                    }
+                }
+                return .Ok(true)
+            }
+            if single {
+                row.MoveFrom(body)
+                return .Ok(true)
+            }
+            if body.Size() == 1 && !(body.Get(0).IsToken() && body.Get(0).AsToken().Kind() == TokenKind.Operator) && !body.Get(0).IsScripts() {
+                row.MoveFrom(body)
+                return .Ok(true)
+            }
+            if scriptsFollow || body.Size() > 1 || body.Get(0).IsToken() {
+                row.Append(NewGroup(body).base)
+            } else {
+                row.MoveFrom(body)
+            }
+            return .Ok(true)
+        }
+        if c == 94 || c == 95 {
+            discard self.Next()
+            const done = self.AttachScript(row, c == 94) else fault { return .Err(fault) }
+            discard done
+            return .Ok(true)
+        }
+        if c == 39 {
+            var n = 0
+            while self.Peek() == 39 {
+                discard self.Next()
+                n += 1
+            }
+            self.AddPrime(row, n)
+            return .Ok(true)
+        }
+        if c == 92 {
+            discard self.Next()
+            const cmd = self.ReadCommandName()
+            const done = self.ParseCommand(cmd, row) else fault { return .Err(fault) }
+            discard done
+            return .Ok(true)
+        }
+        if c == 126 {
+            discard self.Next()
+            row.Append(NewSpace(1.0 / 3.0).base)
+            return .Ok(true)
+        }
+        if c == 36 {
+            discard self.Next()
+            return .Ok(true)
+        }
+        discard self.Next()
+        if cells.IsDigit(c) {
+            row.Append(NewTokenNumber(cells.CharText(c)).base)
+            if !single {
+                while !self.AtEnd() && (cells.IsDigit(self.Peek()) || self.Peek() == 46 && self.Pos() + 1 < cells.Length(self.Src()) && cells.IsDigit(values.UintOfI8(values.SmallOfU8(cells.ByteAt(self.Src(), self.Pos() + 1))))) {
+                    row.Append(NewTokenNumber(cells.CharText(self.Next())).base)
+                }
+            }
+            return .Ok(true)
+        }
+        if c == 46 && !self.AtEnd() && cells.IsDigit(self.Peek()) && !single {
+            row.Append(NewTokenNumber(".").base)
+            return .Ok(true)
+        }
+        if cells.IsLetter(c) {
+            row.Append(NewTokenIdent(cells.CharText(c)).base)
+            return .Ok(true)
+        }
+        var s = cells.CharText(c)
+        if s == "-" {
+            s = "−"
+        }
+        if s == "*" {
+            s = "∗"
+        }
+        row.Append(NewTokenOp(s).base)
+        .Ok(true)
+    }
+
+    fn ApplyVariant(self, row Row, v MathVariant) void {
+        for n in row.Items().Items() {
+            const t = n.AsToken()
+            if !t.IsNull() {
+                if t.Kind() != TokenKind.Operator || v == MathVariant.Bold || v == MathVariant.BoldItalic {
+                    t.SetVariant(v)
+                }
+                continue
+            }
+            for s in n.Slots().Items() {
+                self.ApplyVariant(s, v)
+            }
+        }
+    }
+
+    fn ParseText(self, row Row, v MathVariant) Result<bool, values.Fault> {
+        self.SkipSpace()
+        if self.Peek() != 123 {
+            if self.AtEnd() {
+                return .Err(self.Error(i18n.Tr("Missing argument")))
+            }
+            const t = NewTokenPlain(cells.CharText(self.Next()))
+            t.SetVariant(v)
+            row.Append(t.base)
+            return .Ok(true)
+        }
+        discard self.Next()
+        var level = 1
+        while true {
+            if self.AtEnd() {
+                return .Err(self.Error(i18n.Tr("Missing closing brace")))
+            }
+            const c = self.Next()
+            if c == 123 {
+                level += 1
+                continue
+            }
+            if c == 125 {
+                level -= 1
+                if level == 0 break
+                continue
+            }
+            if c == 36 {
+                const inner = NewRow()
+                while !self.AtEnd() && self.Peek() != 36 {
+                    const done = self.ParseAtom(inner, false) else fault { return .Err(fault) }
+                    discard done
+                }
+                if !self.AtEnd() {
+                    discard self.Next()
+                }
+                row.MoveFrom(inner)
+                continue
+            }
+            var s = cells.CharText(c)
+            if c == 92 {
+                if self.AtEnd() break
+                const cmd = self.ReadCommandName()
+                if cmd == "{" || cmd == "}" || cmd == "%" || cmd == "$" || cmd == "&" || cmd == "#" || cmd == "_" {
+                    s = strings.Copy(cmd)
+                }
+                if cmd == "\\" {
+                    s = " "
+                }
+                if cmd == " " {
+                    s = " "
+                }
+                if cmd == "textbackslash" {
+                    s = "\\"
+                }
+                if cmd == "ldots" || cmd == "dots" {
+                    s = "…"
+                }
+                if cmd != "{" && cmd != "}" && cmd != "%" && cmd != "$" && cmd != "&" && cmd != "#" && cmd != "_" && cmd != "\\" && cmd != " " && cmd != "textbackslash" && cmd != "ldots" && cmd != "dots" {
+                    const sym = SymbolsByCommand(cmd)
+                    s = sym.Ch() if !sym.IsNull() else "\\" + cmd
+                }
+            }
+            if c == 126 {
+                s = " "
+            }
+            if c == 10 || c == 9 {
+                s = " "
+            }
+            const t = NewTokenPlain(s)
+            t.SetVariant(v)
+            row.Append(t.base)
+        }
+        .Ok(true)
+    }
+
+    fn ParseCommand(self, cmd String, row Row) Result<bool, values.Fault> {
+        var sp = 0.0
+        if SymbolsNamedSpace(cmd, &sp) {
+            row.Append(NewSpace(sp).base)
+            return .Ok(true)
+        }
+        if cmd == "{" || cmd == "}" || cmd == "#" || cmd == "$" || cmd == "%" || cmd == "&" || cmd == "_" || cmd == "|" {
+            const t = NewTokenOp("‖" if cmd == "|" else strings.Copy(cmd))
+            if cmd == "{" {
+                t.SetForcedClass(AtomClass.Open)
+            }
+            if cmd == "}" {
+                t.SetForcedClass(AtomClass.Close)
+            }
+            if cmd == "#" || cmd == "$" || cmd == "%" || cmd == "&" {
+                t.SetKind(TokenKind.Ident)
+            }
+            row.Append(t.base)
+            return .Ok(true)
+        }
+        if cmd == "frac" || cmd == "dfrac" || cmd == "tfrac" || cmd == "cfrac" || cmd == "sfrac" || cmd == "nicefrac" {
+            const got = self.ParseArgument() else fault { return .Err(fault) }
+            const num = got.Clone()
+            const got2 = self.ParseArgument() else fault { return .Err(fault) }
+            const den = got2.Clone()
+            const f = NewFrac(num, den)
+            if cmd == "dfrac" {
+                f.SetDisplay(1)
+            }
+            if cmd == "tfrac" {
+                f.SetDisplay(0)
+            }
+            if cmd == "cfrac" {
+                f.SetContinued(true)
+                f.SetDisplay(1)
+            }
+            if cmd == "sfrac" || cmd == "nicefrac" {
+                f.SetBevelled(true)
+            }
+            row.Append(f.base)
+            return .Ok(true)
+        }
+        if cmd == "binom" || cmd == "dbinom" || cmd == "tbinom" {
+            const got = self.ParseArgument() else fault { return .Err(fault) }
+            const got2 = self.ParseArgument() else fault { return .Err(fault) }
+            const bf = NewFrac(got, got2)
+            bf.SetLine(false)
+            if cmd == "dbinom" {
+                bf.SetDisplay(1)
+            }
+            if cmd == "tbinom" {
+                bf.SetDisplay(0)
+            }
+            const fb = NewRow()
+            fb.Append(bf.base)
+            row.Append(NewFenced("(", ")", fb).base)
+            return .Ok(true)
+        }
+        if cmd == "genfrac" {
+            const got = self.ReadBracedText() else fault { return .Err(fault) }
+            const go = strings.Copy(got)
+            const got2 = self.ReadBracedText() else fault { return .Err(fault) }
+            const gc = strings.Copy(got2)
+            const got3 = self.ReadBracedText() else fault { return .Err(fault) }
+            const gt = strings.Copy(got3)
+            const got4 = self.ReadBracedText() else fault { return .Err(fault) }
+            const gs = strings.Copy(got4)
+            const got5 = self.ParseArgument() else fault { return .Err(fault) }
+            const got6 = self.ParseArgument() else fault { return .Err(fault) }
+            const gf = NewFrac(got5, got6)
+            if cells.Strip(gt) != "" && LatexParserDimensionToEm(gt) == 0.0 {
+                gf.SetLine(false)
+            }
+            if cells.Strip(gs) == "0" {
+                gf.SetDisplay(1)
+            }
+            if cells.Strip(gs) == "1" {
+                gf.SetDisplay(0)
+            }
+            var gso Option<String> = .Some(cells.Strip(go))
+            var gsc Option<String> = .Some(cells.Strip(gc))
+            const dgo = SymbolsDelimiter(cells.OrEmpty(gso))
+            const dgc = SymbolsDelimiter(cells.OrEmpty(gsc))
+            if !cells.IsText(gso, "") && !dgo.IsNone() {
+                gso = cells.CopyOption(dgo)
+            }
+            if !cells.IsText(gsc, "") && !dgc.IsNone() {
+                gsc = cells.CopyOption(dgc)
+            }
+            if !cells.IsText(gso, "") || !cells.IsText(gsc, "") {
+                const gb = NewRow()
+                gb.Append(gf.base)
+                row.Append(NewFenced(cells.OrEmpty(gso), cells.OrEmpty(gsc), gb).base)
+            } else {
+                row.Append(gf.base)
+            }
+            return .Ok(true)
+        }
+        if cmd == "sqrt" {
+            const got = self.ParseOptional() else fault { return .Err(fault) }
+            const index = got.Clone()
+            const got2 = self.ParseArgument() else fault { return .Err(fault) }
+            const body = got2.Clone()
+            row.Append(NewRadical(body, index).base)
+            return .Ok(true)
+        }
+        if cmd == "root" {
+            const rindex = NewRow()
+            while true {
+                self.SkipSpace()
+                if self.AtEnd() {
+                    return .Err(self.Error(i18n.Tr("Missing \"\\of\"")))
+                }
+                if self.PeekCommand() == "of" {
+                    discard self.Next()
+                    discard self.ReadCommandName()
+                    break
+                }
+                const done = self.ParseAtom(rindex, false) else fault { return .Err(fault) }
+                discard done
+            }
+            const got = self.ParseArgument() else fault { return .Err(fault) }
+            row.Append(NewRadical(got, rindex).base)
+            return .Ok(true)
+        }
+        if cmd == "left" {
+            const got = self.ReadDelimiter() else fault { return .Err(fault) }
+            const open = strings.Copy(got)
+            const inner = NewRow()
+            while true {
+                const got2 = self.ParseRow(16) else fault { return .Err(fault) }
+                const part = got2.Clone()
+                inner.MoveFrom(part)
+                if self.AtEnd() {
+                    return .Err(self.Error(i18n.Tr("Missing \"\\right\"")))
+                }
+                discard self.Next()
+                const which = self.ReadCommandName()
+                const got3 = self.ReadDelimiter() else fault { return .Err(fault) }
+                const d = strings.Copy(got3)
+                if which == "middle" {
+                    const mt = NewTokenOp(d)
+                    mt.SetFenceMiddle(true)
+                    inner.Append(mt.base)
+                    continue
+                }
+                row.Append(NewFenced(open, d, inner).base)
+                break
+            }
+            return .Ok(true)
+        }
+        if cmd == "big" || cmd == "Big" || cmd == "bigg" || cmd == "Bigg" || cmd == "bigl" || cmd == "Bigl" || cmd == "biggl" || cmd == "Biggl" || cmd == "bigr" || cmd == "Bigr" || cmd == "biggr" || cmd == "Biggr" || cmd == "bigm" || cmd == "Bigm" || cmd == "biggm" || cmd == "Biggm" {
+            const got = self.ReadDelimiter() else fault { return .Err(fault) }
+            const d = strings.Copy(got)
+            const bt = NewTokenOp("." if d == "" else strings.Copy(d))
+            var size = strings.Copy(cmd)
+            if strings.EndsWith(size, "l") || strings.EndsWith(size, "r") || strings.EndsWith(size, "m") {
+                const last = cells.ByteAt(size, cells.Length(size) - 1)
+                bt.SetForcedClass(AtomClass.Open if last == 108 else (AtomClass.Close if last == 114 else AtomClass.Rel))
+                size = cells.Substring(size, 0, cells.Length(size) - 1)
+            }
+            if size == "big" {
+                bt.SetMinSize(1.2)
+            }
+            if size == "Big" {
+                bt.SetMinSize(1.8)
+            }
+            if size == "bigg" {
+                bt.SetMinSize(2.4)
+            }
+            if size != "big" && size != "Big" && size != "bigg" {
+                bt.SetMinSize(3.0)
+            }
+            row.Append(bt.base)
+            return .Ok(true)
+        }
+        if cmd == "overset" || cmd == "stackrel" {
+            const got = self.ParseArgument() else fault { return .Err(fault) }
+            const over = got.Clone()
+            const got2 = self.ParseArgument() else fault { return .Err(fault) }
+            const obase = got2.Clone()
+            row.Append(NewUnderOver(obase, NoRow(), over).base)
+            return .Ok(true)
+        }
+        if cmd == "underset" {
+            const got = self.ParseArgument() else fault { return .Err(fault) }
+            const under = got.Clone()
+            const got2 = self.ParseArgument() else fault { return .Err(fault) }
+            const ubase = got2.Clone()
+            row.Append(NewUnderOver(ubase, under, NoRow()).base)
+            return .Ok(true)
+        }
+        if cmd == "xrightarrow" || cmd == "xleftarrow" || cmd == "xleftrightarrow" || cmd == "xRightarrow" || cmd == "xLeftarrow" || cmd == "xLeftrightarrow" || cmd == "xmapsto" || cmd == "xhookrightarrow" || cmd == "xhookleftarrow" || cmd == "xrightleftharpoons" {
+            const got = self.ParseOptional() else fault { return .Err(fault) }
+            const xunder = got.Clone()
+            const got2 = self.ParseArgument() else fault { return .Err(fault) }
+            const xover = got2.Clone()
+            const arrow = LatexParserXArrow(cmd)
+            const xb = NewRow()
+            xb.Append(NewTokenOp(arrow).base)
+            row.Append(NewUnderOver(xb, xunder, xover).base)
+            return .Ok(true)
+        }
+        if cmd == "text" || cmd == "textrm" || cmd == "mbox" || cmd == "textnormal" || cmd == "hbox" {
+            const done = self.ParseText(row, MathVariant.Normal) else fault { return .Err(fault) }
+            discard done
+            return .Ok(true)
+        }
+        if cmd == "textbf" || cmd == "textit" || cmd == "texttt" || cmd == "textsf" {
+            var tv = MathVariant.Default
+            discard SymbolsFontCommand(cmd, &tv)
+            const done = self.ParseText(row, tv) else fault { return .Err(fault) }
+            discard done
+            return .Ok(true)
+        }
+        if cmd == "operatorname" || cmd == "operatorname*" {
+            const got = self.ReadBracedText() else fault { return .Err(fault) }
+            const name = cells.Strip(got)
+            const op = NewTokenIdent(values.Replaced(values.Replaced(name, "\\,", " "), "\\ ", " "))
+            if cells.CharCount(op.Text()) == 1 {
+                op.SetVariant(MathVariant.Normal)
+            }
+            op.SetForcedClass(AtomClass.Op)
+            if strings.EndsWith(cmd, "*") {
+                op.SetLimits(1)
+            }
+            row.Append(op.base)
+            return .Ok(true)
+        }
+        if cmd == "mathbin" || cmd == "mathrel" || cmd == "mathop" || cmd == "mathord" || cmd == "mathopen" || cmd == "mathclose" || cmd == "mathpunct" || cmd == "mathinner" {
+            const got = self.ParseArgument() else fault { return .Err(fault) }
+            const arg = got.Clone()
+            var cls = AtomClass.Ord
+            if cmd == "mathbin" {
+                cls = AtomClass.Bin
+            }
+            if cmd == "mathrel" {
+                cls = AtomClass.Rel
+            }
+            if cmd == "mathop" {
+                cls = AtomClass.Op
+            }
+            if cmd == "mathopen" {
+                cls = AtomClass.Open
+            }
+            if cmd == "mathclose" {
+                cls = AtomClass.Close
+            }
+            if cmd == "mathpunct" {
+                cls = AtomClass.Punct
+            }
+            if cmd == "mathinner" {
+                cls = AtomClass.Inner
+            }
+            if arg.Size() == 1 && arg.Get(0).IsToken() {
+                arg.Get(0).AsToken().SetForcedClass(cls)
+                row.MoveFrom(arg)
+            } else {
+                if cls == AtomClass.Op && arg.Size() > 1 && LatexParserAllLetters(arg) {
+                    const mop = NewTokenIdent(LatexParserRowText(arg))
+                    mop.SetForcedClass(AtomClass.Op)
+                    row.Append(mop.base)
+                } else {
+                    row.Append(NewGroup(arg).base)
+                }
+            }
+            return .Ok(true)
+        }
+        if cmd == "limits" || cmd == "nolimits" || cmd == "displaylimits" {
+            if row.Size() > 0 && row.Get(row.Size() - 1).IsToken() {
+                row.Get(row.Size() - 1).AsToken().SetLimits(1 if cmd == "limits" else (0 if cmd == "nolimits" else -1))
+            }
+            return .Ok(true)
+        }
+        if cmd == "textcolor" {
+            const tc = NewStyle(NoRow())
+            const got = self.ReadBracedText() else fault { return .Err(fault) }
+            tc.SetColor(.Some(cells.Strip(got)))
+            const got2 = self.ParseArgument() else fault { return .Err(fault) }
+            tc.Body().MoveFrom(got2)
+            row.Append(tc.base)
+            return .Ok(true)
+        }
+        if cmd == "colorbox" {
+            const cb = NewStyle(NoRow())
+            const got = self.ReadBracedText() else fault { return .Err(fault) }
+            cb.SetBackground(.Some(cells.Strip(got)))
+            const got2 = self.ParseArgument() else fault { return .Err(fault) }
+            cb.Body().MoveFrom(got2)
+            row.Append(cb.base)
+            return .Ok(true)
+        }
+        if cmd == "boxed" || cmd == "fbox" {
+            const got = self.ParseArgument() else fault { return .Err(fault) }
+            row.Append(NewEnclose("box", got).base)
+            return .Ok(true)
+        }
+        if cmd == "cancel" {
+            const got = self.ParseArgument() else fault { return .Err(fault) }
+            row.Append(NewEnclose("updiagonalstrike", got).base)
+            return .Ok(true)
+        }
+        if cmd == "bcancel" {
+            const got = self.ParseArgument() else fault { return .Err(fault) }
+            row.Append(NewEnclose("downdiagonalstrike", got).base)
+            return .Ok(true)
+        }
+        if cmd == "xcancel" {
+            const got = self.ParseArgument() else fault { return .Err(fault) }
+            row.Append(NewEnclose("updiagonalstrike downdiagonalstrike", got).base)
+            return .Ok(true)
+        }
+        if cmd == "phantom" {
+            const got = self.ParseArgument() else fault { return .Err(fault) }
+            row.Append(NewPhantom(got).base)
+            return .Ok(true)
+        }
+        if cmd == "hphantom" {
+            const got = self.ParseArgument() else fault { return .Err(fault) }
+            const hp = NewPhantom(got)
+            hp.SetKeepHeight(false)
+            row.Append(hp.base)
+            return .Ok(true)
+        }
+        if cmd == "vphantom" {
+            const got = self.ParseArgument() else fault { return .Err(fault) }
+            const vp = NewPhantom(got)
+            vp.SetKeepWidth(false)
+            row.Append(vp.base)
+            return .Ok(true)
+        }
+        if cmd == "mathstrut" || cmd == "strut" {
+            const items = cells.Handles<FormulaNode>()
+            items.Add(NewTokenOp("(").base.Clone())
+            const sp2 = NewPhantom(NewRowWith(items))
+            sp2.SetKeepWidth(false)
+            row.Append(sp2.base)
+            return .Ok(true)
+        }
+        if cmd == "hspace" || cmd == "hspace*" || cmd == "mspace" || cmd == "hskip" || cmd == "mkern" || cmd == "kern" || cmd == "mskip" {
+            const got = self.ParseDimensionArg() else fault { return .Err(fault) }
+            const w = got
+            row.Append(NewSpace(w).base)
+            return .Ok(true)
+        }
+        if cmd == "not" {
+            const done = self.ParseNot(row) else fault { return .Err(fault) }
+            discard done
+            return .Ok(true)
+        }
+        if cmd == "pmod" {
+            row.Append(NewSpace(1.0).base)
+            const pm = NewRow()
+            const mod = NewTokenIdent("mod")
+            mod.SetForcedClass(AtomClass.Op)
+            pm.Append(mod.base)
+            pm.Append(NewSpace(6.0 / 18.0).base)
+            const got = self.ParseArgument() else fault { return .Err(fault) }
+            pm.MoveFrom(got)
+            row.Append(NewFenced("(", ")", pm).base)
+            return .Ok(true)
+        }
+        if cmd == "bmod" || cmd == "mod" {
+            const bm = NewTokenIdent("mod")
+            bm.SetForcedClass(AtomClass.Bin)
+            row.Append(bm.base)
+            return .Ok(true)
+        }
+        if cmd == "tag" || cmd == "tag*" {
+            const got = self.ReadBracedText() else fault { return .Err(fault) }
+            self.SetRowTag(.Some(strings.Copy(got)))
+            return .Ok(true)
+        }
+        if cmd == "notag" || cmd == "nonumber" {
+            self.SetRowNotag(true)
+            return .Ok(true)
+        }
+        if cmd == "label" {
+            const got = self.ReadBracedText() else fault { return .Err(fault) }
+            self.SetRowLabel(.Some(cells.Strip(got)))
+            return .Ok(true)
+        }
+        if cmd == "eqref" || cmd == "ref" {
+            const got = self.ReadBracedText() else fault { return .Err(fault) }
+            row.Append(NewRef(cells.Strip(got), cmd == "eqref").base)
+            return .Ok(true)
+        }
+        if cmd == "prescript" {
+            const got = self.ParseArgument() else fault { return .Err(fault) }
+            const preSup = got.Clone()
+            const got2 = self.ParseArgument() else fault { return .Err(fault) }
+            const preSub = got2.Clone()
+            const pre = NewScripts(preSub.Clone() if preSub.Size() > 0 else NoRow(), preSup.Clone() if preSup.Size() > 0 else NoRow())
+            pre.SetPre(true)
+            row.Append(pre.base)
+            const got3 = self.ParseArgument() else fault { return .Err(fault) }
+            const preBase = got3.Clone()
+            if preBase.Size() == 1 {
+                row.MoveFrom(preBase)
+            } else {
+                row.Append(NewGroup(preBase).base)
+            }
+            return .Ok(true)
+        }
+        if cmd == "enclose" {
+            const got = self.ReadBracedText() else fault { return .Err(fault) }
+            const notation = values.Replaced(cells.Strip(got), ",", " ")
+            self.SkipSpace()
+            if self.Peek() == 91 {
+                while !self.AtEnd() && self.Peek() != 93 {
+                    discard self.Next()
+                }
+                if !self.AtEnd() {
+                    discard self.Next()
+                }
+            }
+            const got2 = self.ParseArgument() else fault { return .Err(fault) }
+            row.Append(NewEnclose(notation, got2).base)
+            return .Ok(true)
+        }
+        if cmd == "begin" {
+            const done = self.ParseEnvironment(row) else fault { return .Err(fault) }
+            discard done
+            return .Ok(true)
+        }
+        if cmd == "substack" {
+            self.SkipSpace()
+            const done = self.Expect(123) else fault { return .Err(fault) }
+            discard done
+            const st = NewTable(TableKind.Array)
+            st.SetColumns("c")
+            const done2 = self.ParseTableBody(st, false) else fault { return .Err(fault) }
+            discard done2
+            const done3 = self.Expect(125) else fault { return .Err(fault) }
+            discard done3
+            row.Append(st.base)
+            return .Ok(true)
+        }
+        if cmd == "dots" || cmd == "ldots" || cmd == "cdots" || cmd == "dotsb" || cmd == "dotsc" || cmd == "dotsm" || cmd == "dotsi" || cmd == "dotso" {
+            const ch = "⋯" if cmd == "cdots" || cmd == "dotsb" || cmd == "dotsm" || cmd == "dotsi" else "…"
+            const dt = NewTokenOp(ch)
+            row.Append(dt.base)
+            return .Ok(true)
+        }
+        if cmd == "lim" || cmd == "liminf" || cmd == "limsup" {
+            const lt = NewTokenIdent("lim inf" if cmd == "liminf" else ("lim sup" if cmd == "limsup" else "lim"))
+            lt.SetForcedClass(AtomClass.Op)
+            row.Append(lt.base)
+            return .Ok(true)
+        }
+        if SymbolsIsFunction(cmd) {
+            const ft = NewTokenIdent(cmd)
+            ft.SetForcedClass(AtomClass.Op)
+            row.Append(ft.base)
+            return .Ok(true)
+        }
+        var fv = MathVariant.Default
+        if SymbolsFontCommand(cmd, &fv) {
+            const got = self.ParseArgument() else fault { return .Err(fault) }
+            const arg = got.Clone()
+            self.ApplyVariant(arg, fv)
+            row.MoveFrom(arg)
+            return .Ok(true)
+        }
+        const acc = SymbolsAccent(cmd)
+        if !acc.IsNull() {
+            const got = self.ParseArgument() else fault { return .Err(fault) }
+            const body = got.Clone()
+            row.Append(NewAccent(acc.Mark(), body, acc.Stretchy(), acc.Under()).base)
+            return .Ok(true)
+        }
+        const sym = SymbolsByCommand(cmd)
+        if !sym.IsNull() {
+            const t = NewToken(TokenKind.Ident if sym.Cls() == AtomClass.Ord && SymbolsIsLetter(cells.CharAt(sym.Ch(), 0)) else TokenKind.Operator, sym.Ch())
+            if sym.Command() == "lbrace" || sym.Command() == "lbrack" || sym.Command() == "langle" || sym.Command() == "lvert" || sym.Command() == "lVert" || sym.Command() == "lfloor" || sym.Command() == "lceil" {
+                t.SetForcedClass(AtomClass.Open)
+            }
+            if sym.Command() == "rbrace" || sym.Command() == "rbrack" || sym.Command() == "rangle" || sym.Command() == "rvert" || sym.Command() == "rVert" || sym.Command() == "rfloor" || sym.Command() == "rceil" {
+                t.SetForcedClass(AtomClass.Close)
+            }
+            if sym.Command() == "colon" {
+                t.SetForcedClass(AtomClass.Punct)
+            }
+            if sym.Command() == "prime" {
+                t.SetKind(TokenKind.Ident)
+            }
+            if sym.Category() == "greek" && t.Kind() == TokenKind.Operator {
+                t.SetKind(TokenKind.Ident)
+            }
+            row.Append(t.base)
+            return .Ok(true)
+        }
+        const err = NewTokenIdent("\\" + cmd)
+        err.SetError(true)
+        row.Append(err.base)
+        .Ok(true)
+    }
+
+    fn ParseNot(self, row Row) Result<bool, values.Fault> {
+        const tmp = NewRow()
+        const done = self.ParseAtom(tmp, true) else fault { return .Err(fault) }
+        discard done
+        if tmp.Size() == 1 && tmp.Get(0).IsToken() {
+            const t = tmp.Get(0).AsToken()
+            const n = LatexParserNegate(t.Text())
+            t.SetText(cells.Or(n, t.Text() + "̸"))
+            if t.Kind() == TokenKind.Ident && n.IsNone() {
+                t.SetKind(TokenKind.Operator)
+            }
+            row.Append(t.base)
+            return .Ok(true)
+        }
+        row.MoveFrom(tmp)
+        .Ok(true)
+    }
+
+    fn ParseEnvironment(self, row Row) Result<bool, values.Fault> {
+        const got = self.ReadBracedText() else fault { return .Err(fault) }
+        const env = cells.Strip(got)
+        var kind = TableKind.Matrix
+        var cols = ""
+        var colLines = ""
+        if env == "matrix" {
+            kind = TableKind.Matrix
+        }
+        if env == "pmatrix" {
+            kind = TableKind.Pmatrix
+        }
+        if env == "bmatrix" {
+            kind = TableKind.Bmatrix
+        }
+        if env == "Bmatrix" {
+            kind = TableKind.BraceMatrix
+        }
+        if env == "vmatrix" {
+            kind = TableKind.Vmatrix
+        }
+        if env == "Vmatrix" {
+            kind = TableKind.DoubleVmatrix
+        }
+        if env == "smallmatrix" {
+            kind = TableKind.SmallMatrix
+        }
+        if env == "cases" || env == "dcases" {
+            kind = TableKind.Cases
+        }
+        if env == "aligned" || env == "align" || env == "align*" || env == "split" || env == "alignat" || env == "alignat*" || env == "alignedat" || env == "flalign" || env == "flalign*" || env == "eqnarray" || env == "eqnarray*" {
+            kind = TableKind.Align
+            if strings.StartsWith(env, "alignat") || env == "alignedat" {
+                const got2 = self.ReadBracedText() else fault { return .Err(fault) }
+            }
+        }
+        if env == "gathered" || env == "gather" || env == "gather*" || env == "multline" || env == "multline*" {
+            kind = TableKind.Gather
+        }
+        if env == "array" || env == "subarray" {
+            kind = TableKind.Array
+            const got2 = self.ReadBracedText() else fault { return .Err(fault) }
+            const spec = strings.Copy(got2)
+            const lines = cells.NewWriter()
+            for ch in values.OctetsOfText(spec).Items() {
+                if ch == 108 || ch == 99 || ch == 114 {
+                    cols += values.ByteText(ch)
+                    lines.Append("n")
+                } else {
+                    if ch == 124 && lines.Len() > 0 {
+                        lines.Truncate(lines.Len() - 1)
+                        lines.Append("s")
+                    }
+                }
+            }
+            colLines = lines.Text()
+        }
+        if env == "equation" || env == "equation*" || env == "displaymath" || env == "math" {
+            const got2 = self.ParseRow(32) else fault { return .Err(fault) }
+            const inner = got2.Clone()
+            const done = self.ExpectEnd(env) else fault { return .Err(fault) }
+            discard done
+            row.MoveFrom(inner)
+            return .Ok(true)
+        }
+        if env != "matrix" && env != "pmatrix" && env != "bmatrix" && env != "Bmatrix" && env != "vmatrix" && env != "Vmatrix" && env != "smallmatrix" && env != "cases" && env != "dcases" && env != "aligned" && env != "align" && env != "align*" && env != "split" && env != "alignat" && env != "alignat*" && env != "alignedat" && env != "flalign" && env != "flalign*" && env != "eqnarray" && env != "eqnarray*" && env != "gathered" && env != "gather" && env != "gather*" && env != "multline" && env != "multline*" && env != "array" && env != "subarray" && env != "equation" && env != "equation*" && env != "displaymath" && env != "math" {
+            return .Err(self.Error(i18n.Fill1(i18n.Tr("Unknown environment \"%s\""), env)))
+        }
+        const t = NewTable(kind)
+        t.SetColumns(strings.Copy(cols))
+        t.SetColumnLines(strings.Copy(colLines))
+        const done = self.ParseTableBody(t, true) else fault { return .Err(fault) }
+        discard done
+        const done2 = self.ExpectEnd(env) else fault { return .Err(fault) }
+        discard done2
+        row.Append(t.base)
+        .Ok(true)
+    }
+
+    fn ExpectEnd(self, env String) Result<bool, values.Fault> {
+        self.SkipSpace()
+        if self.PeekCommand() != "end" {
+            return .Err(self.Error(i18n.Fill1(i18n.Tr("Missing \"\\end{%s}\""), env)))
+        }
+        discard self.Next()
+        discard self.ReadCommandName()
+        const got = self.ReadBracedText() else fault { return .Err(fault) }
+        const e = cells.Strip(got)
+        if e != env {
+            return .Err(self.Error(i18n.Fill2(i18n.Tr("\"\\begin{%s}\" ended by \"\\end{%s}\""), env, e)))
+        }
+        .Ok(true)
+    }
+
+    fn ParseTableBody(self, t Table, untilEnd bool) Result<bool, values.Fault> {
+        var cellsValue = cells.Handles<Row>()
+        const savedTag = self.RowTag()
+        const savedNotag = self.RowNotag()
+        const savedLabel = self.RowLabel()
+        self.SetRowTag(.None)
+        self.SetRowNotag(false)
+        self.SetRowLabel(.None)
+        while true {
+            const got = self.ParseRow((8 | 32) | 2) else fault { return .Err(fault) }
+            const cell = got.Clone()
+            cellsValue.Add(cell.Clone())
+            self.SkipSpace()
+            if self.Peek() == 38 {
+                discard self.Next()
+                continue
+            }
+            const cmd = self.PeekCommand()
+            if cmd == "\\" || cmd == "cr" {
+                discard self.Next()
+                discard self.ReadCommandName()
+                self.SkipSpace()
+                if self.Peek() == 91 {
+                    discard self.Next()
+                    while !self.AtEnd() && self.Peek() != 93 {
+                        discard self.Next()
+                    }
+                    if !self.AtEnd() {
+                        discard self.Next()
+                    }
+                }
+                while self.PeekCommand() == "hline" {
+                    discard self.Next()
+                    discard self.ReadCommandName()
+                    self.SkipSpace()
+                }
+                t.AddRowCells(cellsValue, self.RowTag(), self.RowNotag(), self.RowLabel())
+                self.SetRowTag(.None)
+                self.SetRowNotag(false)
+                self.SetRowLabel(.None)
+                cellsValue = cells.Handles<Row>()
+                continue
+            }
+            const onlyEmpty = cellsValue.Size() == 1 && cellsValue.At(0).Size() == 0 && self.RowTag().IsNone()
+            if !onlyEmpty || t.RowCount() == 0 {
+                t.AddRowCells(cellsValue, self.RowTag(), self.RowNotag(), self.RowLabel())
+            }
+            break
+        }
+        self.SetRowTag(cells.CopyOption(savedTag))
+        self.SetRowNotag(savedNotag)
+        self.SetRowLabel(cells.CopyOption(savedLabel))
+        t.Normalize()
+        .Ok(true)
+    }
+}
+
+fn NoLatexParser() LatexParser { LatexParser { cell = cells.NullCell<latexParserData>() } }
+
+fn latexParserFields() latexParserData {
+
+    latexParserData {
+        src = ""
+        pos = 0
+        rowTag = .None
+        rowNotag = false
+        rowLabel = .None
+        depth = 0
+    }
+}
+
+fn freshLatexParser() LatexParser {
+
+    LatexParser { cell = cells.NewCell(latexParserFields()) }
+}
+
+fn NewLatexParser(text String) LatexParser {
+    const made = freshLatexParser()
+    made.SetSrc(strings.Copy(text))
+    made.SetPos(0)
+    made
+}
+
+fn LatexParserParse(text String) Result<ParseResult, values.Fault> {
+    const p = NewLatexParser(text)
+    const got = p.ParseRow(1) else fault { return .Err(fault) }
+    const root = got.Clone()
+    if p.Pos() < cells.Length(p.Src()) {
+        return .Err(p.Error(i18n.Fill1(i18n.Tr("Unexpected \"%s\""), p.PeekStr())))
+    }
+    const res = NewParseResult(root)
+    res.SetTag(p.RowTag())
+    res.SetNotag(p.RowNotag())
+    res.SetLabel(p.RowLabel())
+    return .Ok(res)
+}
+
+fn LatexParserParseRowText(text String) Result<Row, values.Fault> {
+    const got = LatexParserParse(text) else fault { return .Err(fault) }
+    return .Ok(got.Root())
+}
+
+fn LatexParserErrorPosition(e values.Fault) i32 {
+    const colon = cells.IndexOf(e.Message, ":", 0)
+    if colon <= 0 return -1
+    return numeric.ParseInt(cells.Substring(e.Message, 0, colon))
+}
+
+fn LatexParserErrorMessage(e values.Fault) String {
+    const colon = cells.IndexOf(e.Message, ":", 0)
+    return cells.Substring(e.Message, colon + 1, -1) if colon > 0 else strings.Copy(e.Message)
+}
+
+fn LatexParserDimensionToEm(text String) f64 {
+    const t = cells.Strip(text)
+    var i = 0
+    while i < cells.Length(t) && (cells.IsDigit(values.UintOfI8(values.SmallOfU8(cells.ByteAt(t, i)))) || cells.ByteAt(t, i) == 46 || cells.ByteAt(t, i) == 45 || cells.ByteAt(t, i) == 43) {
+        i += 1
+    }
+    const v = values.ParseReal(cells.Substring(t, 0, i))
+    const unit = cells.Strip(cells.Substring(t, i, -1))
+    if unit == "mu" return v / 18.0
+    if unit == "ex" return v * 0.43
+    if unit == "pt" return v / 10.0
+    if unit == "px" return v / 16.0
+    if unit == "cm" return v * 28.45 / 10.0
+    if unit == "mm" return v * 2.845 / 10.0
+    if unit == "in" return v * 72.27 / 10.0
+    return v
+}
+
+fn LatexParserIsPrimeRow(r Row) bool {
+    if r.Size() == 0 return false
+    for n in r.Items().Items() {
+        const t = n.AsToken()
+        if t.IsNull() || !t.Prime() return false
+    }
+    return true
+}
+
+fn LatexParserAllLetters(r Row) bool {
+    for n in r.Items().Items() {
+        const t = n.AsToken()
+        if t.IsNull() || t.Kind() != TokenKind.Ident return false
+    }
+    return true
+}
+
+fn LatexParserRowText(r Row) String {
+    const sb = cells.NewWriter()
+    for n in r.Items().Items() {
+        sb.Append(n.AsToken().Text())
+    }
+    return sb.Text()
+}
+
+fn LatexParserXArrow(cmd String) String {
+    if cmd == "xleftarrow" return "←"
+    if cmd == "xleftrightarrow" return "↔"
+    if cmd == "xRightarrow" return "⇒"
+    if cmd == "xLeftarrow" return "⇐"
+    if cmd == "xLeftrightarrow" return "⇔"
+    if cmd == "xmapsto" return "↦"
+    if cmd == "xhookrightarrow" return "↪"
+    if cmd == "xhookleftarrow" return "↩"
+    if cmd == "xrightleftharpoons" return "⇌"
+    return "→"
+}
+
+fn LatexParserNegate(ch String) Option<String> {
+    if ch == "=" return .Some("≠")
+    if ch == "<" return .Some("≮")
+    if ch == ">" return .Some("≯")
+    if ch == "≤" return .Some("≰")
+    if ch == "≥" return .Some("≱")
+    if ch == "∈" return .Some("∉")
+    if ch == "∋" return .Some("∌")
+    if ch == "⊂" return .Some("⊄")
+    if ch == "⊃" return .Some("⊅")
+    if ch == "⊆" return .Some("⊈")
+    if ch == "⊇" return .Some("⊉")
+    if ch == "≡" return .Some("≢")
+    if ch == "∼" return .Some("≁")
+    if ch == "≃" return .Some("≄")
+    if ch == "≅" return .Some("≇")
+    if ch == "≈" return .Some("≉")
+    if ch == "∣" return .Some("∤")
+    if ch == "∥" return .Some("∦")
+    if ch == "≺" return .Some("⊀")
+    if ch == "≻" return .Some("⊁")
+    if ch == "⊢" return .Some("⊬")
+    if ch == "⊨" return .Some("⊭")
+    if ch == "∃" return .Some("∄")
+    return .None
+}

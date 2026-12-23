@@ -1,0 +1,304 @@
+package formula
+
+import sinty.cells
+import sinty.numeric
+import sinty.values
+import std.format
+import std.text as strings
+
+fn layoutSize() f64 { 10.0 }
+
+@threadlocal
+var fontKept MathFont = NoMathFont()
+
+fn layoutFont() MathFont { fontKept.With(fn(value MathFont) MathFont { value.Clone() }) }
+
+fn layoutSetFont(fresh MathFont) void {
+    fontKept.Edit(fn(&value MathFont) void capture(fresh) { value = fresh.Clone() })
+}
+
+@threadlocal
+var engineKept LayoutEngine = NoLayoutEngine()
+
+fn layoutEngine() LayoutEngine { engineKept.With(fn(value LayoutEngine) LayoutEngine { value.Clone() }) }
+
+fn layoutSetEngine(fresh LayoutEngine) void {
+    engineKept.Edit(fn(&value LayoutEngine) void capture(fresh) { value = fresh.Clone() })
+}
+
+fn layoutLay(tex String, display bool) MBox {
+    return layoutEngine().Layout(Latex(tex), display)
+}
+
+fn layoutFirst(row MBox) MBox {
+    return row.Children().At(0).Box()
+}
+
+fn layoutDumpPng(name String, tex String) void {
+    const dir = values.EnvironmentText("FORMULA_TEST_PNG")
+    if dir.IsNone() return
+    const doc = NewFormulaDoc()
+    doc.ApplyRoot(Latex(tex))
+    const ex = NewExporter(doc, layoutFont(), 40.0)
+    ex.SetBackground(.Some(NewRgba(1.0, 1.0, 1.0, 1.0)))
+    var failure Option<values.Fault> = .None
+    while true {
+        const done = ex.WritePng(values.JoinPath([cells.OrEmpty(dir), name + ".png"]), 1.0) else fault {
+            failure = .Some(fault)
+            break
+        }
+        discard done
+        break
+    }
+    match failure {
+        Some(e): {
+            Check(false, e.Message)
+        }
+        None: {}
+    }
+}
+
+fn layoutMain() i32 {
+    SetFailures(0)
+    SetPassed(0)
+    layoutSetFont(MathFontGetDefault(.Some("Latin Modern Math")))
+    if layoutFont().Family() != "Latin Modern Math" || !layoutFont().HasMath() {
+        values.Print("layout: Latin Modern Math is not installed, skipping\n")
+        return 77
+    }
+    layoutSetEngine(NewLayoutEngine(layoutFont(), layoutSize()))
+    const axis = layoutFont().Get(MathConst.AxisHeight) * layoutSize()
+    const rule = layoutFont().Get(MathConst.FractionRuleThickness) * layoutSize()
+    CheckNear(layoutFont().Get(MathConst.AxisHeight), 0.25, 1e-9, "Latin Modern axis height is 250 units")
+    CheckNear(layoutFont().Get(MathConst.FractionRuleThickness), 0.04, 1e-9, "fraction rule is 40 units")
+    CheckNear(layoutFont().ScriptScale(1), 0.70, 1e-9, "script scale 70 percent")
+    CheckNear(layoutFont().ScriptScale(2), 0.50, 1e-9, "scriptscript scale 50 percent")
+    const x = layoutLay("x", true)
+    Check(x.Width() / layoutSize() > 0.4 && x.Width() / layoutSize() < 0.7, "x has a plausible width (" + values.General(x.Width(), 6) + ")")
+    CheckNear(x.Ascent(), 0.431 * layoutSize(), 0.2, "x height near 431 units")
+    const x2 = layoutLay("x^2", true)
+    const scripts = x2.Children().At(0).Box()
+    const sup = scripts.Children().At(1)
+    const shiftUp = layoutFont().Get(MathConst.SuperscriptShiftUp) * layoutSize()
+    Check(-sup.Y() >= shiftUp - 1e-6, "superscript raised at least superscriptShiftUp (" + values.General(-sup.Y(), 6) + " >= " + values.General(shiftUp, 6) + ")")
+    CheckNear(sup.Box().Children().At(0).Box().Items().At(0).Size(), 7.0, 1e-9, "superscript set at 70 percent")
+    const spaceAfter = layoutFont().Get(MathConst.SpaceAfterScript) * layoutSize()
+    CheckNear(x2.Width(), sup.X() + sup.Box().Width() + spaceAfter, 1e-6, "width includes spaceAfterScript")
+    const xi = layoutLay("x_i", true)
+    const sub = xi.Children().At(0).Box().Children().At(1)
+    Check(sub.Y() >= layoutFont().Get(MathConst.SubscriptShiftDown) * layoutSize() - 1e-6, "subscript lowered at least subscriptShiftDown")
+    const both = layoutLay("x_i^2", true)
+    const bs = both.Children().At(0).Box()
+    const bsup = bs.Children().At(1)
+    const bsub = bs.Children().At(2)
+    const gap = -bsup.Y() - bsup.Box().Descent() - (bsub.Box().Ascent() - bsub.Y())
+    Check(gap >= layoutFont().Get(MathConst.SubSuperscriptGapMin) * layoutSize() - 1e-6, "sub and superscript gap respected (" + values.General(gap, 6) + ")")
+    const fd = layoutLay("\\frac{a}{b}", true)
+    const fb = layoutFirst(fd)
+    const num = fb.Children().At(0)
+    const den = fb.Children().At(1)
+    const numUp = layoutFont().Get(MathConst.FractionNumeratorDisplayStyleShiftUp) * layoutSize()
+    Check(-num.Y() >= numUp - 1e-6, "display numerator shift")
+    const numGap = -num.Y() - num.Box().Descent() - (axis + rule / 2.0)
+    Check(numGap >= layoutFont().Get(MathConst.FractionNumDisplayStyleGapMin) * layoutSize() - 1e-6, "display numerator gap (" + values.General(numGap, 6) + ")")
+    const denGap = den.Y() - den.Box().Ascent() - -(axis - rule / 2.0)
+    Check(denGap >= layoutFont().Get(MathConst.FractionDenomDisplayStyleGapMin) * layoutSize() - 1e-6, "display denominator gap (" + values.General(denGap, 6) + ")")
+    const ruleItem = fb.Items().At(0)
+    CheckNear(ruleItem.H(), rule, 1e-9, "fraction rule thickness")
+    CheckNear(-(ruleItem.Y() + ruleItem.H() / 2.0), axis, 1e-9, "fraction rule centred on the axis")
+    CheckNear(num.Box().Children().At(0).Box().Items().At(0).Size() if num.Box().Children().Size() > 0 else 0.0, layoutSize(), 1e-9, "display numerator in text style (full size)")
+    const ft = layoutLay("\\frac{a}{b}", false)
+    const ftb = layoutFirst(ft)
+    CheckNear(ftb.Children().At(0).Box().Children().At(0).Box().Items().At(0).Size(), 7.0, 1e-9, "inline numerator in script style")
+    Check(fd.Height() > ft.Height(), "display fraction taller than inline")
+    const dfrac = layoutFirst(layoutLay("\\dfrac{a}{b}", false))
+    CheckNear(dfrac.Children().At(0).Box().Children().At(0).Box().Items().At(0).Size(), layoutSize(), 1e-9, "dfrac forces display style")
+    const sq = layoutFirst(layoutLay("\\sqrt{x}", true))
+    const bodyTop = 0.431 * layoutSize()
+    Check(sq.Ascent() >= bodyTop + layoutFont().Get(MathConst.RadicalDisplayStyleVerticalGap) * layoutSize(), "radical clears the body")
+    var hasRule = false
+    for it in sq.Items().Items() {
+        if it.Kind() == ItemKind.Rule {
+            hasRule = true
+        }
+    }
+    Check(hasRule, "radical has an overbar rule")
+    const sumD = layoutFirst(layoutLay("\\sum_{i=1}^{n}", true))
+    Check(sumD.Children().Size() == 3, "display sum places limits above and below")
+    Check(sumD.Children().At(1).Y() < 0.0 && sumD.Children().At(2).Y() > 0.0, "sum limits above and below")
+    const sumOp = sumD.Children().At(0).Box()
+    Check(sumOp.Height() >= layoutFont().Get(MathConst.DisplayOperatorMinHeight) * layoutSize() - 1e-6, "display sum at least displayOperatorMinHeight")
+    const mid = (sumOp.Ascent() - sumOp.Descent()) / 2.0
+    CheckNear(mid, axis, 1e-6, "big operator centred on axis")
+    const sumT = layoutFirst(layoutLay("\\sum_{i=1}^{n}", false))
+    Check(sumT.Children().At(1).X() > 0.0, "inline sum puts limits at the side")
+    const intD = layoutFirst(layoutLay("\\int_0^1", true))
+    Check(intD.Children().At(1).X() > 0.0, "integral limits stay at the side in display")
+    const fen = layoutFirst(layoutLay("\\left( \\frac{a}{b} \\right)", true))
+    const openD = fen.Children().At(0).Box()
+    const inner = fen.Children().At(1).Box()
+    Check(openD.Height() >= inner.Height() * 0.9, "delimiter grows with a tall body")
+    const small = layoutFirst(layoutLay("\\left( x \\right)", true))
+    Check(small.Children().At(0).Box().Height() < openD.Height(), "delimiter stays small around x")
+    const spaced = layoutLay("a+b", true)
+    const thin = layoutSize() / 18.0
+    const plusLeft = spaced.Carets().At(1) - layoutLay("a", true).Width()
+    CheckNear(plusLeft, 4.0 * thin, 1e-6, "medium space before a binary operator")
+    const rel = layoutLay("a=b", true)
+    CheckNear(rel.Carets().At(1) - layoutLay("a", true).Width(), 5.0 * thin, 1e-6, "thick space around a relation")
+    const unary = layoutLay("-a", true)
+    CheckNear(unary.Carets().At(1), unary.Children().At(0).Box().Width(), 1e-6, "leading minus is unary (no space)")
+    const scr = layoutLay("x^{a+b}", true)
+    const sbox = scr.Children().At(0).Box().Children().At(1).Box()
+    CheckNear(sbox.Carets().At(2) - sbox.Carets().At(1), sbox.Children().At(1).Box().Width(), 1e-6, "no binary spacing in script style")
+    const mat = layoutFirst(layoutLay("\\begin{pmatrix} a & b \\\\ c & d \\end{pmatrix}", true))
+    Check(mat.Children().Size() == 3, "pmatrix has two delimiters and a grid")
+    const midM = (mat.Ascent() - mat.Descent()) / 2.0
+    Check(numeric.Abs(midM - axis) < 0.5, "matrix centred near the axis")
+    const al = layoutLay("\\begin{aligned} a &= b \\\\ c &= d \\end{aligned}", true)
+    Check(al.Height() > layoutLay("a=b", true).Height() * 1.8, "two aligned lines")
+    const acc = layoutFirst(layoutLay("\\hat{x}", true))
+    Check(acc.Ascent() > x.Ascent(), "accent raises the box")
+    const ov = layoutFirst(layoutLay("\\overline{x}", true))
+    Check(ov.Ascent() >= x.Ascent() + layoutFont().Get(MathConst.OverbarVerticalGap) * layoutSize(), "overline gap")
+    const brace = layoutFirst(layoutLay("\\overbrace{a+b}^{n}", true))
+    Check(brace.Children().Size() >= 2, "overbrace label above")
+    const geo = GeometryCompute(layoutLay("\\frac{a}{b}+c", true), 0.0, 0.0)
+    Check(geo.Rows().Size() == 3, "geometry has the root row and two slots (" + format.I32(geo.Rows().Size()) + ")")
+    const rootRow = Latex("x+y")
+    const rootBox = layoutEngine().Layout(rootRow, true)
+    const g2 = GeometryCompute(rootBox, 5.0, 20.0)
+    const rg = values.ValueOr<RowGeom>(g2.Rows().Get(rootRow), NoRowGeom())
+    Check(!rg.IsNull() && rg.Carets().Size() == 4, "four caret stops in x+y")
+    if !rg.IsNull() {
+        CheckNear(rg.Carets().At(0), 5.0, 1e-9, "first caret at the origin")
+        Check(GeometryNearestCaret(rg, rg.Carets().At(2) + 0.1, values.Gap()) == 2, "nearest caret lookup")
+    }
+    layoutEngine().SetEditing(true)
+    const ph = layoutEngine().Layout(Latex("\\frac{}{b}"), true)
+    var placeholder = false
+    const stack = cells.Handles<MBox>()
+    stack.Add(ph.Clone())
+    while stack.Size() > 0 {
+        const bx = stack.RemoveAt(stack.Size() - 1)
+        for it2 in bx.Items().Items() {
+            if it2.Kind() == ItemKind.Placeholder {
+                placeholder = true
+            }
+        }
+        for c in bx.Children().Items() {
+            stack.Add(c.Box())
+        }
+    }
+    Check(placeholder, "empty slot draws a placeholder while editing")
+    layoutEngine().SetEditing(false)
+    const doc = NewFormulaDoc()
+    doc.ApplyRoot(Latex("E=mc^2"))
+    doc.SetNumbered(true)
+    const dl = DocLayoutBuild(doc, layoutEngine())
+    Check(dl.Labels().Size() == 1 && !dl.Labels().At(0).IsNull(), "numbered equation gets a label")
+    Check(dl.Width() > dl.Box().Width(), "label adds width")
+    const ex = NewExporter(doc, layoutFont(), 20.0)
+    const tmp = values.JoinPath([values.TemporaryDirectory(), "formula-layout-test"])
+    discard values.MakeDirectories(tmp)
+    var failure Option<values.Fault> = .None
+    while true {
+        const done = ex.WriteSvg(values.JoinPath([strings.Copy(tmp), "t.svg"])) else fault {
+            failure = .Some(fault)
+            break
+        }
+        discard done
+        const done2 = ex.WritePdf(values.JoinPath([strings.Copy(tmp), "t.pdf"])) else fault {
+            failure = .Some(fault)
+            break
+        }
+        discard done2
+        const done3 = ex.WritePng(values.JoinPath([strings.Copy(tmp), "t.png"]), 2.0) else fault {
+            failure = .Some(fault)
+            break
+        }
+        discard done3
+        var svg Option<String> = .None
+        const got = values.ReadFile(values.JoinPath([strings.Copy(tmp), "t.svg"])) else fault {
+            failure = .Some(fault)
+            break
+        }
+        svg = .Some(got.Text())
+        Check(strings.Contains(cells.OrEmpty(svg), "<svg"), "svg written")
+        var pdf = values.NoOctets()
+        const got2 = values.ReadFile(values.JoinPath([strings.Copy(tmp), "t.pdf"])) else fault {
+            failure = .Some(fault)
+            break
+        }
+        pdf = got2.Clone()
+        Check(pdf.Size() > 100 && i32.From(pdf.At(0)) == 37 && i32.From(pdf.At(1)) == 80, "pdf written")
+        const png = ex.PngBytes(1.0)
+        Check(png.Size() > 100 && i32.From(png.At(1)) == 80 && i32.From(png.At(2)) == 78, "png bytes")
+        Check(strings.Contains(ex.SvgBytes().Text(), "<svg"), "svg bytes")
+        discard values.RemoveFile(values.JoinPath([strings.Copy(tmp), "t.svg"]))
+        discard values.RemoveFile(values.JoinPath([strings.Copy(tmp), "t.pdf"]))
+        discard values.RemoveFile(values.JoinPath([strings.Copy(tmp), "t.png"]))
+        discard values.RemoveFile(tmp)
+        break
+    }
+    match failure {
+        Some(e): {
+            Check(false, e.Message)
+        }
+        None: {}
+    }
+    var fam Option<String> = .None
+    var result String = ""
+    const outcome = MathFontFindFile("Nimbus Roman", &result)
+    fam = .Some(strings.Copy(result))
+    const serif = cells.CopyOption(outcome)
+    if !serif.IsNone() {
+        const plain = MathFontLoadFile(cells.OrEmpty(serif), cells.OrEmpty(fam), false)
+        Check(!plain.IsNull() && !plain.HasMath(), "a text font loads without a MATH table")
+        if !plain.IsNull() {
+            const pe = NewLayoutEngine(plain, layoutSize())
+            const pb = pe.Layout(Latex("\\left(\\frac{a}{b}\\right)^2+\\sqrt{x}+\\sum_{i=1}^{n}i"), true)
+            Check(pb.Width() > 0.0 && pb.Height() > 0.0, "fallback font lays out a formula")
+            const dir = values.EnvironmentText("FORMULA_TEST_PNG")
+            if !dir.IsNone() {
+                const d = NewFormulaDoc()
+                d.ApplyRoot(Latex("x=\\frac{-b\\pm\\sqrt{b^2-4ac}}{2a}+\\left(\\frac{a}{b}\\right)^2+\\sum_{i=1}^{n}i"))
+                const fex = NewExporter(d, plain, 40.0)
+                fex.SetBackground(.Some(NewRgba(1.0, 1.0, 1.0, 1.0)))
+                var failure2 Option<values.Fault> = .None
+                while true {
+                    const done = fex.WritePng(values.JoinPath([cells.OrEmpty(dir), "fallback.png"]), 1.0) else fault {
+                        failure2 = .Some(fault)
+                        break
+                    }
+                    discard done
+                    break
+                }
+                match failure2 {
+                    Some(e): {
+                        Check(false, e.Message)
+                    }
+                    None: {}
+                }
+            }
+        }
+    }
+    layoutDumpPng("quadratic", "x=\\frac{-b\\pm\\sqrt{b^2-4ac}}{2a}")
+    layoutDumpPng("sum", "\\sum_{i=1}^{n} i = \\frac{n(n+1)}{2}")
+    layoutDumpPng("gauss", "\\int_{-\\infty}^{\\infty} e^{-x^2}\\,dx = \\sqrt{\\pi}")
+    layoutDumpPng("matrix", "A=\\begin{pmatrix} a & b \\\\ c & d \\end{pmatrix}")
+    layoutDumpPng("cases", "|x|=\\begin{cases} x & x\\geq 0 \\\\ -x & x<0 \\end{cases}")
+    layoutDumpPng("accents", "\\hat{x}+\\vec{v}+\\overline{AB}+\\widehat{xyz}+\\tilde{n}+\\dot{x}")
+    layoutDumpPng("braces", "\\overbrace{a+\\cdots+a}^{k}\\cdot\\underbrace{b+b}_{2}")
+    layoutDumpPng("maxwell", "\\nabla\\times\\mathbf{E}=-\\frac{\\partial\\mathbf{B}}{\\partial t}")
+    layoutDumpPng("align", "\\begin{aligned} (a+b)^2 &= a^2+2ab+b^2 \\\\ &= b^2+2ab+a^2 \\end{aligned}")
+    layoutDumpPng("roots", "\\sqrt[3]{x}+\\sqrt{\\frac{a}{b}}+\\sqrt{x^2+y^2}")
+    layoutDumpPng("fences", "\\left[\\left(\\frac{a}{b}\\right)^2\\right]\\left\\langle\\psi\\middle|\\phi\\right\\rangle")
+    layoutDumpPng("limits", "\\lim_{x\\to 0}\\frac{\\sin x}{x}=1")
+    layoutDumpPng("xarrow", "A\\xrightarrow[g]{f}B\\boxed{E=mc^2}\\cancel{x}")
+    return Finish("layout")
+}
+
+test "layout" {
+    if layoutMain() != 0 { panic("failed checks") }
+}

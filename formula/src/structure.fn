@@ -1,0 +1,551 @@
+package formula
+
+import sinty.cells
+import sinty.numeric
+import sinty.values
+import std.text as strings
+
+struct inkSymbolData {
+    strokes cells.List<InkStroke>
+    box InkBox
+    candidates cells.List<InkCandidate>
+    symbol String
+    forced bool
+}
+
+struct InkSymbol implements cells.Handle<InkSymbol> {
+    cell cells.Cell<inkSymbolData>
+
+    fn Clone(self) InkSymbol { InkSymbol { cell = self.cell.Clone() } }
+
+    fn Same(self, other InkSymbol) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Strokes(self) cells.List<InkStroke> { cells.Read(self.cell, fn(data inkSymbolData) cells.List<InkStroke> { data.strokes.Clone() }) }
+
+    fn SetStrokes(self, value cells.List<InkStroke>) void { self.cell.Edit(fn(&data inkSymbolData) void capture(value) { data.strokes = value.Clone() }) }
+
+    fn Box(self) InkBox { cells.Read(self.cell, fn(data inkSymbolData) InkBox { data.box.Clone() }) }
+
+    fn SetBox(self, value InkBox) void { self.cell.Edit(fn(&data inkSymbolData) void capture(value) { data.box = value.Clone() }) }
+
+    fn Candidates(self) cells.List<InkCandidate> { cells.Read(self.cell, fn(data inkSymbolData) cells.List<InkCandidate> { data.candidates.Clone() }) }
+
+    fn SetCandidates(self, value cells.List<InkCandidate>) void { self.cell.Edit(fn(&data inkSymbolData) void capture(value) { data.candidates = value.Clone() }) }
+
+    fn Symbol(self) String { cells.Read(self.cell, fn(data inkSymbolData) String { strings.Copy(data.symbol) }) }
+
+    fn SetSymbol(self, value String) void { self.cell.Edit(fn(&data inkSymbolData) void capture(value) { data.symbol = strings.Copy(value) }) }
+
+    fn Forced(self) bool { cells.Read(self.cell, fn(data inkSymbolData) bool { data.forced }) }
+
+    fn SetForced(self, value bool) void { self.cell.Edit(fn(&data inkSymbolData) void capture(value) { data.forced = value }) }
+
+    fn Add(self, s InkStroke) void {
+        self.Strokes().Add(s.Clone())
+        self.Box().Include(s)
+    }
+
+    fn IsHline(self) bool {
+        return self.Box().Width() > 0.0 && self.Box().Height() / numeric.Max(self.Box().Width(), 1e-3) < 0.25 && self.Strokes().Size() == 1 && self.Box().Width() > 3.0
+    }
+
+    fn IsDot(self, refH f64) bool {
+        return self.Box().Width() < refH * 0.18 && self.Box().Height() < refH * 0.18
+    }
+}
+
+fn NoInkSymbol() InkSymbol { InkSymbol { cell = cells.NullCell<inkSymbolData>() } }
+
+fn inkSymbolFields() inkSymbolData {
+
+    inkSymbolData {
+        strokes = cells.Handles<InkStroke>()
+        box = NewInkBox()
+        candidates = cells.Handles<InkCandidate>()
+        symbol = ""
+        forced = false
+    }
+}
+
+fn freshInkSymbol() InkSymbol {
+
+    InkSymbol { cell = cells.NewCell(inkSymbolFields()) }
+}
+
+fn NewInkSymbol() InkSymbol {
+    const made = freshInkSymbol()
+    made
+}
+
+struct inkParserData {
+    recognizer InkRecognizer
+    symbols cells.List<InkSymbol>
+    refH f64
+}
+
+struct InkParser implements cells.Handle<InkParser> {
+    cell cells.Cell<inkParserData>
+
+    fn Clone(self) InkParser { InkParser { cell = self.cell.Clone() } }
+
+    fn Same(self, other InkParser) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Recognizer(self) InkRecognizer { cells.Read(self.cell, fn(data inkParserData) InkRecognizer { data.recognizer.Clone() }) }
+
+    fn SetRecognizer(self, value InkRecognizer) void { self.cell.Edit(fn(&data inkParserData) void capture(value) { data.recognizer = value.Clone() }) }
+
+    fn Symbols(self) cells.List<InkSymbol> { cells.Read(self.cell, fn(data inkParserData) cells.List<InkSymbol> { data.symbols.Clone() }) }
+
+    fn SetSymbols(self, value cells.List<InkSymbol>) void { self.cell.Edit(fn(&data inkParserData) void capture(value) { data.symbols = value.Clone() }) }
+
+    fn RefH(self) f64 { cells.Read(self.cell, fn(data inkParserData) f64 { data.refH }) }
+
+    fn SetRefH(self, value f64) void { self.cell.Edit(fn(&data inkParserData) void capture(value) { data.refH = value }) }
+
+    fn Group(self, strokes cells.List<InkStroke>) void {
+        self.Symbols().Clear()
+        const n = strokes.Size()
+        if n == 0 return
+        const dims = cells.Reals()
+        for s in strokes.Items() {
+            const b = InkParserBoxOf(s)
+            dims.Add(numeric.Max(b.Width(), b.Height()))
+        }
+        dims.Sort(fn(a f64, b f64) i32 {
+            -1 if a < b else (1 if a > b else 0)
+        })
+        const scale = numeric.Max(dims.At(dims.Size() / 2), 4.0)
+        const thr = numeric.Max(2.5, scale * 0.12)
+        const parent = values.IntsFilled(n, 0)
+        for i in range(0, n, 1) {
+            parent.Set(i, i)
+        }
+        for i in range(0, n, 1) {
+            for j in range(i + 1, n, 1) {
+                const hi = InkParserIsHlineStroke(strokes.At(i)) && InkParserBoxOf(strokes.At(i)).Width() > scale * 1.2
+                const hj = InkParserIsHlineStroke(strokes.At(j)) && InkParserBoxOf(strokes.At(j)).Width() > scale * 1.2
+                if hi || hj {
+                    if !InkParserSegmentsCross(strokes.At(i), strokes.At(j)) continue
+                    const ob = InkParserBoxOf(strokes.At(j) if hi else strokes.At(i))
+                    const lb = InkParserBoxOf(strokes.At(i) if hi else strokes.At(j))
+                    if ob.Height() > lb.Width() * 0.9 || lb.Width() > ob.Height() * 2.2 continue
+                }
+                if InkParserMinDistance(strokes.At(i), strokes.At(j)) <= thr || InkParserSegmentsCross(strokes.At(i), strokes.At(j)) {
+                    const a = InkParserFind(parent, i)
+                    const b = InkParserFind(parent, j)
+                    if a != b {
+                        parent.Set(b, a)
+                    }
+                }
+            }
+        }
+        const groups = cells.IntMap<InkSymbol>(fn(value InkSymbol) InkSymbol { value.Clone() })
+        for i in range(0, n, 1) {
+            const r = InkParserFind(parent, i)
+            if !groups.Has(r) {
+                groups.Set(r, NewInkSymbol())
+            }
+            values.ValueOr<InkSymbol>(groups.Get(r), NoInkSymbol()).Add(strokes.At(i))
+        }
+        const list = cells.Handles<InkSymbol>()
+        list.AddAll(groups.Values())
+        const heights = cells.Reals()
+        for g in list.Items() {
+            if !g.IsHline() {
+                heights.Add(g.Box().Height())
+            }
+        }
+        heights.Sort(fn(a f64, b f64) i32 {
+            -1 if a < b else (1 if a > b else 0)
+        })
+        self.SetRefH(heights.At(heights.Size() / 2) if heights.Size() > 0 else 20.0)
+        if self.RefH() < 4.0 {
+            self.SetRefH(20.0)
+        }
+        var merged = true
+        while merged {
+            merged = false
+            var i = 0
+            while i < list.Size() && !merged {
+                var j = 0
+                while j < list.Size() && !merged {
+                    if i == j {
+                        j += 1
+                        continue
+                    }
+                    const a = list.At(i)
+                    const b = list.At(j)
+                    if self.ShouldMerge(a, b) {
+                        for s2 in b.Strokes().Items() {
+                            a.Add(s2)
+                        }
+                        discard list.RemoveAt(j)
+                        merged = true
+                    }
+                    j += 1
+                }
+                i += 1
+            }
+        }
+        list.Sort(fn(value1 InkSymbol, value2 InkSymbol) i32 { InkParserCmpX(value1, value2) })
+        self.Symbols().AddAll(list)
+    }
+
+    fn ShouldMerge(self, a InkSymbol, b InkSymbol) bool {
+        const ab = a.Box()
+        const bb = b.Box()
+        if a.IsHline() && b.IsHline() {
+            const wr = bb.Width() / numeric.Max(ab.Width(), 1e-3)
+            const dy = bb.Cy() - ab.Cy()
+            return wr > 0.6 && wr < 1.6 && dy > 0.0 && dy < self.RefH() * 0.6 && InkParserBoxesOverlapX(ab, bb, 0.6) && ab.Width() < self.RefH() * 2.5
+        }
+        const bDot = bb.Width() < self.RefH() * 0.28 && bb.Height() < self.RefH() * 0.28
+        if bDot && !a.IsHline() && ab.Width() < self.RefH() * 0.6 && bb.Cx() > ab.X0() - self.RefH() * 0.15 && bb.Cx() < ab.X1() + self.RefH() * 0.15 && bb.Y1() < ab.Y0() && ab.Y0() - bb.Y1() < self.RefH() * 0.45 && ab.Height() > bb.Height() * 2.0 return true
+        if bDot && a.IsHline() && ab.Width() < self.RefH() * 1.2 && bb.Cx() > ab.X0() && bb.Cx() < ab.X1() && numeric.Abs(bb.Cy() - ab.Cy()) < self.RefH() * 0.6 {
+            var dots = 0
+            for s in a.Strokes().Items() {
+                const sbox = InkParserBoxOf(s)
+                if sbox.Width() < self.RefH() * 0.28 && sbox.Height() < self.RefH() * 0.28 {
+                    dots += 1
+                }
+            }
+            return dots < 2
+        }
+        return false
+    }
+
+    fn Classify(self) void {
+        for sym in self.Symbols().Items() {
+            if sym.Symbol() != "" && sym.Forced() continue
+            if sym.IsDot(self.RefH()) {
+                sym.SetCandidates(cells.Handles<InkCandidate>())
+                sym.Candidates().Add(NewInkCandidate(".", 0.0))
+                sym.Candidates().Add(NewInkCandidate("⋅", 0.1))
+                sym.SetSymbol(".")
+                continue
+            }
+            if sym.IsHline() {
+                sym.SetCandidates(cells.Handles<InkCandidate>())
+                sym.Candidates().Add(NewInkCandidate("−", 0.0))
+                sym.Candidates().Add(NewInkCandidate("_", 0.1))
+                sym.SetSymbol("−")
+                continue
+            }
+            sym.SetCandidates(self.Recognizer().Classify(sym.Strokes(), 6))
+            sym.SetSymbol(sym.Candidates().At(0).Symbol() if sym.Candidates().Size() > 0 else "?")
+            if sym.Candidates().Size() > 1 {
+                const top = sym.Candidates().At(0)
+                const tc = cells.CharAt(top.Symbol(), 0)
+                for cand in sym.Candidates().Items() {
+                    if cand.Score() > top.Score() * 1.25 break
+                    const cc = cells.CharAt(cand.Symbol(), 0)
+                    if values.IsUpper(tc) && cc == values.LowerChar(tc) && sym.Box().Height() < self.RefH() * 1.15 {
+                        sym.SetSymbol(cand.Symbol())
+                        break
+                    }
+                    if top.Symbol() == "Σ" && cand.Symbol() == "∑" {
+                        sym.SetSymbol(cand.Symbol())
+                        break
+                    }
+                }
+            }
+        }
+    }
+
+    fn Recognize(self, strokes cells.List<InkStroke>) String {
+        self.Group(strokes)
+        self.Classify()
+        return self.ToLatex()
+    }
+
+    fn ToLatex(self) String {
+        const list = cells.Handles<InkSymbol>()
+        list.AddAll(self.Symbols())
+        return self.ParseRegion(list)
+    }
+
+    fn ParseRegion(self, items cells.List<InkSymbol>) String {
+        if items.Size() == 0 return ""
+        items.Sort(fn(value1 InkSymbol, value2 InkSymbol) i32 { InkParserCmpX(value1, value2) })
+        var bar = NoInkSymbol()
+        for s in items.Items() {
+            if s.Symbol() != "−" || !s.IsHline() continue
+            var above = false
+            var below = false
+            for o in items.Items() {
+                if o.Same(s) continue
+                if o.Box().Cx() < s.Box().X0() || o.Box().Cx() > s.Box().X1() continue
+                if o.Box().Cy() < s.Box().Cy() {
+                    above = true
+                } else {
+                    below = true
+                }
+            }
+            if above && below && (bar.IsNull() || s.Box().Width() > bar.Box().Width()) {
+                bar = s.Clone()
+            }
+        }
+        if !bar.IsNull() {
+            const num = cells.Handles<InkSymbol>()
+            const den = cells.Handles<InkSymbol>()
+            const left = cells.Handles<InkSymbol>()
+            const right = cells.Handles<InkSymbol>()
+            for o in items.Items() {
+                if o.Same(bar) continue
+                if o.Box().Cx() >= bar.Box().X0() && o.Box().Cx() <= bar.Box().X1() {
+                    if o.Box().Cy() < bar.Box().Cy() {
+                        num.Add(o.Clone())
+                    } else {
+                        den.Add(o.Clone())
+                    }
+                } else {
+                    if o.Box().Cx() < bar.Box().X0() {
+                        left.Add(o.Clone())
+                    } else {
+                        right.Add(o.Clone())
+                    }
+                }
+            }
+            return self.ParseRegion(left) + "\\frac{" + self.ParseRegion(num) + "}{" + self.ParseRegion(den) + "}" + self.ParseRegion(right)
+        }
+        for s2 in items.Items() {
+            if s2.Symbol() != "√" continue
+            const inside = cells.Handles<InkSymbol>()
+            const rest = cells.Handles<InkSymbol>()
+            for o in items.Items() {
+                if o.Same(s2) continue
+                if o.Box().Cx() > s2.Box().X0() + s2.Box().Width() * 0.25 && o.Box().Cx() < s2.Box().X1() && o.Box().Cy() > s2.Box().Y0() && o.Box().Cy() < s2.Box().Y1() {
+                    inside.Add(o.Clone())
+                } else {
+                    rest.Add(o.Clone())
+                }
+            }
+            if inside.Size() == 0 continue
+            const before = cells.Handles<InkSymbol>()
+            const after = cells.Handles<InkSymbol>()
+            for o2 in rest.Items() {
+                if o2.Box().Cx() < s2.Box().X0() {
+                    before.Add(o2.Clone())
+                } else {
+                    after.Add(o2.Clone())
+                }
+            }
+            return self.ParseRegion(before) + "\\sqrt{" + self.ParseRegion(inside) + "}" + self.ParseRegion(after)
+        }
+        return self.Baseline(items)
+    }
+
+    fn Baseline(self, items cells.List<InkSymbol>) String {
+        const sb = cells.NewWriter()
+        var i = 0
+        var prev = NoInkSymbol()
+        while i < items.Size() {
+            const s = items.At(i)
+            const large = s.Symbol() == "∑" || s.Symbol() == "∫"
+            if large {
+                const above = cells.Handles<InkSymbol>()
+                const below = cells.Handles<InkSymbol>()
+                var j = i + 1
+                while j < items.Size() {
+                    const o = items.At(j)
+                    const overX = o.Box().Cx() <= s.Box().X1() + s.Box().Width() * 0.4
+                    if overX && o.Box().Y1() < s.Box().Y0() + s.Box().Height() * 0.25 {
+                        above.Add(o.Clone())
+                    } else {
+                        if overX && o.Box().Y0() > s.Box().Y1() - s.Box().Height() * 0.25 {
+                            below.Add(o.Clone())
+                        } else {
+                            break
+                        }
+                    }
+                    j += 1
+                }
+                sb.Append("\\sum" if s.Symbol() == "∑" else "\\int")
+                if below.Size() > 0 {
+                    sb.Append("_{")
+                    sb.Append(self.ParseRegion(below))
+                    sb.Append("}")
+                }
+                if above.Size() > 0 {
+                    sb.Append("^{")
+                    sb.Append(self.ParseRegion(above))
+                    sb.Append("}")
+                }
+                sb.Append(" ")
+                prev = NoInkSymbol()
+                i = j
+                continue
+            }
+            sb.Append(InkParserTexOf(s.Symbol()))
+            var j = i + 1
+            const sup = cells.Handles<InkSymbol>()
+            const sub = cells.Handles<InkSymbol>()
+            const h = numeric.Max(s.Box().Height(), self.RefH() * 0.5)
+            const baseOk = s.Symbol() != "(" && s.Symbol() != "=" && s.Symbol() != "+" && s.Symbol() != "−" && s.Symbol() != "<" && s.Symbol() != ">"
+            while baseOk && j < items.Size() {
+                const o = items.At(j)
+                if o.Symbol() == "=" || o.Symbol() == "<" || o.Symbol() == ">" || o.Symbol() == "≤" || o.Symbol() == "≥" || o.Symbol() == "≠" break
+                const smaller = o.Box().Height() < h * 0.85 || o.IsDot(self.RefH())
+                if smaller && o.Box().Y1() < s.Box().Y0() + h * 0.55 && o.Box().Cy() < s.Box().Cy() - h * 0.2 && sub.Size() == 0 {
+                    sup.Add(o.Clone())
+                } else {
+                    if smaller && o.Box().Y0() > s.Box().Y0() + h * 0.45 && o.Box().Cy() > s.Box().Cy() + h * 0.2 && !o.IsDot(self.RefH()) && sup.Size() == 0 {
+                        sub.Add(o.Clone())
+                    } else {
+                        if sup.Size() > 0 && o.Box().Cy() < s.Box().Cy() - h * 0.2 && o.Box().Height() < h * 0.85 {
+                            sup.Add(o.Clone())
+                        } else {
+                            if sub.Size() > 0 && o.Box().Cy() > s.Box().Cy() + h * 0.2 && o.Box().Height() < h * 0.85 {
+                                sub.Add(o.Clone())
+                            } else {
+                                break
+                            }
+                        }
+                    }
+                }
+                j += 1
+            }
+            if sub.Size() > 0 {
+                sb.Append("_{")
+                sb.Append(self.ParseRegion(sub))
+                sb.Append("}")
+            }
+            if sup.Size() > 0 {
+                sb.Append("^{")
+                sb.Append(self.ParseRegion(sup))
+                sb.Append("}")
+            }
+            prev = s.Clone()
+            i = j
+        }
+        return sb.Text()
+    }
+
+    fn SymbolAt(self, x f64, y f64) InkSymbol {
+        for s in self.Symbols().Items() {
+            if s.Box().ContainsPoint(x, y, 6.0) return s.Clone()
+        }
+        return NoInkSymbol()
+    }
+}
+
+fn NoInkParser() InkParser { InkParser { cell = cells.NullCell<inkParserData>() } }
+
+fn inkParserFields() inkParserData {
+
+    inkParserData {
+        recognizer = NoInkRecognizer()
+        symbols = cells.Handles<InkSymbol>()
+        refH = 1.0
+    }
+}
+
+fn freshInkParser() InkParser {
+
+    InkParser { cell = cells.NewCell(inkParserFields()) }
+}
+
+fn NewInkParser(recognizer InkRecognizer) InkParser {
+    const made = freshInkParser()
+    made.SetRecognizer(recognizer.Clone())
+    made
+}
+
+fn InkParserBoxesOverlapX(a InkBox, b InkBox, ratio f64) bool {
+    const ov = numeric.Min(a.X1(), b.X1()) - numeric.Max(a.X0(), b.X0())
+    const narrow = numeric.Max(1e-3, numeric.Min(a.Width(), b.Width()))
+    return ov / narrow >= ratio
+}
+
+fn InkParserSegmentsCross(a InkStroke, b InkStroke) bool {
+    for i in range(1, a.Points().Size(), 1) {
+        const p1 Option<InkPoint> = .Some(a.Points().At(i - 1))
+        const p2 Option<InkPoint> = .Some(a.Points().At(i))
+        for j in range(1, b.Points().Size(), 1) {
+            const q1 Option<InkPoint> = .Some(b.Points().At(j - 1))
+            const q2 Option<InkPoint> = .Some(b.Points().At(j))
+            const d1 = (valueInkPoint(q2).X - valueInkPoint(q1).X) * (valueInkPoint(p1).Y - valueInkPoint(q1).Y) - (valueInkPoint(q2).Y - valueInkPoint(q1).Y) * (valueInkPoint(p1).X - valueInkPoint(q1).X)
+            const d2 = (valueInkPoint(q2).X - valueInkPoint(q1).X) * (valueInkPoint(p2).Y - valueInkPoint(q1).Y) - (valueInkPoint(q2).Y - valueInkPoint(q1).Y) * (valueInkPoint(p2).X - valueInkPoint(q1).X)
+            const d3 = (valueInkPoint(p2).X - valueInkPoint(p1).X) * (valueInkPoint(q1).Y - valueInkPoint(p1).Y) - (valueInkPoint(p2).Y - valueInkPoint(p1).Y) * (valueInkPoint(q1).X - valueInkPoint(p1).X)
+            const d4 = (valueInkPoint(p2).X - valueInkPoint(p1).X) * (valueInkPoint(q2).Y - valueInkPoint(p1).Y) - (valueInkPoint(p2).Y - valueInkPoint(p1).Y) * (valueInkPoint(q2).X - valueInkPoint(p1).X)
+            if d1 > 0.0 != d2 > 0.0 && d3 > 0.0 != d4 > 0.0 return true
+        }
+    }
+    return false
+}
+
+fn InkParserBoxOf(s InkStroke) InkBox {
+    const b = NewInkBox()
+    b.Include(s)
+    return b
+}
+
+fn InkParserIsHlineStroke(s InkStroke) bool {
+    const b = InkParserBoxOf(s)
+    return b.Width() > 0.0 && b.Height() / numeric.Max(b.Width(), 1e-3) < 0.25
+}
+
+fn InkParserMinDistance(a InkStroke, b InkStroke) f64 {
+    var best = numeric.MaxReal()
+    const sa = numeric.MaxInt(1, a.Points().Size() / 60)
+    const sb2 = numeric.MaxInt(1, b.Points().Size() / 60)
+    var i = 0
+    while i < a.Points().Size() {
+        const p Option<InkPoint> = .Some(a.Points().At(i))
+        var j = 0
+        while j < b.Points().Size() {
+            const q Option<InkPoint> = .Some(b.Points().At(j))
+            const d = numeric.Hypot(valueInkPoint(p).X - valueInkPoint(q).X, valueInkPoint(p).Y - valueInkPoint(q).Y)
+            if d < best {
+                best = d
+            }
+            j += sb2
+        }
+        i += sa
+    }
+    return best
+}
+
+fn InkParserFind(parent cells.List<i32>, i i32) i32 {
+    var i2 = i
+    while parent.At(i2) != i2 {
+        parent.Set(i2, parent.At(parent.At(i2)))
+        i2 = parent.At(i2)
+    }
+    return i2
+}
+
+fn InkParserSegmentsCrossAny(s InkStroke, sym InkSymbol) bool {
+    for t in sym.Strokes().Items() {
+        if InkParserSegmentsCross(s, t) return true
+    }
+    return false
+}
+
+fn InkParserTexOf(sym String) String {
+    if sym == "−" return "-"
+    if sym == "{" return "\\{"
+    if sym == "}" return "\\}"
+    if sym == "′" return "'"
+    if sym == "√" return "\\surd "
+    if sym == "|" return "|"
+    if sym == "." return "."
+    if sym == "," return ","
+    const c = cells.CharAt(sym, 0)
+    if c < 0x80 return strings.Copy(sym)
+    const cmd = SymbolsCommandForChar(sym)
+    if !cmd.IsNone() return "\\" + cells.OrEmpty(cmd) + " "
+    return strings.Copy(sym)
+}
+
+fn InkParserCmpX(a InkSymbol, b InkSymbol) i32 {
+    return -1 if a.Box().X0() < b.Box().X0() else (1 if a.Box().X0() > b.Box().X0() else 0)
+}

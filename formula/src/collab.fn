@@ -1,0 +1,245 @@
+package formula
+
+import sinty
+import sinty.cells
+import sinty.collab
+import sinty.fibers
+import sinty.i18n
+import sinty.values
+import sit
+
+struct formulaCollabBusData {
+    app weakFormulaApp
+}
+
+struct FormulaCollabBus implements cells.Handle<FormulaCollabBus> {
+    cell cells.Cell<formulaCollabBusData>
+
+    fn Clone(self) FormulaCollabBus { FormulaCollabBus { cell = self.cell.Clone() } }
+
+    fn Same(self, other FormulaCollabBus) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn App(self) FormulaApp { cells.Read(self.cell, fn(data formulaCollabBusData) FormulaApp { data.app.Get() }) }
+
+    fn SetApp(self, value FormulaApp) void { self.cell.Edit(fn(&data formulaCollabBusData) void capture(value) { data.app = value.Weak() }) }
+
+    fn Receive(self, title String, payload String, from String) Result<bool, values.Fault> {
+        const w = NewFormulaWindow(self.App())
+        w.base().Present()
+        const got = FormulaDocParseAny(payload) else fault { return .Err(fault) }
+        w.LoadDocument(got)
+        .Ok(true)
+    }
+
+    fn Join(self, session String, title String, snapshot String, role String, from String) Result<bool, values.Fault> {
+        const w = NewFormulaWindow(self.App())
+        w.base().Present()
+        w.NewDocument()
+        FormulaCollabJoin(w, session, snapshot, from)
+        .Ok(true)
+    }
+}
+
+fn NoFormulaCollabBus() FormulaCollabBus { FormulaCollabBus { cell = cells.NullCell<formulaCollabBusData>() } }
+
+fn formulaCollabBusFields() formulaCollabBusData {
+
+    formulaCollabBusData {
+        app = NoFormulaApp().Weak()
+    }
+}
+
+fn freshFormulaCollabBus() FormulaCollabBus {
+
+    FormulaCollabBus { cell = cells.NewCell(formulaCollabBusFields()) }
+}
+
+fn NewFormulaCollabBus(app FormulaApp) FormulaCollabBus {
+    const made = freshFormulaCollabBus()
+    made.SetApp(app.Clone())
+    made
+}
+
+struct formulaCollabData {
+    session collab.Session
+    binding collab.TextBinding
+    win weakFormulaWindow
+    editId u64
+}
+
+struct FormulaCollab implements cells.Handle<FormulaCollab> {
+    cell cells.Cell<formulaCollabData>
+
+    fn Clone(self) FormulaCollab { FormulaCollab { cell = self.cell.Clone() } }
+
+    fn Same(self, other FormulaCollab) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Session(self) collab.Session { cells.Read(self.cell, fn(data formulaCollabData) collab.Session { data.session.Clone() }) }
+
+    fn SetSession(self, value collab.Session) void { self.cell.Edit(fn(&data formulaCollabData) void capture(value) { data.session = value.Clone() }) }
+
+    fn Binding(self) collab.TextBinding { cells.Read(self.cell, fn(data formulaCollabData) collab.TextBinding { data.binding.Clone() }) }
+
+    fn SetBinding(self, value collab.TextBinding) void { self.cell.Edit(fn(&data formulaCollabData) void capture(value) { data.binding = value.Clone() }) }
+
+    fn Win(self) FormulaWindow { cells.Read(self.cell, fn(data formulaCollabData) FormulaWindow { data.win.Get() }) }
+
+    fn SetWin(self, value FormulaWindow) void { self.cell.Edit(fn(&data formulaCollabData) void capture(value) { data.win = value.Weak() }) }
+
+    fn EditId(self) u64 { cells.Read(self.cell, fn(data formulaCollabData) u64 { data.editId }) }
+
+    fn SetEditId(self, value u64) void { self.cell.Edit(fn(&data formulaCollabData) void capture(value) { data.editId = value }) }
+
+    fn AttachEdits(self) void {
+        if self.Win().Editor().IsNull() || self.EditId() != 0 return
+        const owner = self.Clone()
+        self.SetEditId(self.Win().Editor().OnChanged(fn() void capture($owner) {
+            owner.Binding().LocalChanged()
+        }))
+    }
+}
+
+fn NoFormulaCollab() FormulaCollab { FormulaCollab { cell = cells.NullCell<formulaCollabData>() } }
+
+fn formulaCollabFields() formulaCollabData {
+
+    formulaCollabData {
+        session = collab.NoSession()
+        binding = collab.NoTextBinding()
+        win = NoFormulaWindow().Weak()
+        editId = 0
+    }
+}
+
+fn freshFormulaCollab() FormulaCollab {
+
+    FormulaCollab { cell = cells.NewCell(formulaCollabFields()) }
+}
+
+fn NewFormulaCollab(win FormulaWindow, text collab.Text, title String) FormulaCollab {
+    const made = freshFormulaCollab()
+    made.SetWin(win)
+    made.SetSession(collab.NewSession("Formula", title, text.Base()))
+    const reading = made.Clone()
+    const writing = made.Clone()
+    made.SetBinding(collab.NewTextBinding(text, collab.NewTextGetter(fn() String capture($reading) {
+        const doc = reading.Win().Doc()
+        if doc.IsNull() return ""
+        doc.ToLatex()
+    }), collab.NewTextSetter(fn(latex String, _who String) void capture($writing) {
+        const doc = FormulaDocParseAny(latex) else fault {
+            values.Debug("formula: remote change skipped: " + fault.Message)
+            return
+        }
+        const win = writing.Win()
+        if !win.Doc().IsNull() { doc.SetPath(win.Doc().Path()) }
+        win.LoadDocument(doc)
+        writing.AttachEdits()
+    })))
+    made.AttachEdits()
+    const joined = made.Clone()
+    discard made.Session().OnPersonJoined(fn(name String) void capture($joined) { joined.Win().NotifyCollab(i18n.Fill1(i18n.Tr("%s joined"), name)) })
+    const left = made.Clone()
+    discard made.Session().OnPersonLeft(fn(name String) void capture($left) { left.Win().NotifyCollab(i18n.Fill1(i18n.Tr("%s left"), name)) })
+    const ending = made.Clone()
+    discard made.Session().OnClosed(fn() void capture($ending) {
+        const win = ending.Win()
+        if !win.Editor().IsNull() && ending.EditId() != 0 { win.Editor().DisconnectHandler(ending.EditId()) }
+        ending.SetEditId(0)
+        win.SetCollab(NoFormulaCollab())
+        win.NotifyCollab(i18n.Tr("Working together ended"))
+    })
+    made
+}
+
+fn FormulaCollabOf(win FormulaWindow) FormulaCollab { win.Collab() }
+
+fn FormulaCollabShare(win FormulaWindow, anchor sit.WidgetRef) void {
+    if win.Doc().IsNull() return
+    var c = FormulaCollabOf(win)
+    if c.IsNull() {
+        const title = values.BaseName(cells.OrEmpty(win.Doc().Path())) if !win.Doc().Path().IsNone() else i18n.Tr("Formula")
+        c = NewFormulaCollab(win, collab.NewText(win.Doc().ToLatex()), title)
+        win.SetCollab(c)
+    }
+    const owner = win.Clone()
+    c.Session().PickAndShare(anchor, collab.NewPersonPicked(fn(person collab.Person) void capture($owner) { owner.NotifyCollab(i18n.Fill1(i18n.Tr("Invitation sent to %s"), person.Name())) }))
+}
+
+fn FormulaCollabStop(win FormulaWindow) void {
+    const c = FormulaCollabOf(win)
+    if !c.IsNull() {
+        const c2 = c.Clone()
+        fibers.Start(fn() void capture($c2) {
+            c2.Session().Stop()
+        })
+    }
+}
+
+fn FormulaCollabJoin(win FormulaWindow, sessionId String, snapshot String, from String) void {
+    const text = collab.NewText("")
+    text.Load(snapshot)
+    var failure Option<values.Fault> = .None
+    while true {
+        const got = FormulaDocParseAny(text.ToString()) else fault {
+            failure = .Some(fault)
+            break
+        }
+        win.LoadDocument(got)
+        break
+    }
+    match failure {
+        Some(e): {
+            values.Debug("formula: " + e.Message)
+        }
+        None: {}
+    }
+    const c = NewFormulaCollab(win, text, i18n.Tr("Formula"))
+    win.SetCollab(c)
+    c.Session().Join(sessionId, from)
+    win.NotifyCollab(i18n.Fill1(i18n.Tr("You are editing with %s"), from))
+}
+
+fn formulaCollabInterface() String {
+    "<node><interface name='dev.sinty.Collab.Formula1'><method name='Receive'><arg type='s' name='title' direction='in'/>" +
+        "<arg type='s' name='payload' direction='in'/><arg type='s' name='from' direction='in'/></method>" +
+        "<method name='Join'><arg type='s' name='session' direction='in'/><arg type='s' name='title' direction='in'/>" +
+        "<arg type='s' name='snapshot' direction='in'/><arg type='s' name='role' direction='in'/>" +
+        "<arg type='s' name='from' direction='in'/></method></interface></node>"
+}
+
+fn answerFormulaCollab(object FormulaCollabBus, call sinty.Invocation, parameters sinty.Variant) void {
+    var outcome Result<bool, values.Fault> = .Ok(true)
+    if call.Method == "Receive" {
+        outcome = object.Receive(parameters.At(0).Text(), parameters.At(1).Text(), parameters.At(2).Text())
+    } else {
+        outcome = object.Join(parameters.At(0).Text(), parameters.At(1).Text(), parameters.At(2).Text(), parameters.At(3).Text(), parameters.At(4).Text())
+    }
+    match outcome {
+        Ok(_): { call.ReturnEmpty() }
+        Err(fault): { call.Fail("org.gtk.GDBus.UnmappedGError.Quark._formula_2dparse_2derror_2dquark.Code0", fault.Message) }
+    }
+}
+
+@threadlocal
+var formulaCollabObject Option<own sinty.Export> = .None
+
+/// Lets other people send a formula or open one together, over the session bus.
+fn exportFormulaCollab(app FormulaApp) void {
+    const bus = app.base().Bus() else { return }
+    const object = NewFormulaCollabBus(app)
+    const exported = bus.Export("/dev/sinty/formula/Collab", formulaCollabInterface(), "dev.sinty.Collab.Formula1", fn(call sinty.Invocation, parameters sinty.Variant) void capture($object) { answerFormulaCollab(object, call, parameters) }) else problem {
+        values.Warn(problem)
+        return
+    }
+    var pending Option<own sinty.Export> = .Some($exported)
+    formulaCollabObject.Edit(fn(&kept Option<own sinty.Export>) void capture(&pending) { kept = replace pending with .None })
+}

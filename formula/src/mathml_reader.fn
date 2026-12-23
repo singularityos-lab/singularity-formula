@@ -1,0 +1,1021 @@
+package formula
+
+import sinty.cells
+import sinty.equations
+import sinty.i18n
+import sinty.numeric
+import sinty.values
+import sinty.xmldoc
+import std.text as strings
+
+struct mathmlReaderData {
+    tag Option<String>
+    display bool
+    annotation Option<String>
+    starmath Option<String>
+    justification String
+    numberStyle String
+    numbered bool
+    firstNumber i32
+    label Option<String>
+    autoSeen bool
+}
+
+struct MathmlReader implements cells.Handle<MathmlReader> {
+    cell cells.Cell<mathmlReaderData>
+
+    fn Clone(self) MathmlReader { MathmlReader { cell = self.cell.Clone() } }
+
+    fn Same(self, other MathmlReader) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Tag(self) Option<String> { cells.Read(self.cell, fn(data mathmlReaderData) Option<String> { cells.CopyOption(data.tag) }) }
+
+    fn SetTag(self, value Option<String>) void { self.cell.Edit(fn(&data mathmlReaderData) void capture(value) { data.tag = cells.CopyOption(value) }) }
+
+    fn Display(self) bool { cells.Read(self.cell, fn(data mathmlReaderData) bool { data.display }) }
+
+    fn SetDisplay(self, value bool) void { self.cell.Edit(fn(&data mathmlReaderData) void capture(value) { data.display = value }) }
+
+    fn Annotation(self) Option<String> { cells.Read(self.cell, fn(data mathmlReaderData) Option<String> { cells.CopyOption(data.annotation) }) }
+
+    fn SetAnnotation(self, value Option<String>) void { self.cell.Edit(fn(&data mathmlReaderData) void capture(value) { data.annotation = cells.CopyOption(value) }) }
+
+    fn Starmath(self) Option<String> { cells.Read(self.cell, fn(data mathmlReaderData) Option<String> { cells.CopyOption(data.starmath) }) }
+
+    fn SetStarmath(self, value Option<String>) void { self.cell.Edit(fn(&data mathmlReaderData) void capture(value) { data.starmath = cells.CopyOption(value) }) }
+
+    fn Justification(self) String { cells.Read(self.cell, fn(data mathmlReaderData) String { strings.Copy(data.justification) }) }
+
+    fn SetJustification(self, value String) void { self.cell.Edit(fn(&data mathmlReaderData) void capture(value) { data.justification = strings.Copy(value) }) }
+
+    fn NumberStyle(self) String { cells.Read(self.cell, fn(data mathmlReaderData) String { strings.Copy(data.numberStyle) }) }
+
+    fn SetNumberStyle(self, value String) void { self.cell.Edit(fn(&data mathmlReaderData) void capture(value) { data.numberStyle = strings.Copy(value) }) }
+
+    fn Numbered(self) bool { cells.Read(self.cell, fn(data mathmlReaderData) bool { data.numbered }) }
+
+    fn SetNumbered(self, value bool) void { self.cell.Edit(fn(&data mathmlReaderData) void capture(value) { data.numbered = value }) }
+
+    fn FirstNumber(self) i32 { cells.Read(self.cell, fn(data mathmlReaderData) i32 { data.firstNumber }) }
+
+    fn SetFirstNumber(self, value i32) void { self.cell.Edit(fn(&data mathmlReaderData) void capture(value) { data.firstNumber = value }) }
+
+    fn Label(self) Option<String> { cells.Read(self.cell, fn(data mathmlReaderData) Option<String> { cells.CopyOption(data.label) }) }
+
+    fn SetLabel(self, value Option<String>) void { self.cell.Edit(fn(&data mathmlReaderData) void capture(value) { data.label = cells.CopyOption(value) }) }
+
+    fn AutoSeen(self) bool { cells.Read(self.cell, fn(data mathmlReaderData) bool { data.autoSeen }) }
+
+    fn SetAutoSeen(self, value bool) void { self.cell.Edit(fn(&data mathmlReaderData) void capture(value) { data.autoSeen = value }) }
+
+    fn ApplyDocument(self, d FormulaDoc) void {
+        if self.Justification() != "" {
+            d.SetJustification(equations.ParseJustification(.Some(self.Justification())))
+        }
+        if self.NumberStyle() != "" {
+            d.SetNumberStyle(equations.ParseNumberStyle(self.NumberStyle()))
+        }
+        if self.Numbered() {
+            d.SetNumbered(true)
+        }
+        d.SetFirstNumber(self.FirstNumber())
+        if !self.Label().IsNone() {
+            d.SetLabel(self.Label())
+        }
+    }
+
+    fn Read(self, xml String) Result<ParseResult, values.Fault> {
+        var text = cells.Strip(xml)
+        if strings.StartsWith(text, "﻿") {
+            text = cells.Substring(text, 3, -1)
+        }
+        if !strings.StartsWith(text, "<?xml") && !strings.Contains(text, "<math") && !strings.Contains(text, ":math") {
+            return .Err(values.NewFault("Singularity.Apps.Formula.ParseError.SYNTAX", "0:" + i18n.Tr("This is not MathML")))
+        }
+        if !strings.Contains(text, "xmlns") && strings.Contains(text, "&") {
+            text = values.Replaced(text, "&nbsp;", "&#160;")
+        }
+        const doc = xmldoc.Parse(text, ((xmldoc.NoNet() | xmldoc.NoError()) | xmldoc.NoWarning()) | xmldoc.Recover())
+        if doc.IsNull() {
+            return .Err(values.NewFault("Singularity.Apps.Formula.ParseError.SYNTAX", "0:" + i18n.Tr("Couldn't read the MathML")))
+        }
+        const root = doc.Root()
+        const math = MathmlReaderFindMath(root)
+        if math.IsNull() {
+            return .Err(values.NewFault("Singularity.Apps.Formula.ParseError.SYNTAX", "0:" + i18n.Tr("No <math> element was found")))
+        }
+        const disp = math.Prop("display")
+        self.SetDisplay(disp.IsNone() || cells.IsText(disp, "block"))
+        const mode = math.Prop("mode")
+        if !mode.IsNone() && disp.IsNone() {
+            self.SetDisplay(cells.IsText(mode, "display"))
+        }
+        self.SetJustification(cells.Or(math.Prop("data-justification"), ""))
+        if self.Justification() == "" {
+            const ia = cells.Or(math.Prop("indentalign"), "")
+            if ia == "left" || ia == "right" || ia == "center" {
+                self.SetJustification(strings.Copy(ia))
+            }
+        }
+        self.SetNumberStyle(cells.Or(math.Prop("data-number-style"), ""))
+        self.SetNumbered(cells.IsText(math.Prop("data-numbered"), "true"))
+        const fnum = math.Prop("data-first-number")
+        if !fnum.IsNone() {
+            self.SetFirstNumber(numeric.ParseInt(cells.OrEmpty(fnum)))
+        }
+        self.SetLabel(math.Prop("data-label"))
+        const row = NewRow()
+        self.ChildrenInto(math, row)
+        const res = NewParseResult(row)
+        res.SetTag(self.Tag())
+        if row.Size() == 1 && row.Get(0).IsTable() {
+            const t = row.Get(0).AsTable()
+            if t.RowCount() == 1 && t.ColumnCount() == 1 && (!t.Tags().At(0).IsNone() || self.AutoSeen()) && t.Kind() == TableKind.Gather {
+                res.SetTag(t.Tags().At(0))
+                const cell = t.Rows().At(0).At(0)
+                const r2 = NewRow()
+                r2.MoveFrom(cell)
+                res.SetRoot(r2.Clone())
+            }
+        }
+        return .Ok(res)
+    }
+
+    fn ChildrenInto(self, n xmldoc.Node, row Row) void {
+        for c in MathmlReaderElements(n).Items() {
+            self.ElementInto(c, row)
+        }
+        FencesRebuildMathml(row)
+        MathmlReaderFoldMatrices(row)
+    }
+
+    fn RowOf(self, n xmldoc.Node) Row {
+        const r = NewRow()
+        self.ElementInto(n, r)
+        return r
+    }
+
+    fn ChildrenRow(self, n xmldoc.Node) Row {
+        const r = NewRow()
+        self.ChildrenInto(n, r)
+        return r
+    }
+
+    fn AppendBase(self, row Row, baseRow Row) void {
+        if baseRow.Size() == 1 || baseRow.Size() == 0 {
+            row.MoveFrom(baseRow)
+            return
+        }
+        row.Append(NewGroup(baseRow).base)
+    }
+
+    fn MakeAccent(self, body Row, mark String, under bool, stretchyAttr Option<String>) FormulaNode {
+        var m = SymbolsNormalizeAccent(mark)
+        if m == "―" {
+            m = "‾"
+        }
+        var stretchy = false
+        if !stretchyAttr.IsNone() {
+            stretchy = cells.IsText(stretchyAttr, "true")
+        } else {
+            const c = cells.CharAt(m, 0)
+            stretchy = m == "‾" || m == "_" || c >= 0x23b4 && c <= 0x23e1 || c >= 0x2190 && c <= 0x21ff
+        }
+        if m == "¯" || m == "̄" {
+            if stretchy {
+                m = "‾"
+            }
+        }
+        if m == "→" && !stretchy {
+            m = "⃗"
+        }
+        const info = SymbolsAccentForMark(m, stretchy, under)
+        if !info.IsNull() && info.Stretchy() != stretchy && (info.Mark() == "‾" || info.Mark() == "_") {
+            stretchy = true
+        }
+        return NewAccent(m, body, stretchy, under).base.Clone()
+    }
+
+    fn ElementInto(self, n xmldoc.Node, row Row) void {
+        const name = n.Name()
+        const kids = MathmlReaderElements(n)
+        if name == "math" || name == "mrow" || name == "mpadded" || name == "maction" || name == "mstyle" {
+            if name == "maction" {
+                if kids.Size() > 0 {
+                    self.ElementInto(kids.At(0), row)
+                }
+                return
+            }
+            if name == "mstyle" || name == "mrow" {
+                const ds = MathmlReaderAttr(n, "displaystyle")
+                const sl = MathmlReaderAttr(n, "scriptlevel")
+                var colValue = MathmlReaderAttr(n, "mathcolor")
+                const bg = MathmlReaderAttr(n, "mathbackground")
+                const mv = MathmlReaderAttr(n, "mathvariant")
+                if colValue == "" {
+                    colValue = MathmlReaderAttr(n, "color")
+                }
+                if ds != "" || sl != "" || colValue != "" || bg != "" {
+                    const st = NewStyle(self.ChildrenRow(n))
+                    if ds != "" {
+                        st.SetDisplay(1 if ds == "true" else 0)
+                    }
+                    if sl != "" && cells.IsDigit(values.UintOfI8(values.SmallOfU8(cells.ByteAt(sl, 0)))) {
+                        st.SetScriptLevel(numeric.ParseInt(sl))
+                    }
+                    if colValue != "" {
+                        st.SetColor(.Some(strings.Copy(colValue)))
+                    }
+                    if bg != "" {
+                        st.SetBackground(.Some(strings.Copy(bg)))
+                    }
+                    if mv != "" {
+                        self.ApplyVariant(st.Body(), MathVariantFromMathml(mv))
+                    }
+                    if st.Body().Size() == 1 && st.Body().Get(0).IsFrac() && st.Color().IsNone() && st.Background().IsNone() && st.Display() >= 0 {
+                        const f = st.Body().Get(0).AsFrac()
+                        if f.Display() < 0 {
+                            f.SetDisplay(st.Display())
+                            row.Append(f.Copy())
+                            return
+                        }
+                    }
+                    if st.Body().Size() == 1 && st.Body().Get(0).IsTable() && st.Color().IsNone() && st.Background().IsNone() {
+                        row.Append(st.Body().Get(0).Copy())
+                        return
+                    }
+                    row.Append(st.base)
+                    return
+                }
+                if mv != "" {
+                    const inner = self.ChildrenRow(n)
+                    self.ApplyVariant(inner, MathVariantFromMathml(mv))
+                    row.MoveFrom(inner)
+                    return
+                }
+            }
+            if name == "mpadded" {
+                if kids.Size() == 1 && kids.At(0).Name() == "mphantom" {
+                    const p = NewPhantom(self.ChildrenRow(kids.At(0)))
+                    if MathmlReaderAttr(n, "height") == "0" || MathmlReaderAttr(n, "depth") == "0" {
+                        p.SetKeepHeight(false)
+                    }
+                    if MathmlReaderAttr(n, "width") == "0" {
+                        p.SetKeepWidth(false)
+                    }
+                    row.Append(p.base)
+                    return
+                }
+                if kids.Size() == 1 && kids.At(0).Name() == "mpadded" && MathmlReaderElements(kids.At(0)).Size() == 1 && MathmlReaderElements(kids.At(0)).At(0).Name() == "mphantom" {
+                    const p = NewPhantom(self.ChildrenRow(MathmlReaderElements(kids.At(0)).At(0)))
+                    p.SetKeepHeight(false)
+                    p.SetKeepWidth(false)
+                    row.Append(p.base)
+                    return
+                }
+            }
+            const inner = self.ChildrenRow(n)
+            row.MoveFrom(inner)
+            return
+        }
+        if name == "semantics" {
+            for k in kids.Items() {
+                if k.Name() == "annotation" {
+                    const enc = MathmlReaderAttr(k, "encoding")
+                    if enc == "application/x-tex" || enc == "TeX" || enc == "LaTeX" {
+                        self.SetAnnotation(.Some(k.Content()))
+                    }
+                    if strings.StartsWith(enc, "StarMath") {
+                        self.SetStarmath(.Some(k.Content()))
+                    }
+                }
+            }
+            if kids.Size() > 0 {
+                self.ElementInto(kids.At(0), row)
+            }
+            return
+        }
+        if name == "annotation" || name == "annotation-xml" || name == "none" || name == "mprescripts" return
+        if name == "mi" {
+            const text = MathmlReaderContent(n)
+            if text == "" return
+            const t = MathmlReaderTokenFromText(TokenKind.Ident, text)
+            const mv = MathmlReaderAttr(n, "mathvariant")
+            if mv != "" {
+                t.SetVariant(MathVariantFromMathml(mv))
+            }
+            if cells.CharCount(t.Text()) > 1 && t.Variant() == MathVariant.Italic {
+                var ci = 0
+                var cc u32 = 0
+                const letters = NewRow()
+                while cells.NextChar(t.Text(), &ci, &cc) {
+                    letters.Append(NewTokenIdent(cells.CharText(cc)).base)
+                }
+                self.AppendRowColored(row, letters, n)
+                return
+            }
+            if cells.CharCount(t.Text()) > 1 {
+                if t.Variant() == MathVariant.Normal {
+                    t.SetVariant(MathVariant.Default)
+                }
+                if SymbolsIsFunction(values.Replaced(t.Text(), " ", "")) {
+                    t.SetForcedClass(AtomClass.Op)
+                }
+            }
+            self.AppendColored(row, t, n)
+            return
+        }
+        if name == "mn" {
+            const num = MathmlReaderContent(n)
+            const nv = MathmlReaderAttr(n, "mathvariant")
+            var i = 0
+            var c u32 = 0
+            const nums = NewRow()
+            while cells.NextChar(num, &i, &c) {
+                const d = MathmlReaderTokenFromText(TokenKind.Number, cells.CharText(c))
+                if nv != "" && nv != "normal" {
+                    d.SetVariant(MathVariantFromMathml(nv))
+                }
+                nums.Append(d.base)
+            }
+            self.AppendRowColored(row, nums, n)
+            return
+        }
+        if name == "mtext" || name == "ms" {
+            const dref = n.Prop("data-ref")
+            if !dref.IsNone() {
+                row.Append(NewRef(cells.OrEmpty(dref), cells.IsText(n.Prop("data-paren"), "true")).base)
+                return
+            }
+            const found = n.Content()
+            var tx = strings.Copy(found) if !false else ""
+            if name == "ms" {
+                tx = "\"" + tx + "\""
+            }
+            const tv = MathmlReaderAttr(n, "mathvariant")
+            var ti = 0
+            var tc u32 = 0
+            const textsValue = NewRow()
+            while cells.NextChar(tx, &ti, &tc) {
+                if tc == 10 || tc == 9 || tc == 13 {
+                    tc = 32
+                }
+                const tt = NewTokenPlain(" " if tc == 0xa0 else cells.CharText(tc))
+                tt.SetVariant(MathVariantFromMathml(tv) if tv != "" else MathVariant.Normal)
+                textsValue.Append(tt.base)
+            }
+            self.AppendRowColored(row, textsValue, n)
+            return
+        }
+        if name == "mo" {
+            const op = MathmlReaderContent(n)
+            if op == "" || op == "⁡" || op == "⁢" || op == "⁣" || op == "⁤" return
+            const o = NewTokenOp("−" if op == "-" else strings.Copy(op))
+            const ms = MathmlReaderAttr(n, "minsize")
+            if ms != "" {
+                var v = LatexParserDimensionToEm(ms)
+                if strings.EndsWith(ms, "%") {
+                    v = values.ParseReal(values.Replaced(ms, "%", "")) / 100.0
+                }
+                if v > 1.0 {
+                    o.SetMinSize(v)
+                }
+                const form = MathmlReaderAttr(n, "form")
+                if form == "prefix" {
+                    o.SetForcedClass(AtomClass.Open)
+                } else {
+                    if form == "postfix" {
+                        o.SetForcedClass(AtomClass.Close)
+                    }
+                }
+            }
+            if MathmlReaderAttr(n, "fence") == "true" && MathmlReaderAttr(n, "form") == "infix" {
+                o.SetFenceMiddle(true)
+            }
+            if MathmlReaderAttr(n, "movablelimits") == "false" && SymbolsHasLimits(o.Text()) {
+                o.SetLimits(0)
+            }
+            if MathmlReaderAttr(n, "stretchy") == "true" && SymbolsIsFence(op) && MathmlReaderAttr(n, "fence") != "true" && MathmlReaderAttr(n, "form") == "" {
+                o.SetFenceMiddle(row.Size() > 0)
+            }
+            const ls = MathmlReaderAttr(n, "lspace")
+            if ls != "" && SymbolsCharClass(o.Text()) == AtomClass.Ord {
+                const lv = LatexParserDimensionToEm(ls)
+                if lv > 0.25 {
+                    o.SetForcedClass(AtomClass.Rel)
+                } else {
+                    if lv > 0.2 {
+                        o.SetForcedClass(AtomClass.Bin)
+                    }
+                }
+            }
+            if ls == "0em" && MathmlReaderAttr(n, "rspace") == "0em" && SymbolsCharClass(o.Text()) != AtomClass.Ord {
+                o.SetForcedClass(AtomClass.Ord)
+            }
+            if SymbolsIsFunction(op) && cells.CharCount(op) > 1 {
+                const f = NewTokenIdent(op)
+                f.SetForcedClass(AtomClass.Op)
+                self.AppendColored(row, f, n)
+                return
+            }
+            const mv2 = MathmlReaderAttr(n, "mathvariant")
+            if mv2 == "bold" {
+                o.SetVariant(MathVariant.Bold)
+            }
+            if MathmlReaderAttr(n, "stretchy") == "false" {
+                o.SetFixed(true)
+            }
+            self.AppendColored(row, o, n)
+            return
+        }
+        if name == "mspace" {
+            const w = MathmlReaderAttr(n, "width")
+            const wv = MathmlReaderNamedSpace(w)
+            if wv == 0.0 && MathmlReaderAttr(n, "linebreak") == "newline" return
+            row.Append(NewSpace(wv).base)
+            return
+        }
+        if name == "mfrac" {
+            if kids.Size() < 2 return
+            const f = NewFrac(self.RowOf(kids.At(0)), self.RowOf(kids.At(1)))
+            MathmlReaderUnbox(f.Num())
+            MathmlReaderUnbox(f.Den())
+            const lt = cells.Strip(MathmlReaderAttr(n, "linethickness"))
+            if lt != "" && (lt == "0" || values.ParseReal(lt) == 0.0) && !strings.StartsWith(lt, "thin") && !strings.StartsWith(lt, "med") && !strings.StartsWith(lt, "thick") {
+                f.SetLine(false)
+            }
+            if MathmlReaderAttr(n, "bevelled") == "true" {
+                f.SetBevelled(true)
+            }
+            row.Append(f.base)
+            return
+        }
+        if name == "msqrt" {
+            row.Append(NewRadical(self.ChildrenRow(n), NoRow()).base)
+            return
+        }
+        if name == "mroot" {
+            if kids.Size() < 2 return
+            const rb = self.RowOf(kids.At(0))
+            const ri = self.RowOf(kids.At(1))
+            MathmlReaderUnbox(rb)
+            MathmlReaderUnbox(ri)
+            row.Append(NewRadical(rb, ri).base)
+            return
+        }
+        if name == "msub" || name == "msup" || name == "msubsup" {
+            if kids.Size() < 2 return
+            const b = self.RowOf(kids.At(0))
+            var sub = NoRow()
+            var sup = NoRow()
+            if name == "msub" {
+                sub = self.RowOf(kids.At(1))
+            } else {
+                if name == "msup" {
+                    sup = self.RowOf(kids.At(1))
+                } else {
+                    sub = self.RowOf(kids.At(1))
+                    if kids.Size() > 2 {
+                        sup = self.RowOf(kids.At(2))
+                    }
+                }
+            }
+            if !sub.IsNull() {
+                MathmlReaderUnbox(sub)
+            }
+            if !sup.IsNull() {
+                MathmlReaderUnbox(sup)
+                MathmlReaderMarkPrimes(sup)
+            }
+            self.AppendBase(row, b)
+            if MathmlReaderIsLargeopToken(b) && row.Size() > 0 && row.Get(row.Size() - 1).IsToken() {
+                const bt = row.Get(row.Size() - 1).AsToken()
+                if SymbolsHasLimits(bt.Text()) || SymbolsFunctionHasLimits(values.Replaced(bt.Text(), " ", "")) {
+                    bt.SetLimits(0)
+                }
+            }
+            row.Append(NewScripts(sub, sup).base)
+            return
+        }
+        if name == "munder" || name == "mover" || name == "munderover" {
+            if kids.Size() < 2 return
+            const ub = self.RowOf(kids.At(0))
+            var under = NoRow()
+            var over = NoRow()
+            if name == "munder" {
+                under = self.RowOf(kids.At(1))
+            } else {
+                if name == "mover" {
+                    over = self.RowOf(kids.At(1))
+                } else {
+                    under = self.RowOf(kids.At(1))
+                    if kids.Size() > 2 {
+                        over = self.RowOf(kids.At(2))
+                    }
+                }
+            }
+            if !under.IsNull() {
+                MathmlReaderUnbox(under)
+            }
+            if !over.IsNull() {
+                MathmlReaderUnbox(over)
+            }
+            self.Underover(row, n, ub, under, over, kids)
+            return
+        }
+        if name == "mtable" {
+            row.Append(self.Table(n).base)
+            return
+        }
+        if name == "mtr" || name == "mlabeledtr" || name == "mtd" {
+            self.ChildrenInto(n, row)
+            return
+        }
+        if name == "menclose" {
+            var note = cells.Strip(MathmlReaderAttr(n, "notation"))
+            if note == "" {
+                note = "longdiv"
+            }
+            row.Append(NewEnclose(note, self.ChildrenRow(n)).base)
+            return
+        }
+        if name == "mphantom" {
+            row.Append(NewPhantom(self.ChildrenRow(n)).base)
+            return
+        }
+        if name == "merror" {
+            const er = self.ChildrenRow(n)
+            for en in er.Items().Items() {
+                if en.IsToken() {
+                    en.AsToken().SetError(true)
+                }
+            }
+            row.MoveFrom(er)
+            return
+        }
+        if name == "mfenced" {
+            const fo = cells.Or(n.Prop("open"), "(")
+            const fc = cells.Or(n.Prop("close"), ")")
+            const seps = values.Replaced(cells.Or(n.Prop("separators"), ","), " ", "")
+            const fb = NewRow()
+            for k in range(0, kids.Size(), 1) {
+                if k > 0 && cells.Length(seps) > 0 {
+                    const si = numeric.MinInt(k - 1, cells.CharCount(seps) - 1)
+                    fb.Append(NewTokenOp(cells.CharText(cells.CharAt(seps, cells.CharOffset(seps, si)))).base)
+                }
+                self.ElementInto(kids.At(k), fb)
+            }
+            row.Append(NewFenced(fo, fc, fb).base)
+            return
+        }
+        if name == "mmultiscripts" {
+            if kids.Size() == 0 return
+            const mb = self.RowOf(kids.At(0))
+            var post = cells.NewList<xmldoc.Node>(fn(value xmldoc.Node) xmldoc.Node { value }, fn(left xmldoc.Node, right xmldoc.Node) bool { false })
+            var pre = cells.NewList<xmldoc.Node>(fn(value xmldoc.Node) xmldoc.Node { value }, fn(left xmldoc.Node, right xmldoc.Node) bool { false })
+            var inPre = false
+            for k in range(1, kids.Size(), 1) {
+                if kids.At(k).Name() == "mprescripts" {
+                    inPre = true
+                    continue
+                }
+                if inPre {
+                    pre.Add(kids.At(k))
+                } else {
+                    post.Add(kids.At(k))
+                }
+            }
+            if pre.Size() >= 2 {
+                const ps = NewScripts(self.ScriptOrNull(pre.At(0)), self.ScriptOrNull(pre.At(1)))
+                ps.SetPre(true)
+                row.Append(ps.base)
+            }
+            self.AppendBase(row, mb)
+            if post.Size() >= 2 {
+                row.Append(NewScripts(self.ScriptOrNull(post.At(0)), self.ScriptOrNull(post.At(1))).base)
+            }
+            return
+        }
+        self.ChildrenInto(n, row)
+    }
+
+    fn ScriptOrNull(self, n xmldoc.Node) Row {
+        if n.Name() == "none" return NoRow()
+        const r = self.RowOf(n)
+        MathmlReaderUnbox(r)
+        return r
+    }
+
+    fn Underover(self, row Row, n xmldoc.Node, b Row, under Row, over Row, kids cells.List<xmldoc.Node>) void {
+        const accent = MathmlReaderAttr(n, "accent") == "true"
+        const accentunder = MathmlReaderAttr(n, "accentunder") == "true"
+        const om = MathmlReaderMarkChar(over) if !over.IsNull() else ""
+        const um = MathmlReaderMarkChar(under) if !under.IsNull() else ""
+        if MathmlReaderIsLargeopToken(b) {
+            row.MoveFrom(b)
+            const bt = row.Get(row.Size() - 1).AsToken()
+            if !SymbolsHasLimits(bt.Text()) && !SymbolsFunctionHasLimits(values.Replaced(bt.Text(), " ", "")) {
+                bt.SetLimits(1)
+            }
+            if MathmlReaderAttr(kids.At(0), "movablelimits") == "false" {
+                bt.SetLimits(1)
+            }
+            row.Append(NewScripts(under, over).base)
+            return
+        }
+        if !over.IsNull() && under.IsNull() && MathmlReaderAccentLike(om) && (accent || SymbolsNormalizeAccent(om) != om || cells.CharAt(om, 0) >= 0x23b4 || om == "‾" || om == "¯" || om == "―") {
+            const st = MathmlReaderStretchyOf(kids.At(1)) if over.Size() == 1 else .None
+            MathmlReaderUnbox(b)
+            row.Append(self.MakeAccent(b, om, false, st))
+            return
+        }
+        if !under.IsNull() && over.IsNull() && MathmlReaderAccentLike(um) && (accentunder || um == "_" || um == "̲" || cells.CharAt(um, 0) >= 0x23b4) {
+            const st = MathmlReaderStretchyOf(kids.At(1))
+            MathmlReaderUnbox(b)
+            row.Append(self.MakeAccent(b, um, true, st))
+            return
+        }
+        if b.Size() == 1 && b.Get(0).IsAccent() && b.Get(0).AsAccent().IsBrace() {
+            row.MoveFrom(b)
+            row.Append(NewScripts(under, over).base)
+            return
+        }
+        const u = NewUnderOver(b, under, over)
+        u.SetAccentOver(accent && !MathmlReaderIsArrow(b))
+        u.SetAccentUnder(accentunder)
+        MathmlReaderUnbox(u.Body())
+        row.Append(u.base)
+    }
+
+    fn Table(self, n xmldoc.Node) Table {
+        const ca = cells.Strip(MathmlReaderAttr(n, "columnalign"))
+        const aligns = cells.Split(ca, " ", 0)
+        const t = NewTable(TableKind.Matrix)
+        var alternating = aligns.Size() >= 2
+        for i in range(0, aligns.Size(), 1) {
+            const want = "right" if i % 2 == 0 else "left"
+            if aligns.At(i) != want {
+                alternating = false
+            }
+        }
+        var cols = ""
+        for a in aligns.Items() {
+            if a == "left" {
+                cols += "l"
+            } else {
+                if a == "right" {
+                    cols += "r"
+                } else {
+                    if a == "center" {
+                        cols += "c"
+                    }
+                }
+            }
+        }
+        if alternating {
+            t.SetKind(TableKind.Align)
+        } else {
+            if cols != "" && values.Replaced(cols, "c", "") != "" {
+                t.SetKind(TableKind.Array)
+                t.SetColumns(strings.Copy(cols))
+            }
+        }
+        if MathmlReaderAttr(n, "displaystyle") == "true" && !alternating && cols == "" {
+            t.SetKind(TableKind.Gather)
+        }
+        const cs = cells.Strip(MathmlReaderAttr(n, "columnspacing"))
+        if cs != "" && !alternating {
+            t.SetColumnGap(LatexParserDimensionToEm(cells.Split(cs, " ", 0).At(0)))
+        }
+        const rs = cells.Strip(MathmlReaderAttr(n, "rowspacing"))
+        if rs != "" {
+            t.SetRowGap(LatexParserDimensionToEm(cells.Split(rs, " ", 0).At(0)))
+        }
+        const cl = cells.Strip(MathmlReaderAttr(n, "columnlines"))
+        if cl != "" {
+            if t.Kind() != TableKind.Array {
+                t.SetKind(TableKind.Array)
+                if t.Columns() == "" {
+                    t.SetColumns("c")
+                }
+            }
+            const sb = cells.NewWriter()
+            for l in cells.Split(cl, " ", 0).Items() {
+                sb.Append("s" if l == "solid" || l == "dashed" else "n")
+            }
+            t.SetColumnLines(sb.Text())
+        }
+        for tr in MathmlReaderElements(n).Items() {
+            if tr.Name() != "mtr" && tr.Name() != "mlabeledtr" continue
+            const cellsValue = cells.Handles<Row>()
+            var label Option<String> = .None
+            var first = true
+            for td in MathmlReaderElements(tr).Items() {
+                if td.Name() != "mtd" continue
+                if tr.Name() == "mlabeledtr" && first {
+                    first = false
+                    const found = td.Content()
+                    var l = cells.Strip(strings.Copy(found) if !false else "")
+                    if strings.StartsWith(l, "(") && strings.EndsWith(l, ")") {
+                        l = cells.Substring(l, 1, cells.Length(l) - 2)
+                    }
+                    if cells.IsText(tr.Prop("data-auto"), "true") {
+                        self.SetAutoSeen(true)
+                        label = .None
+                    } else {
+                        label = .Some(strings.Copy(l))
+                    }
+                    continue
+                }
+                first = false
+                cellsValue.Add(self.ChildrenRow(td))
+            }
+            t.AddRowCells(cellsValue, label, false, tr.Prop("id"))
+        }
+        if t.Kind() == TableKind.Matrix && t.ColumnCount() == 1 && t.Tags().Size() > 0 {
+            var any = false
+            for tg in t.Tags().Items() {
+                if !tg.IsNone() {
+                    any = true
+                }
+            }
+            if any {
+                t.SetKind(TableKind.Gather)
+            }
+        }
+        t.Normalize()
+        return t
+    }
+
+    fn ApplyVariant(self, r Row, v MathVariant) void {
+        for n in r.Items().Items() {
+            const t = n.AsToken()
+            if !t.IsNull() {
+                if t.Variant() == MathVariant.Default {
+                    t.SetVariant(v)
+                }
+                continue
+            }
+            for s in n.Slots().Items() {
+                self.ApplyVariant(s, v)
+            }
+        }
+    }
+
+    fn AppendColored(self, row Row, t Token, n xmldoc.Node) void {
+        const colValue = MathmlReaderAttr(n, "mathcolor")
+        if colValue == "" {
+            row.Append(t.base)
+            return
+        }
+        const st = NewStyle(NoRow())
+        st.SetColor(.Some(strings.Copy(colValue)))
+        st.Body().Append(t.base)
+        row.Append(st.base)
+    }
+
+    fn AppendRowColored(self, row Row, items Row, n xmldoc.Node) void {
+        const colValue = MathmlReaderAttr(n, "mathcolor")
+        if colValue == "" {
+            row.MoveFrom(items)
+            return
+        }
+        const st = NewStyle(items)
+        st.SetColor(.Some(strings.Copy(colValue)))
+        row.Append(st.base)
+    }
+}
+
+fn NoMathmlReader() MathmlReader { MathmlReader { cell = cells.NullCell<mathmlReaderData>() } }
+
+fn mathmlReaderFields() mathmlReaderData {
+
+    mathmlReaderData {
+        tag = .None
+        display = true
+        annotation = .None
+        starmath = .None
+        justification = ""
+        numberStyle = ""
+        numbered = false
+        firstNumber = 1
+        label = .None
+        autoSeen = false
+    }
+}
+
+fn freshMathmlReader() MathmlReader {
+
+    MathmlReader { cell = cells.NewCell(mathmlReaderFields()) }
+}
+
+fn NewMathmlReader() MathmlReader {
+    const made = freshMathmlReader()
+    made
+}
+
+fn MathmlReaderParse(xml String) Result<ParseResult, values.Fault> {
+    const r = NewMathmlReader()
+    const got = r.Read(xml) else fault { return .Err(fault) }
+    return .Ok(got.Clone())
+}
+
+fn MathmlReaderFindMath(n xmldoc.Node) xmldoc.Node {
+    var c = n
+    while !c.IsNull() {
+        if c.Kind() != xmldoc.ElementNode() {
+            c = c.Next()
+            continue
+        }
+        if c.Name() == "math" return c
+        const inner = MathmlReaderFindMath(c.Children())
+        if !inner.IsNull() return inner
+        c = c.Next()
+    }
+    return xmldoc.NoNode()
+}
+
+fn MathmlReaderElements(n xmldoc.Node) cells.List<xmldoc.Node> {
+    var list = cells.NewList<xmldoc.Node>(fn(value xmldoc.Node) xmldoc.Node { value }, fn(left xmldoc.Node, right xmldoc.Node) bool { false })
+    var c = n.Children()
+    while !c.IsNull() {
+        if c.Kind() == xmldoc.ElementNode() {
+            list.Add(c)
+        }
+        c = c.Next()
+    }
+    return list.Copy()
+}
+
+fn MathmlReaderContent(n xmldoc.Node) String {
+    const found = n.Content()
+    const s = strings.Copy(found) if !false else ""
+    const sb = cells.NewWriter()
+    var space = false
+    var i = 0
+    var c u32 = 0
+    const t = cells.Strip(s)
+    while cells.NextChar(t, &i, &c) {
+        if c == 32 || c == 10 || c == 9 || c == 13 {
+            if !space {
+                sb.AppendChar(32)
+            }
+            space = true
+            continue
+        }
+        space = false
+        sb.AppendChar(c)
+    }
+    return sb.Text()
+}
+
+fn MathmlReaderFoldMatrices(row Row) void {
+    var i = 0
+    while i < row.Size() {
+        const f = row.Get(i).AsFenced()
+        if !f.IsNull() && f.Body().Size() == 1 && f.Body().Get(0).IsTable() {
+            const t = f.Body().Get(0).AsTable()
+            var k Option<TableKind> = .None
+            if t.Kind() == TableKind.Matrix || t.Kind() == TableKind.Array && !strings.Contains(t.ColumnLines(), "s") {
+                const subject = f.Open() + f.Close()
+                if subject == "()" {
+                    k = .Some(TableKind.Pmatrix)
+                }
+                if subject == "[]" {
+                    k = .Some(TableKind.Bmatrix)
+                }
+                if subject == "{}" {
+                    k = .Some(TableKind.BraceMatrix)
+                }
+                if subject == "||" {
+                    k = .Some(TableKind.Vmatrix)
+                }
+                if subject == "‖‖" {
+                    k = .Some(TableKind.DoubleVmatrix)
+                }
+            }
+            if !k.IsNone() {
+                const nt = t.Copy().AsTable()
+                nt.SetKind(values.Must(k))
+                if values.Replaced(t.Columns(), "c", "") == "" {
+                    nt.SetColumns("")
+                }
+                row.Replace(i, nt.base)
+            }
+            i += 1
+            continue
+        }
+        const tok = row.Get(i).AsToken()
+        if !tok.IsNull() && tok.Text() == "{" && tok.Kind() == TokenKind.Operator && i + 1 < row.Size() && row.Get(i + 1).IsTable() && i + 2 == row.Size() {
+            const t = row.Get(i + 1).AsTable()
+            if t.Kind() == TableKind.Array || t.Kind() == TableKind.Matrix {
+                const nt = t.Copy().AsTable()
+                nt.SetKind(TableKind.Cases)
+                nt.SetColumns("")
+                discard row.RemoveAt(i + 1)
+                row.Replace(i, nt.base)
+            }
+        }
+        i += 1
+    }
+}
+
+fn MathmlReaderUnbox(r Row) void {
+    if r.Size() == 1 && r.Get(0).IsGroup() {
+        const g = r.Get(0).AsGroup()
+        r.Clear()
+        r.MoveFrom(g.Body())
+    }
+}
+
+fn MathmlReaderIsLargeopToken(r Row) bool {
+    if r.Size() != 1 || !r.Get(0).IsToken() return false
+    const t = r.Get(0).AsToken()
+    if t.Kind() == TokenKind.Operator && SymbolsIsLargeOp(t.Text()) return true
+    if t.Kind() == TokenKind.Ident && t.ForcedClass() == AtomClass.Op return true
+    return false
+}
+
+fn MathmlReaderMarkChar(r Row) String {
+    if r.Size() != 1 || !r.Get(0).IsToken() return ""
+    const t = r.Get(0).AsToken()
+    return t.Text() if t.Kind() == TokenKind.Operator || t.Kind() == TokenKind.Ident || t.Kind() == TokenKind.Text else ""
+}
+
+fn MathmlReaderAccentLike(m String) bool {
+    if m == "" return false
+    const n = SymbolsNormalizeAccent(m)
+    if n == "‾" || n == "_" || n == "̄" return true
+    const c = cells.CharAt(n, 0)
+    if c >= 0x300 && c <= 0x36f return true
+    if c >= 0x20d0 && c <= 0x20ff return true
+    if c >= 0x23b4 && c <= 0x23e1 return true
+    if n == "→" || n == "←" || n == "↔" return true
+    return false
+}
+
+fn MathmlReaderIsArrow(r Row) bool {
+    if r.Size() != 1 || !r.Get(0).IsToken() return false
+    const c = cells.CharAt(r.Get(0).AsToken().Text(), 0)
+    return c >= 0x2190 && c <= 0x21ff || c >= 0x27f0 && c <= 0x27ff
+}
+
+fn MathmlReaderAttr(n xmldoc.Node, name String) String {
+    return cells.Or(n.Prop(name), "")
+}
+
+fn MathmlReaderMarkPrimes(sup Row) void {
+    for n in sup.Items().Items() {
+        const t = n.AsToken()
+        if t.IsNull() return
+        if t.Text() != "′" && t.Text() != "'" return
+    }
+    for n2 in sup.Items().Items() {
+        const t = n2.AsToken()
+        t.SetText("′")
+        t.SetKind(TokenKind.Operator)
+        t.SetPrime(true)
+    }
+}
+
+fn MathmlReaderStretchyOf(n xmldoc.Node) Option<String> {
+    if n.Name() != "mo" return .None
+    return n.Prop("stretchy")
+}
+
+fn MathmlReaderNamedSpace(w String) f64 {
+    const subject = cells.Strip(w)
+    if subject == "veryverythinmathspace" return 1.0 / 18.0
+    if subject == "verythinmathspace" return 2.0 / 18.0
+    if subject == "thinmathspace" return 3.0 / 18.0
+    if subject == "mediummathspace" return 4.0 / 18.0
+    if subject == "thickmathspace" return 5.0 / 18.0
+    if subject == "verythickmathspace" return 6.0 / 18.0
+    if subject == "veryverythickmathspace" return 7.0 / 18.0
+    if subject == "" return 0.0
+    const v = LatexParserDimensionToEm(w)
+    const k = numeric.Round(v * 18.0)
+    if numeric.Abs(v * 18.0 - k) < 0.02 return k / 18.0
+    return v
+}
+
+fn MathmlReaderTokenFromText(kind TokenKind, text String) Token {
+    if cells.CharCount(text) == 1 {
+        const c = cells.CharAt(text, 0)
+        var v = MathVariant.Default
+        const plain = UnimathFromStyled(c, &v)
+        if v != MathVariant.Default {
+            const t = NewToken(kind, cells.CharText(plain))
+            t.SetVariant(v)
+            if v == MathVariant.Italic && kind == TokenKind.Ident {
+                t.SetVariant(MathVariant.Default)
+            }
+            return t
+        }
+    }
+    return NewToken(kind, text)
+}

@@ -1,0 +1,2068 @@
+package formula
+
+import gvariant
+import sinty.cells
+import sinty.equations
+import sinty.numeric
+import sinty.values
+import std.text as strings
+
+struct undoStateData {
+    root Row
+    path cells.List<i32>
+    index i32
+    tag Option<String>
+}
+
+struct UndoState implements cells.Handle<UndoState> {
+    cell cells.Cell<undoStateData>
+
+    fn Clone(self) UndoState { UndoState { cell = self.cell.Clone() } }
+
+    fn Same(self, other UndoState) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Root(self) Row { cells.Read(self.cell, fn(data undoStateData) Row { data.root.Clone() }) }
+
+    fn SetRoot(self, value Row) void { self.cell.Edit(fn(&data undoStateData) void capture(value) { data.root = value.Clone() }) }
+
+    fn Path(self) cells.List<i32> { cells.Read(self.cell, fn(data undoStateData) cells.List<i32> { data.path.Clone() }) }
+
+    fn SetPath(self, value cells.List<i32>) void { self.cell.Edit(fn(&data undoStateData) void capture(value) { data.path = value.Clone() }) }
+
+    fn Index(self) i32 { cells.Read(self.cell, fn(data undoStateData) i32 { data.index }) }
+
+    fn SetIndex(self, value i32) void { self.cell.Edit(fn(&data undoStateData) void capture(value) { data.index = value }) }
+
+    fn Tag(self) Option<String> { cells.Read(self.cell, fn(data undoStateData) Option<String> { cells.CopyOption(data.tag) }) }
+
+    fn SetTag(self, value Option<String>) void { self.cell.Edit(fn(&data undoStateData) void capture(value) { data.tag = cells.CopyOption(value) }) }
+}
+
+fn NoUndoState() UndoState { UndoState { cell = cells.NullCell<undoStateData>() } }
+
+fn undoStateFields() undoStateData {
+
+    undoStateData {
+        root = NoRow()
+        path = cells.NullList<i32>()
+        index = 0
+        tag = .None
+    }
+}
+
+fn freshUndoState() UndoState {
+
+    UndoState { cell = cells.NewCell(undoStateFields()) }
+}
+
+fn NewUndoState(root Row, path cells.List<i32>, index i32, tag Option<String>) UndoState {
+    const made = freshUndoState()
+    made.SetRoot(root.Clone())
+    made.SetPath(path.Copy())
+    made.SetIndex(index)
+    made.SetTag(cells.CopyOption(tag))
+    made
+}
+
+struct editorData {
+    anchor i32
+    pending Option<String>
+    textMode bool
+    expectBrace bool
+    autoSlot Row
+    undoStack cells.List<UndoState>
+    redoStack cells.List<UndoState>
+    coalesce String
+    doc FormulaDoc
+    row Row
+    index i32
+    changedEvent cells.Signal<bool>
+    movedEvent cells.Signal<bool>
+}
+
+struct Editor implements cells.Handle<Editor> {
+    cell cells.Cell<editorData>
+
+    fn Clone(self) Editor { Editor { cell = self.cell.Clone() } }
+
+    fn Same(self, other Editor) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Anchor(self) i32 { cells.Read(self.cell, fn(data editorData) i32 { data.anchor }) }
+
+    fn SetAnchor(self, value i32) void { self.cell.Edit(fn(&data editorData) void capture(value) { data.anchor = value }) }
+
+    fn Pending(self) Option<String> { cells.Read(self.cell, fn(data editorData) Option<String> { cells.CopyOption(data.pending) }) }
+
+    fn SetPending(self, value Option<String>) void { self.cell.Edit(fn(&data editorData) void capture(value) { data.pending = cells.CopyOption(value) }) }
+
+    fn TextMode(self) bool { cells.Read(self.cell, fn(data editorData) bool { data.textMode }) }
+
+    fn SetTextMode(self, value bool) void { self.cell.Edit(fn(&data editorData) void capture(value) { data.textMode = value }) }
+
+    fn ExpectBrace(self) bool { cells.Read(self.cell, fn(data editorData) bool { data.expectBrace }) }
+
+    fn SetExpectBrace(self, value bool) void { self.cell.Edit(fn(&data editorData) void capture(value) { data.expectBrace = value }) }
+
+    fn AutoSlot(self) Row { cells.Read(self.cell, fn(data editorData) Row { data.autoSlot.Clone() }) }
+
+    fn SetAutoSlot(self, value Row) void { self.cell.Edit(fn(&data editorData) void capture(value) { data.autoSlot = value.Clone() }) }
+
+    fn UndoStack(self) cells.List<UndoState> { cells.Read(self.cell, fn(data editorData) cells.List<UndoState> { data.undoStack.Clone() }) }
+
+    fn SetUndoStack(self, value cells.List<UndoState>) void { self.cell.Edit(fn(&data editorData) void capture(value) { data.undoStack = value.Clone() }) }
+
+    fn RedoStack(self) cells.List<UndoState> { cells.Read(self.cell, fn(data editorData) cells.List<UndoState> { data.redoStack.Clone() }) }
+
+    fn SetRedoStack(self, value cells.List<UndoState>) void { self.cell.Edit(fn(&data editorData) void capture(value) { data.redoStack = value.Clone() }) }
+
+    fn Coalesce(self) String { cells.Read(self.cell, fn(data editorData) String { strings.Copy(data.coalesce) }) }
+
+    fn SetCoalesce(self, value String) void { self.cell.Edit(fn(&data editorData) void capture(value) { data.coalesce = strings.Copy(value) }) }
+
+    fn Doc(self) FormulaDoc { cells.Read(self.cell, fn(data editorData) FormulaDoc { data.doc.Clone() }) }
+
+    fn SetDoc(self, value FormulaDoc) void { self.cell.Edit(fn(&data editorData) void capture(value) { data.doc = value.Clone() }) }
+
+    fn Row(self) Row { cells.Read(self.cell, fn(data editorData) Row { data.row.Clone() }) }
+
+    fn SetRow(self, value Row) void { self.cell.Edit(fn(&data editorData) void capture(value) { data.row = value.Clone() }) }
+
+    fn Index(self) i32 { cells.Read(self.cell, fn(data editorData) i32 { data.index }) }
+
+    fn SetIndex(self, value i32) void { self.cell.Edit(fn(&data editorData) void capture(value) { data.index = value }) }
+
+    fn OnChanged(self, $handler fn() void) u64 { cells.Read(self.cell, fn(data editorData) cells.Signal<bool> { data.changedEvent.Clone() }).Connect(fn(_value bool) void capture($handler) { handler() }) }
+
+    fn EmitChanged(self) void { cells.Read(self.cell, fn(data editorData) cells.Signal<bool> { data.changedEvent.Clone() }).Emit(true) }
+
+    fn ForgetChanged(self, id u64) void { cells.Read(self.cell, fn(data editorData) cells.Signal<bool> { data.changedEvent.Clone() }).Disconnect(id) }
+
+    fn OnMoved(self, $handler fn() void) u64 { cells.Read(self.cell, fn(data editorData) cells.Signal<bool> { data.movedEvent.Clone() }).Connect(fn(_value bool) void capture($handler) { handler() }) }
+
+    fn EmitMoved(self) void { cells.Read(self.cell, fn(data editorData) cells.Signal<bool> { data.movedEvent.Clone() }).Emit(true) }
+
+    fn ForgetMoved(self, id u64) void { cells.Read(self.cell, fn(data editorData) cells.Signal<bool> { data.movedEvent.Clone() }).Disconnect(id) }
+
+    fn DisconnectHandler(self, id u64) void {
+        cells.Read(self.cell, fn(data editorData) cells.Signal<bool> { data.changedEvent.Clone() }).Disconnect(id)
+        cells.Read(self.cell, fn(data editorData) cells.Signal<bool> { data.movedEvent.Clone() }).Disconnect(id)
+    }
+
+    fn CanUndo(self) bool {
+        return self.UndoStack().Size() > 0
+    }
+
+    fn CanRedo(self) bool {
+        return self.RedoStack().Size() > 0
+    }
+
+    fn HasSelection(self) bool {
+        return self.Anchor() >= 0 && self.Anchor() != self.Index()
+    }
+
+    fn SelStart(self) i32 {
+        return numeric.MinInt(self.Anchor(), self.Index()) if self.HasSelection() else self.Index()
+    }
+
+    fn SelEnd(self) i32 {
+        return numeric.MaxInt(self.Anchor(), self.Index()) if self.HasSelection() else self.Index()
+    }
+
+    fn SaveHistory(self) gvariant.Variant {
+        var undo = gvariant.NewArray()
+        for s in self.UndoStack().Items() { undo.Add(EditorStateVariant(s)) }
+        var redo = gvariant.NewArray()
+        for s in self.RedoStack().Items() { redo.Add(EditorStateVariant(s)) }
+        var all = gvariant.NewTuple()
+        all.Add(undo.Array("(saii)"))
+        all.Add(redo.Array("(saii)"))
+        all.Add(pathVariant(EditorPathOf(self.Row())))
+        all.Add(gvariant.Int32(self.Index()))
+        all.Add(gvariant.Int32(self.Anchor()))
+        all.Add(gvariant.String(cells.OrEmpty(self.Pending())))
+        all.Add(gvariant.String(self.Coalesce()))
+        all.Add(gvariant.Bool(self.TextMode()))
+        all.Tuple()
+    }
+
+    fn RestoreHistory(self, history gvariant.Variant) void {
+        self.UndoStack().Clear()
+        self.RedoStack().Clear()
+        restoreStack(history.Child(0), self.UndoStack())
+        restoreStack(history.Child(1), self.RedoStack())
+        const found = EditorRowAtPath(self.Doc().Root(), pathFrom(history.Child(2)))
+        self.SetRow(found.Clone() if !found.IsNull() else self.Doc().Root())
+        self.SetIndex(numeric.ClampInt(values.IntOfI64(history.Child(3).Signed()), 0, self.Row().Size()))
+        self.SetAnchor(values.IntOfI64(history.Child(4).Signed()))
+        if self.Anchor() > self.Row().Size() { self.SetAnchor(-1) }
+        const p = history.Child(5).Text()
+        self.SetPending(.Some(strings.Copy(p)) if p != "" else .None)
+        self.SetCoalesce(history.Child(6).Text())
+        self.SetTextMode(history.Child(7).Bool())
+        self.EmitChanged()
+        self.EmitMoved()
+    }
+
+    fn Snap(self) UndoState {
+        return NewUndoState(self.Doc().Root().CopyRow(), EditorPathOf(self.Row()), self.Index(), self.Doc().Tag())
+    }
+
+    fn Restore(self, s UndoState) void {
+        const copy = s.Root().CopyRow()
+        self.Doc().ApplyRoot(copy)
+        self.Doc().SetTag(s.Tag())
+        const r = EditorRowAtPath(copy, s.Path())
+        const found = r.Clone()
+        self.SetRow(found.Clone() if !found.IsNull() else copy.Clone())
+        self.SetIndex(numeric.MinInt(s.Index(), self.Row().Size()))
+        self.SetAnchor(-1)
+        self.SetPending(.None)
+    }
+
+    fn Checkpoint(self, group String) void {
+        if group != "" && self.Coalesce() == group && self.UndoStack().Size() > 0 return
+        self.UndoStack().Add(self.Snap())
+        if self.UndoStack().Size() > 300 {
+            discard self.UndoStack().RemoveAt(0)
+        }
+        self.RedoStack().Clear()
+        self.SetCoalesce(strings.Copy(group))
+    }
+
+    fn EndCoalesce(self) void {
+        self.SetCoalesce("")
+    }
+
+    fn Undo(self) void {
+        if self.UndoStack().Size() == 0 return
+        self.RedoStack().Add(self.Snap())
+        self.Restore(self.UndoStack().RemoveAt(self.UndoStack().Size() - 1))
+        self.SetCoalesce("")
+        self.NotifyChange()
+    }
+
+    fn Redo(self) void {
+        if self.RedoStack().Size() == 0 return
+        self.UndoStack().Add(self.Snap())
+        self.Restore(self.RedoStack().RemoveAt(self.RedoStack().Size() - 1))
+        self.SetCoalesce("")
+        self.NotifyChange()
+    }
+
+    fn NotifyChange(self) void {
+        self.Doc().SetModified(true)
+        self.Doc().EmitChanged()
+        self.EmitChanged()
+        self.EmitMoved()
+    }
+
+    fn Reset(self, d FormulaDoc) void {
+        self.SetDoc(d.Clone())
+        self.SetRow(d.Root())
+        self.SetIndex(d.Root().Size())
+        self.SetAnchor(-1)
+        self.SetPending(.None)
+        self.SetTextMode(false)
+        self.UndoStack().Clear()
+        self.RedoStack().Clear()
+        self.EmitMoved()
+    }
+
+    fn ReplaceRoot(self, root Row, tag Option<String>, keepUndo bool) void {
+        if keepUndo {
+            self.Checkpoint("sync")
+        }
+        self.Doc().ApplyRoot(root)
+        self.Doc().SetTag(cells.CopyOption(tag))
+        self.SetRow(root.Clone())
+        self.SetIndex(root.Size())
+        self.SetAnchor(-1)
+        self.SetPending(.None)
+        self.Doc().SetModified(true)
+        self.Doc().EmitChanged()
+        self.EmitChanged()
+        self.EmitMoved()
+    }
+
+    fn SetCaret(self, r Row, i i32, extend bool) void {
+        if extend && r.Same(self.Row()) {
+            if self.Anchor() < 0 {
+                self.SetAnchor(self.Index())
+            }
+        } else {
+            self.SetAnchor(-1)
+        }
+        if !extend || !r.Same(self.Row()) {
+            self.SetRow(r.Clone())
+        }
+        self.SetIndex(numeric.ClampInt(i, 0, r.Size()))
+        if !self.Pending().IsNone() {
+            self.FinishPending()
+        }
+        self.SetTextMode(false)
+        self.EndCoalesce()
+        self.EmitMoved()
+    }
+
+    fn SelectNode(self, n FormulaNode) void {
+        const p = n.Parent().AsRow()
+        if p.IsNull() return
+        self.SetRow(p.Clone())
+        const i = p.IndexOf(n)
+        self.SetAnchor(i)
+        self.SetIndex(i + 1)
+        self.EmitMoved()
+    }
+
+    fn SelectAll(self) void {
+        self.SetRow(self.Doc().Root())
+        self.SetAnchor(0)
+        self.SetIndex(self.Row().Size())
+        self.EmitMoved()
+    }
+
+    fn ClearSelection(self) void {
+        self.SetAnchor(-1)
+    }
+
+    fn StepRight(self) bool {
+        if self.Index() < self.Row().Size() {
+            const n = self.Row().Get(self.Index())
+            if EditorEnterable(n) {
+                self.SetRow(n.Slots().At(0))
+                self.SetIndex(0)
+            } else {
+                self.SetIndex(self.Index() + 1)
+            }
+            return true
+        }
+        const owner = self.Row().base.Parent()
+        if owner.IsNull() return false
+        const slots = owner.Slots()
+        for i in range(0, slots.Size(), 1) {
+            if slots.At(i).Same(self.Row()) && i + 1 < slots.Size() {
+                self.SetRow(slots.At(i + 1))
+                self.SetIndex(0)
+                return true
+            }
+        }
+        const prow = owner.Parent().AsRow()
+        if prow.IsNull() return false
+        self.SetRow(prow.Clone())
+        self.SetIndex(prow.IndexOf(owner) + 1)
+        return true
+    }
+
+    fn StepLeft(self) bool {
+        if self.Index() > 0 {
+            const n = self.Row().Get(self.Index() - 1)
+            if EditorEnterable(n) {
+                const slots = n.Slots()
+                self.SetRow(slots.At(slots.Size() - 1))
+                self.SetIndex(self.Row().Size())
+            } else {
+                self.SetIndex(self.Index() - 1)
+            }
+            return true
+        }
+        const owner = self.Row().base.Parent()
+        if owner.IsNull() return false
+        const slots = owner.Slots()
+        for i in range(0, slots.Size(), 1) {
+            if slots.At(i).Same(self.Row()) && i > 0 {
+                self.SetRow(slots.At(i - 1))
+                self.SetIndex(self.Row().Size())
+                return true
+            }
+        }
+        const prow = owner.Parent().AsRow()
+        if prow.IsNull() return false
+        self.SetRow(prow.Clone())
+        self.SetIndex(prow.IndexOf(owner))
+        return true
+    }
+
+    fn MoveRight(self, extend bool) void {
+        if !self.Pending().IsNone() {
+            self.FinishPending()
+        }
+        self.SetTextMode(false)
+        self.EndCoalesce()
+        if extend {
+            if self.Anchor() < 0 {
+                self.SetAnchor(self.Index())
+            }
+            if self.Index() < self.Row().Size() {
+                self.SetIndex(self.Index() + 1)
+            }
+            self.EmitMoved()
+            return
+        }
+        if self.HasSelection() {
+            self.SetIndex(self.SelEnd())
+            self.SetAnchor(-1)
+            self.EmitMoved()
+            return
+        }
+        self.SetAnchor(-1)
+        discard self.StepRight()
+        self.EmitMoved()
+    }
+
+    fn MoveLeft(self, extend bool) void {
+        if !self.Pending().IsNone() {
+            self.FinishPending()
+        }
+        self.SetTextMode(false)
+        self.EndCoalesce()
+        if extend {
+            if self.Anchor() < 0 {
+                self.SetAnchor(self.Index())
+            }
+            if self.Index() > 0 {
+                self.SetIndex(self.Index() - 1)
+            }
+            self.EmitMoved()
+            return
+        }
+        if self.HasSelection() {
+            self.SetIndex(self.SelStart())
+            self.SetAnchor(-1)
+            self.EmitMoved()
+            return
+        }
+        self.SetAnchor(-1)
+        discard self.StepLeft()
+        self.EmitMoved()
+    }
+
+    fn Home(self, extend bool) void {
+        if extend && self.Anchor() < 0 {
+            self.SetAnchor(self.Index())
+        }
+        if !extend {
+            self.SetAnchor(-1)
+        }
+        self.SetIndex(0)
+        self.EmitMoved()
+    }
+
+    fn End(self, extend bool) void {
+        if extend && self.Anchor() < 0 {
+            self.SetAnchor(self.Index())
+        }
+        if !extend {
+            self.SetAnchor(-1)
+        }
+        self.SetIndex(self.Row().Size())
+        self.EmitMoved()
+    }
+
+    fn CollectSlots(self, r Row, list cells.List<Row>) void {
+        list.Add(r.Clone())
+        for n in r.Items().Items() {
+            if n.IsToken() || n.IsSpace() continue
+            for s in n.Slots().Items() {
+                self.CollectSlots(s, list)
+            }
+        }
+    }
+
+    fn NextSlot(self, backwards bool) void {
+        if !self.Pending().IsNone() {
+            self.FinishPending()
+        }
+        const list = cells.Handles<Row>()
+        self.CollectSlots(self.Doc().Root(), list)
+        const at = list.IndexOf(self.Row())
+        if at < 0 return
+        const n = list.Size()
+        for k in range(1, n + 1, 1) {
+            const j = (at - k + n * 2) % n if backwards else (at + k) % n
+            const cand = list.At(j)
+            if cand.Size() == 0 || k == n {
+                self.SetRow(cand.Clone())
+                self.SetIndex(cand.Size() if backwards else 0)
+                self.SetAnchor(-1)
+                self.EmitMoved()
+                return
+            }
+        }
+        if !backwards {
+            self.SetRow(list.At((at + 1) % n))
+            self.SetIndex(0)
+        } else {
+            self.SetRow(list.At((at - 1 + n) % n))
+            self.SetIndex(self.Row().Size())
+        }
+        self.SetAnchor(-1)
+        self.EmitMoved()
+    }
+
+    fn SelectionCopy(self) Row {
+        if !self.HasSelection() return NewRow()
+        return self.Row().Slice(self.SelStart(), self.SelEnd())
+    }
+
+    fn TakeSelection(self) Row {
+        const r = NewRow()
+        if !self.HasSelection() return r
+        const s = self.SelStart()
+        const e = self.SelEnd()
+        for i in range(s, e, 1) {
+            r.Append(self.Row().RemoveAt(s))
+        }
+        self.SetIndex(s)
+        self.SetAnchor(-1)
+        return r
+    }
+
+    fn DeleteSelection(self) void {
+        if !self.HasSelection() return
+        self.Checkpoint("")
+        discard self.TakeSelection()
+        self.NotifyChange()
+    }
+
+    fn Put(self, n FormulaNode) void {
+        self.Row().Insert(self.Index(), n)
+        self.SetIndex(self.Index() + 1)
+    }
+
+    fn OperandBefore(self) Row {
+        var i = self.Index()
+        while i > 0 {
+            const n = self.Row().Get(i - 1)
+            const t = n.AsToken()
+            if !t.IsNull() && t.Kind() == TokenKind.Operator && !t.Prime() {
+                const cls = t.ForcedClass() if t.ForcedClass() != AtomClass.None else SymbolsCharClass(t.Text())
+                if cls == AtomClass.Bin || cls == AtomClass.Rel || cls == AtomClass.Punct || cls == AtomClass.Open || SymbolsIsLargeOp(t.Text()) break
+            }
+            if n.IsSpace() break
+            i -= 1
+        }
+        if i == self.Index() return NoRow()
+        const r = NewRow()
+        var k = i
+        while k < self.Index() {
+            r.Append(self.Row().RemoveAt(i))
+            k += 1
+        }
+        self.SetIndex(i)
+        return r
+    }
+
+    fn EnterFirstEmpty(self, n FormulaNode, preferred i32) void {
+        const slots = n.Slots()
+        if preferred >= 0 && preferred < slots.Size() {
+            self.SetRow(slots.At(preferred))
+            self.SetIndex(self.Row().Size())
+            return
+        }
+        for s in slots.Items() {
+            if s.Size() == 0 {
+                self.SetRow(s.Clone())
+                self.SetIndex(0)
+                return
+            }
+        }
+        const p = n.Parent().AsRow()
+        if !p.IsNull() {
+            self.SetRow(p.Clone())
+            self.SetIndex(p.IndexOf(n) + 1)
+        }
+    }
+
+    fn InsertNode(self, n FormulaNode, slot i32, wrap bool) void {
+        if !self.Pending().IsNone() {
+            self.FinishPending()
+        }
+        self.Checkpoint("")
+        const sel = self.TakeSelection() if self.HasSelection() else NoRow()
+        self.Put(n)
+        if !sel.IsNull() && wrap && n.Slots().Size() > 0 {
+            const slots = n.Slots()
+            const target = slots.At(1) if slots.Size() > 1 && n.IsRadical() && !n.AsRadical().Index().IsNull() else slots.At(0)
+            target.MoveFrom(sel)
+        }
+        if n.Slots().Size() > 0 && !n.IsScripts() {
+            self.EnterFirstEmpty(n, slot)
+        } else {
+            if n.IsScripts() {
+                self.EnterFirstEmpty(n, slot)
+            }
+        }
+        self.SetExpectBrace(n.Slots().Size() > 0 && !n.IsFenced())
+        self.NotifyChange()
+    }
+
+    fn InsertRow(self, r Row) void {
+        if r.Size() == 0 return
+        if !self.Pending().IsNone() {
+            self.FinishPending()
+        }
+        self.Checkpoint("")
+        if self.HasSelection() {
+            discard self.TakeSelection()
+        }
+        const items = cells.Handles<FormulaNode>()
+        items.AddAll(r.Items())
+        r.Clear()
+        for n in items.Items() {
+            self.Put(n)
+        }
+        self.NotifyChange()
+    }
+
+    fn InsertFraction(self, fromOperand bool) void {
+        if !self.Pending().IsNone() {
+            self.FinishPending()
+        }
+        self.Checkpoint("")
+        var num = NoRow()
+        if self.HasSelection() {
+            num = self.TakeSelection()
+        } else {
+            if fromOperand {
+                num = self.OperandBefore()
+            }
+        }
+        const f = NewFrac(num, NoRow())
+        self.Put(f.base)
+        if !num.IsNull() && num.Size() > 0 {
+            self.SetRow(f.Den())
+            self.SetIndex(0)
+        } else {
+            self.SetRow(f.Num())
+            self.SetIndex(0)
+        }
+        self.SetExpectBrace(true)
+        self.NotifyChange()
+    }
+
+    fn InsertScript(self, sup bool) void {
+        if !self.Pending().IsNone() {
+            self.FinishPending()
+        }
+        self.Checkpoint("")
+        if self.HasSelection() {
+            const sel = self.TakeSelection()
+            const g = sel.RemoveAt(0) if sel.Size() == 1 else NewGroup(sel).base.Clone()
+            self.Put(g)
+        }
+        var s = self.Row().Get(self.Index() - 1).AsScripts() if self.Index() > 0 else NoScripts()
+        if !s.IsNull() && !s.Pre() {
+            if sup && s.Sup().IsNull() {
+                s.ApplySup(NewRow())
+            }
+            if !sup && s.Sub().IsNull() {
+                s.ApplySub(NewRow())
+            }
+            self.SetRow(s.Sup() if sup else s.Sub())
+            self.SetIndex(self.Row().Size())
+            self.SetExpectBrace(true)
+            self.NotifyChange()
+            return
+        }
+        s = NewScripts(NoRow() if sup else NewRow(), NewRow() if sup else NoRow())
+        self.Put(s.base)
+        self.SetRow(s.Sup() if sup else s.Sub())
+        self.SetIndex(0)
+        self.SetExpectBrace(true)
+        self.NotifyChange()
+    }
+
+    fn InsertSubsup(self) void {
+        if !self.Pending().IsNone() {
+            self.FinishPending()
+        }
+        self.Checkpoint("")
+        const s = NewScripts(NewRow(), NewRow())
+        self.Put(s.base)
+        self.SetRow(s.Sub())
+        self.SetIndex(0)
+        self.NotifyChange()
+    }
+
+    fn InsertBigOperator(self, ch String, withLimits bool) void {
+        if !self.Pending().IsNone() {
+            self.FinishPending()
+        }
+        self.Checkpoint("")
+        const sel = self.TakeSelection() if self.HasSelection() else NoRow()
+        self.Put(NewTokenOp(ch).base)
+        var s = NoScripts()
+        if withLimits {
+            s = NewScripts(NewRow(), NewRow())
+            self.Put(s.base)
+        }
+        if !sel.IsNull() {
+            const items = cells.Handles<FormulaNode>()
+            items.AddAll(sel.Items())
+            sel.Clear()
+            for n in items.Items() {
+                self.Put(n)
+            }
+        }
+        if !s.IsNull() {
+            self.SetRow(s.Sub())
+            self.SetIndex(0)
+        }
+        self.NotifyChange()
+    }
+
+    fn InsertFenced(self, open String, close String) void {
+        const f = NewFenced(open, close, NoRow())
+        self.InsertNode(f.base, -1, true)
+        if f.Body().Size() > 0 {
+            self.SetRow(f.Body())
+            self.SetIndex(f.Body().Size())
+            self.EmitMoved()
+        }
+    }
+
+    fn InsertTable(self, kind TableKind, rows i32, cols i32) void {
+        const t = NewTableSized(kind, rows, cols)
+        self.InsertNode(t.base, -1, true)
+    }
+
+    fn InsertAccent(self, mark String, stretchy bool, under bool) void {
+        if !self.HasSelection() && self.Index() > 0 && !stretchy && self.Row().Get(self.Index() - 1).IsToken() {
+            const t = self.Row().Get(self.Index() - 1).AsToken()
+            if t.Kind() != TokenKind.Operator || cells.CharCount(t.Text()) == 1 {
+                self.Checkpoint("")
+                discard self.Row().RemoveAt(self.Index() - 1)
+                self.SetIndex(self.Index() - 1)
+                const b = NewRow()
+                b.Append(t.base)
+                self.Put(NewAccent(mark, b, stretchy, under).base)
+                self.NotifyChange()
+                return
+            }
+        }
+        self.InsertNode(NewAccent(mark, NoRow(), stretchy, under).base, -1, true)
+    }
+
+    fn InsertTextMode(self) void {
+        self.SetTextMode(!self.TextMode())
+        self.EndCoalesce()
+        self.EmitMoved()
+    }
+
+    fn CurrentTable(self, &r i32, &c i32) Table {
+        r = -1
+        c = -1
+        var cur = self.Row()
+        while !cur.IsNull() {
+            const t = cur.base.Parent().AsTable()
+            if !t.IsNull() && t.Locate(cur, &r, &c) return t.Clone()
+            const owner = cur.base.Parent()
+            if owner.IsNull() return NoTable()
+            cur = owner.Parent().AsRow()
+        }
+        return NoTable()
+    }
+
+    fn InTable(self) bool {
+        var r = 0
+        var c = 0
+        return !self.CurrentTable(&r, &c).IsNull()
+    }
+
+    fn TableInsertRow(self, below bool) void {
+        var r = 0
+        var c = 0
+        const t = self.CurrentTable(&r, &c)
+        if t.IsNull() return
+        self.Checkpoint("")
+        const at = r + 1 if below else r
+        t.InsertRow(at, t.ColumnCount())
+        const colValue = 1 if t.Kind() == TableKind.Align && t.ColumnCount() > 1 else 0
+        self.SetRow(t.Cell(at, colValue))
+        self.SetIndex(0)
+        self.NotifyChange()
+    }
+
+    fn TableInsertColumn(self, right bool) void {
+        var r = 0
+        var c = 0
+        const t = self.CurrentTable(&r, &c)
+        if t.IsNull() return
+        self.Checkpoint("")
+        const at = c + 1 if right else c
+        t.InsertColumn(at)
+        self.SetRow(t.Cell(r, at))
+        self.SetIndex(0)
+        self.NotifyChange()
+    }
+
+    fn TableDeleteRow(self) void {
+        var r = 0
+        var c = 0
+        const t = self.CurrentTable(&r, &c)
+        if t.IsNull() return
+        self.Checkpoint("")
+        if t.RowCount() <= 1 {
+            self.RemoveTable(t)
+            return
+        }
+        t.RemoveRow(r)
+        const next = t.Cell(numeric.MinInt(r, t.RowCount() - 1), c)
+        self.SetRow(next.Clone() if !next.IsNull() else t.Cell(0, 0))
+        self.SetIndex(0)
+        self.NotifyChange()
+    }
+
+    fn TableDeleteColumn(self) void {
+        var r = 0
+        var c = 0
+        const t = self.CurrentTable(&r, &c)
+        if t.IsNull() return
+        self.Checkpoint("")
+        if t.ColumnCount() <= 1 {
+            self.RemoveTable(t)
+            return
+        }
+        t.RemoveColumn(c)
+        const next = t.Cell(r, numeric.MinInt(c, t.ColumnCount() - 1))
+        self.SetRow(next.Clone() if !next.IsNull() else t.Cell(0, 0))
+        self.SetIndex(0)
+        self.NotifyChange()
+    }
+
+    fn RemoveTable(self, t Table) void {
+        const p = t.base.Parent().AsRow()
+        if p.IsNull() return
+        const at = p.IndexOf(t.base)
+        discard p.RemoveAt(at)
+        self.SetRow(p.Clone())
+        self.SetIndex(at)
+        self.NotifyChange()
+    }
+
+    fn NextCell(self) void {
+        var r = 0
+        var c = 0
+        const t = self.CurrentTable(&r, &c)
+        if t.IsNull() {
+            self.NextSlot(false)
+            return
+        }
+        if c + 1 < t.Rows().At(r).Size() {
+            self.SetRow(t.Cell(r, c + 1))
+        } else {
+            if r + 1 < t.RowCount() {
+                self.SetRow(t.Cell(r + 1, 0))
+            } else {
+                const p = t.base.Parent().AsRow()
+                if !p.IsNull() {
+                    self.SetRow(p.Clone())
+                    self.SetIndex(p.IndexOf(t.base) + 1)
+                    self.SetAnchor(-1)
+                    self.EmitMoved()
+                    return
+                }
+            }
+        }
+        self.SetIndex(0)
+        self.SetAnchor(-1)
+        self.EmitMoved()
+    }
+
+    fn NewLine(self) void {
+        if !self.Pending().IsNone() {
+            self.FinishPending()
+        }
+        var r = 0
+        var c = 0
+        const t = self.CurrentTable(&r, &c)
+        if !t.IsNull() && (t.Kind() == TableKind.Align || t.Kind() == TableKind.Gather || t.Kind() == TableKind.Cases || t.Kind().IsMatrix() || t.Kind() == TableKind.Array) {
+            self.TableInsertRow(true)
+            return
+        }
+        if !self.Row().Same(self.Doc().Root()) return
+        self.Checkpoint("")
+        const before = NewRow()
+        const after = NewRow()
+        var i = 0
+        while i < self.Index() {
+            before.Append(self.Row().Get(i).Copy())
+            i += 1
+        }
+        var i2 = self.Index()
+        while i2 < self.Row().Size() {
+            after.Append(self.Row().Get(i2).Copy())
+            i2 += 1
+        }
+        const table = NewTable(TableKind.Align)
+        table.AddRowCells(EditorSplitAtRelation(before), .None, false, .None)
+        table.AddRowCells(EditorSplitAtRelation(after), .None, false, .None)
+        const root = NewRow()
+        root.Append(table.base)
+        self.Doc().ApplyRoot(root)
+        table.Tags().Set(0, self.Doc().Tag())
+        self.Doc().SetTag(.None)
+        self.SetRow(table.Cell(1, 1))
+        self.SetIndex(0)
+        self.SetAnchor(-1)
+        self.NotifyChange()
+    }
+
+    fn Backspace(self) void {
+        if !self.Pending().IsNone() {
+            if cells.Length(cells.OrEmpty(self.Pending())) > 0 {
+                self.SetPending(.Some(cells.Substring(cells.OrEmpty(self.Pending()), 0, cells.Length(cells.OrEmpty(self.Pending())) - 1)))
+            } else {
+                self.SetPending(.None)
+            }
+            self.EmitChanged()
+            self.EmitMoved()
+            return
+        }
+        if self.HasSelection() {
+            self.DeleteSelection()
+            return
+        }
+        if self.Index() > 0 {
+            const n = self.Row().Get(self.Index() - 1)
+            if n.IsToken() || n.IsSpace() {
+                self.Checkpoint("delete")
+                discard self.Row().RemoveAt(self.Index() - 1)
+                self.SetIndex(self.Index() - 1)
+                self.NotifyChange()
+                return
+            }
+            var empty = true
+            for s in n.Slots().Items() {
+                if s.Size() > 0 {
+                    empty = false
+                }
+            }
+            if empty {
+                self.Checkpoint("")
+                discard self.Row().RemoveAt(self.Index() - 1)
+                self.SetIndex(self.Index() - 1)
+                self.NotifyChange()
+                return
+            }
+            self.SetAnchor(self.Index() - 1)
+            self.EmitMoved()
+            return
+        }
+        const owner = self.Row().base.Parent()
+        if owner.IsNull() return
+        const prow = owner.Parent().AsRow()
+        if prow.IsNull() return
+        var r = -1
+        var c = -1
+        const t = owner.AsTable()
+        if !t.IsNull() && t.Locate(self.Row(), &r, &c) && (r > 0 || c > 0) {
+            self.SetRow(t.Cell(r, c - 1) if c > 0 else t.Cell(r - 1, t.Rows().At(r - 1).Size() - 1))
+            self.SetIndex(self.Row().Size())
+            self.EmitMoved()
+            return
+        }
+        var allEmpty = true
+        for s in owner.Slots().Items() {
+            if s.Size() > 0 {
+                allEmpty = false
+            }
+        }
+        const at = prow.IndexOf(owner)
+        if allEmpty {
+            self.Checkpoint("")
+            discard prow.RemoveAt(at)
+            self.SetRow(prow.Clone())
+            self.SetIndex(at)
+            self.NotifyChange()
+            return
+        }
+        if owner.IsFenced() || owner.IsGroup() || owner.IsStyle() || owner.IsAccent() || owner.IsEnclose() || owner.IsRadical() && owner.AsRadical().Index().IsNull() {
+            self.Checkpoint("")
+            const body = owner.Slots().At(0)
+            discard prow.RemoveAt(at)
+            var k = at
+            const items = cells.Handles<FormulaNode>()
+            items.AddAll(body.Items())
+            body.Clear()
+            for it in items.Items() {
+                const before = k
+                k += 1
+                prow.Insert(before, it)
+            }
+            self.SetRow(prow.Clone())
+            self.SetIndex(at)
+            self.NotifyChange()
+            return
+        }
+        self.SetRow(prow.Clone())
+        self.SetAnchor(at)
+        self.SetIndex(at + 1)
+        self.EmitMoved()
+    }
+
+    fn DeleteForward(self) void {
+        if !self.Pending().IsNone() return
+        if self.HasSelection() {
+            self.DeleteSelection()
+            return
+        }
+        if self.Index() < self.Row().Size() {
+            const n = self.Row().Get(self.Index())
+            if n.IsToken() || n.IsSpace() {
+                self.Checkpoint("delete")
+                discard self.Row().RemoveAt(self.Index())
+                self.NotifyChange()
+                return
+            }
+            var empty = true
+            for s in n.Slots().Items() {
+                if s.Size() > 0 {
+                    empty = false
+                }
+            }
+            if empty {
+                self.Checkpoint("")
+                discard self.Row().RemoveAt(self.Index())
+                self.NotifyChange()
+                return
+            }
+            self.SetAnchor(self.Index() + 1)
+            self.EmitMoved()
+        }
+    }
+
+    fn MergeFunction(self) void {
+        const sb = cells.NewWriter()
+        var start = self.Index()
+        while start > 0 {
+            const t = self.Row().Get(start - 1).AsToken()
+            if t.IsNull() || t.Kind() != TokenKind.Ident || t.Variant() != MathVariant.Default break
+            if cells.CharCount(t.Text()) > 1 && !SymbolsIsFunction(t.Text()) break
+            sb.Prepend(t.Text())
+            start -= 1
+            if cells.CharCount(t.Text()) > 1 break
+        }
+        const all = sb.Text()
+        for len in range(cells.Length(all), 2 - 1, -1) {
+            const cand = cells.Substring(all, cells.Length(all) - len, -1)
+            if !EditorAutodetectFunction(cand) continue
+            var count = 0
+            var acc = 0
+            var i = self.Index() - 1
+            while i >= 0 && acc < len {
+                acc += cells.Length(self.Row().Get(i).AsToken().Text())
+                count += 1
+                i -= 1
+            }
+            if acc != len continue
+            for i2 in range(0, count, 1) {
+                discard self.Row().RemoveAt(self.Index() - count)
+            }
+            self.SetIndex(self.Index() - count)
+            const f = NewTokenIdent(cand)
+            f.SetForcedClass(AtomClass.Op)
+            self.Put(f.base)
+            return
+        }
+    }
+
+    fn CombineOperator(self, ch String) bool {
+        if self.Index() == 0 return false
+        const p = self.Row().Get(self.Index() - 1).AsToken()
+        if p.IsNull() || p.Kind() != TokenKind.Operator return false
+        var r Option<String> = .None
+        const pair = p.Text() + ch
+        if pair == "<=" {
+            r = .Some("≤")
+        }
+        if pair == ">=" {
+            r = .Some("≥")
+        }
+        if pair == "!=" {
+            r = .Some("≠")
+        }
+        if pair == "−>" {
+            r = .Some("→")
+        }
+        if pair == "=>" {
+            r = .Some("⇒")
+        }
+        if pair == "<−" {
+            r = .Some("←")
+        }
+        if pair == "+−" {
+            r = .Some("±")
+        }
+        if pair == "−+" {
+            r = .Some("∓")
+        }
+        if pair == "<<" {
+            r = .Some("≪")
+        }
+        if pair == ">>" {
+            r = .Some("≫")
+        }
+        if pair == "~=" {
+            r = .Some("≅")
+        }
+        if pair == "==" {
+            r = .Some("≡")
+        }
+        if pair == "<>" {
+            r = .Some("≠")
+        }
+        if pair == "≤>" {
+            r = .Some("⇔")
+        }
+        if pair == "←>" {
+            r = .Some("↔")
+        }
+        if r.IsNone() return false
+        p.SetText(cells.OrEmpty(r))
+        return true
+    }
+
+    fn TypeText(self, text String) void {
+        var i = 0
+        var c u32 = 0
+        while cells.NextChar(text, &i, &c) {
+            self.InsertChar(c)
+        }
+    }
+
+    fn InsertChar(self, c u32) void {
+        if !self.Pending().IsNone() {
+            if cells.IsLetter(c) && c < 128 {
+                self.SetPending(.Some(cells.OrEmpty(self.Pending()) + cells.CharText(c)))
+                self.EmitChanged()
+                self.EmitMoved()
+                return
+            }
+            self.FinishPending()
+            if c == 32 return
+        }
+        if !self.TextMode() && self.InLinear() && !self.HasSelection() {
+            self.Checkpoint("type")
+            const lt = NewTokenPlain(cells.CharText(c))
+            lt.SetVariant(MathVariant.Normal)
+            lt.SetLinear(true)
+            self.Put(lt.base)
+            self.NotifyChange()
+            return
+        }
+        const eb = self.ExpectBrace()
+        self.SetExpectBrace(false)
+        if !self.TextMode() && eb && c == 123 {
+            self.SetAutoSlot(NoRow())
+        }
+        if !self.TextMode() && !self.AutoSlot().IsNull() && self.Row().Same(self.AutoSlot()) && self.Row().Size() > 0 && EditorEndsOperand(c) {
+            const owner = self.Row().base.Parent()
+            const prow = owner.Parent().AsRow() if !owner.IsNull() else NoRow()
+            self.SetAutoSlot(NoRow())
+            if !prow.IsNull() {
+                self.SetRow(prow.Clone())
+                self.SetIndex(prow.IndexOf(owner) + 1)
+                self.EmitMoved()
+            }
+            if c == 32 return
+        }
+        if !self.TextMode() && self.LatexBrace(c, eb) return
+        if self.TextMode() {
+            if self.HasSelection() {
+                self.Checkpoint("")
+                discard self.TakeSelection()
+            } else {
+                self.Checkpoint("type")
+            }
+            const t = NewTokenPlain(cells.CharText(c))
+            t.SetVariant(MathVariant.Normal)
+            self.Put(t.base)
+            self.NotifyChange()
+            return
+        }
+        if c == 92 {
+            if self.HasSelection() {
+                self.DeleteSelection()
+            }
+            self.SetPending(.Some(""))
+            self.EmitChanged()
+            self.EmitMoved()
+            return
+        }
+        if c == 32 return
+        if c == 94 {
+            self.InsertScript(true)
+            self.SetAutoSlot(self.Row())
+            return
+        }
+        if c == 95 {
+            self.InsertScript(false)
+            self.SetAutoSlot(self.Row())
+            return
+        }
+        if c == 47 {
+            self.InsertFraction(true)
+            if self.Row().base.Parent().IsFrac() && self.Row().base.Parent().AsFrac().Den().Same(self.Row()) {
+                self.SetAutoSlot(self.Row())
+            }
+            return
+        }
+        if c == 39 {
+            self.Checkpoint("type")
+            const pt = NewTokenOp("′")
+            pt.SetPrime(true)
+            const s = self.Row().Get(self.Index() - 1).AsScripts() if self.Index() > 0 else NoScripts()
+            if !s.IsNull() && !s.Sup().IsNull() && LatexParserIsPrimeRow(s.Sup()) {
+                s.Sup().Append(pt.base)
+            } else {
+                const items = cells.Handles<FormulaNode>()
+                items.Add(pt.base.Clone())
+                const ns = NewScripts(NoRow(), NewRowWith(items))
+                self.Put(ns.base)
+            }
+            self.NotifyChange()
+            return
+        }
+        const ch = cells.CharText(c)
+        const close = SymbolsMatchingClose(ch)
+        if ch == "|" {
+            const f = self.Row().base.Parent().AsFenced()
+            if !f.IsNull() && f.Close() == "|" && self.Index() == self.Row().Size() && self.Row().Size() > 0 {
+                self.ExitFenced(f)
+                return
+            }
+        }
+        if !close.IsNone() && (ch == "(" || ch == "[" || ch == "{" || ch == "|") {
+            self.InsertFenced(ch, cells.OrEmpty(close))
+            return
+        }
+        if ch == ")" || ch == "]" || ch == "}" {
+            const f = self.Row().base.Parent().AsFenced()
+            if !f.IsNull() && f.Close() == ch && self.Index() == self.Row().Size() {
+                self.ExitFenced(f)
+                return
+            }
+        }
+        if c == 38 && self.InTable() {
+            self.NextCell()
+            return
+        }
+        if self.HasSelection() {
+            self.Checkpoint("")
+            discard self.TakeSelection()
+        } else {
+            self.Checkpoint("type")
+        }
+        const ellipsis = c == 46 && self.Index() >= 2 && self.Row().Get(self.Index() - 1).IsToken() && self.Row().Get(self.Index() - 1).AsToken().Text() == "." && self.Row().Get(self.Index() - 2).IsToken() && self.Row().Get(self.Index() - 2).AsToken().Text() == "."
+        if ellipsis {
+            discard self.Row().RemoveAt(self.Index() - 1)
+            discard self.Row().RemoveAt(self.Index() - 2)
+            self.SetIndex(self.Index() - 2)
+            self.Put(NewTokenOp("…").base)
+        } else {
+            if cells.IsDigit(c) || c == 46 && self.Index() > 0 && self.Row().Get(self.Index() - 1).IsToken() && self.Row().Get(self.Index() - 1).AsToken().Kind() == TokenKind.Number && self.Row().Get(self.Index() - 1).AsToken().Text() != "." {
+                self.Put(NewTokenNumber(ch).base)
+            } else {
+                if cells.IsLetter(c) {
+                    const sym = SymbolsByChar(ch)
+                    if !sym.IsNull() && sym.Largeop() {
+                        self.Put(NewTokenOp(ch).base)
+                    } else {
+                        self.Put(NewTokenIdent(ch).base)
+                        if c < 128 {
+                            self.MergeFunction()
+                        } else {
+                            if self.Index() >= 2 {
+                                const f = self.Row().Get(self.Index() - 2).AsToken()
+                                if !f.IsNull() && f.Kind() == TokenKind.Ident && cells.CharCount(f.Text()) > 1 && SymbolsIsFunction(f.Text() + ch) {
+                                    f.SetText(f.Text() + ch)
+                                    discard self.Row().RemoveAt(self.Index() - 1)
+                                    self.SetIndex(self.Index() - 1)
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    var op = strings.Copy(ch)
+                    if op == "-" {
+                        op = "−"
+                    }
+                    if op == "*" {
+                        op = "⋅"
+                    }
+                    if !SymbolsAutocorrect().IsNull() || !self.CombineOperator(op) {
+                        if op == "." && self.Index() >= 2 && self.Row().Get(self.Index() - 1).IsToken() && self.Row().Get(self.Index() - 1).AsToken().Text() == "." && self.Row().Get(self.Index() - 2).IsToken() && self.Row().Get(self.Index() - 2).AsToken().Text() == "." {
+                            discard self.Row().RemoveAt(self.Index() - 1)
+                            discard self.Row().RemoveAt(self.Index() - 2)
+                            self.SetIndex(self.Index() - 2)
+                            self.Put(NewTokenOp("…").base)
+                        } else {
+                            const sym = SymbolsByChar(op)
+                            const t = NewToken(TokenKind.Ident if !sym.IsNull() && sym.Category() == "greek" else TokenKind.Operator, op)
+                            self.Put(t.base)
+                            discard self.AutocorrectOperators()
+                        }
+                    }
+                }
+            }
+        }
+        self.NotifyChange()
+    }
+
+    fn LatexBrace(self, c u32, eb bool) bool {
+        if c == 123 && eb return true
+        if c == 91 && eb && self.Row().Size() == 0 {
+            const rad = self.Row().base.Parent().AsRadical()
+            if !rad.IsNull() && rad.Index().IsNull() && rad.Body().Same(self.Row()) {
+                self.Checkpoint("")
+                rad.ApplyIndex(NewRow())
+                self.SetRow(rad.Index())
+                self.SetIndex(0)
+                self.NotifyChange()
+                return true
+            }
+        }
+        if c == 93 {
+            const rad = self.Row().base.Parent().AsRadical()
+            if !rad.IsNull() && rad.Index().Same(self.Row()) {
+                self.SetRow(rad.Body())
+                self.SetIndex(rad.Body().Size())
+                self.SetExpectBrace(true)
+                self.EmitMoved()
+                return true
+            }
+        }
+        if c == 125 {
+            const owner = self.Row().base.Parent()
+            if owner.IsNull() || owner.IsTable() || owner.IsFenced() && owner.AsFenced().Close() == "}" return false
+            const slots = owner.Slots()
+            for i in range(0, slots.Size(), 1) {
+                if !slots.At(i).Same(self.Row()) continue
+                if i + 1 < slots.Size() {
+                    self.SetRow(slots.At(i + 1))
+                    self.SetIndex(self.Row().Size())
+                    self.SetExpectBrace(true)
+                    self.EmitMoved()
+                    return true
+                }
+            }
+            const prow = owner.Parent().AsRow()
+            if prow.IsNull() return false
+            self.SetRow(prow.Clone())
+            self.SetIndex(prow.IndexOf(owner) + 1)
+            self.EmitMoved()
+            return true
+        }
+        return false
+    }
+
+    fn ExitFenced(self, f Fenced) void {
+        const p = f.base.Parent().AsRow()
+        if p.IsNull() return
+        self.SetRow(p.Clone())
+        self.SetIndex(p.IndexOf(f.base) + 1)
+        self.SetAnchor(-1)
+        self.EndCoalesce()
+        self.EmitMoved()
+    }
+
+    fn FinishPending(self) void {
+        const name = self.Pending()
+        self.SetPending(.None)
+        if name.IsNone() return
+        if cells.IsText(name, "") {
+            self.Checkpoint("")
+            self.Put(NewTokenOp("\\").base)
+            self.NotifyChange()
+            return
+        }
+        const ac = SymbolsAutocorrect()
+        if !ac.IsNull() && ac.IsCustom("\\" + cells.OrEmpty(name)) {
+            const rep = ac.Lookup("\\" + cells.OrEmpty(name))
+            if !rep.IsNone() && self.InsertReplacement(cells.OrEmpty(rep)) return
+        }
+        if !EditorKnownCommand(cells.OrEmpty(name)) && !ac.IsNull() {
+            const rep = ac.Lookup("\\" + cells.OrEmpty(name))
+            if !rep.IsNone() && self.InsertReplacement(cells.OrEmpty(rep)) return
+        }
+        self.RunCommand(cells.OrEmpty(name))
+    }
+
+    fn InsertReplacement(self, text String) bool {
+        if text == "" return false
+        if cells.CharCount(text) == 1 {
+            const c = cells.CharAt(text, 0)
+            if c >= 0x300 && c <= 0x36f || c >= 0x20d0 && c <= 0x20ff {
+                const info = SymbolsAccentForMark(text, false, false)
+                self.InsertAccent(info.Mark() if !info.IsNull() else strings.Copy(text), false, false)
+                return true
+            }
+            self.Checkpoint("")
+            const sym = SymbolsByChar(text)
+            if !sym.IsNull() && sym.Largeop() {
+                self.InsertBigOperator(text, false)
+                return true
+            }
+            const letter = cells.IsLetter(c) || !sym.IsNull() && sym.Category() == "greek"
+            self.Put(NewToken(TokenKind.Ident if letter else TokenKind.Operator, text).base)
+            self.NotifyChange()
+            return true
+        }
+        var failure Option<values.Fault> = .None
+        while true {
+            const got = UnicodeMathParseResult(text) else fault {
+                failure = .Some(fault)
+                break
+            }
+            const res = got.Clone()
+            if res.Root().Size() == 0 return false
+            self.InsertRow(res.Root())
+            return true
+        }
+        match failure {
+            Some(raised): {
+                if raised.Matches("Singularity.Apps.Formula.ParseError") {
+                    const e = raised.Clone()
+                    return false
+                } else {
+                }
+            }
+            None: {}
+        }
+        panic("not reached")
+    }
+
+    fn AutocorrectOperators(self) bool {
+        const ac = SymbolsAutocorrect()
+        if ac.IsNull() || !ac.Enabled() return false
+        const sb = cells.NewWriter()
+        var count = 0
+        var i = self.Index() - 1
+        while i >= 0 && count < 4 {
+            const t = self.Row().Get(i).AsToken()
+            if t.IsNull() || t.Kind() != TokenKind.Operator || t.Prime() || cells.CharCount(t.Text()) != 1 break
+            const ch = "-" if t.Text() == "−" else ("*" if t.Text() == "⋅" else t.Text())
+            sb.Prepend(ch)
+            count += 1
+            i -= 1
+        }
+        if count < 2 return false
+        const tail = sb.Text()
+        for key in ac.OperatorKeys().Items() {
+            if cells.CharCount(key) < 2 || cells.CharCount(key) > count || !strings.EndsWith(tail, key) continue
+            const rep = ac.Lookup(key)
+            if rep.IsNone() || cells.CharCount(cells.OrEmpty(rep)) != 1 continue
+            const n = cells.CharCount(key)
+            for k in range(0, n, 1) {
+                discard self.Row().RemoveAt(self.Index() - 1 - k)
+            }
+            self.SetIndex(self.Index() - n)
+            const sym = SymbolsByChar(cells.OrEmpty(rep))
+            self.Put(NewToken(TokenKind.Ident if !sym.IsNull() && sym.Category() == "greek" else TokenKind.Operator, cells.OrEmpty(rep)).base)
+            return true
+        }
+        return false
+    }
+
+    fn InLinear(self) bool {
+        if self.Index() > 0 && EditorIsLinear(self.Row().Get(self.Index() - 1)) return true
+        return self.Index() < self.Row().Size() && EditorIsLinear(self.Row().Get(self.Index()))
+    }
+
+    fn ToggleLinear(self, syntax LinearSyntax) void {
+        if !self.Pending().IsNone() {
+            self.FinishPending()
+        }
+        if !self.HasSelection() {
+            if self.InLinear() {
+                var a = self.Index()
+                var b = self.Index()
+                while a > 0 && EditorIsLinear(self.Row().Get(a - 1)) {
+                    a -= 1
+                }
+                while b < self.Row().Size() && EditorIsLinear(self.Row().Get(b)) {
+                    b += 1
+                }
+                self.SetAnchor(a)
+                self.SetIndex(b)
+            } else {
+                self.SetAnchor(0)
+                self.SetIndex(self.Row().Size())
+            }
+        }
+        if !self.HasSelection() return
+        var allLinear = true
+        var i = self.SelStart()
+        while i < self.SelEnd() {
+            if !EditorIsLinear(self.Row().Get(i)) {
+                allLinear = false
+            }
+            i += 1
+        }
+        if allLinear {
+            const sb = cells.NewWriter()
+            var i2 = self.SelStart()
+            while i2 < self.SelEnd() {
+                sb.Append(self.Row().Get(i2).AsToken().Text())
+                i2 += 1
+            }
+            var res = NoParseResult()
+            var failure Option<values.Fault> = .None
+            while true {
+                if syntax == LinearSyntax.Latex {
+                    const got = LatexParserParse(sb.Text()) else fault {
+                        failure = .Some(fault)
+                        break
+                    }
+                    res = got.Clone()
+                } else {
+                    const got = UnicodeMathParseResult(sb.Text()) else fault {
+                        failure = .Some(fault)
+                        break
+                    }
+                    res = got.Clone()
+                }
+                break
+            }
+            match failure {
+                Some(raised): {
+                    if raised.Matches("Singularity.Apps.Formula.ParseError") {
+                        const e = raised.Clone()
+                        return
+                    } else {
+                    }
+                }
+                None: {}
+            }
+            const parsed = res.Root()
+            self.Checkpoint("")
+            discard self.TakeSelection()
+            const items = cells.Handles<FormulaNode>()
+            items.AddAll(parsed.Items())
+            parsed.Clear()
+            const start = self.Index()
+            for n in items.Items() {
+                self.Put(n)
+            }
+            self.SetAnchor(start)
+            self.NotifyChange()
+            return
+        }
+        self.Checkpoint("")
+        const sel = self.TakeSelection()
+        const text = LatexWriterWrite(sel, .None, .None) if syntax == LinearSyntax.Latex else UnicodeMathWrite(sel, .None)
+        const start = self.Index()
+        var i2 = 0
+        var c u32 = 0
+        while cells.NextChar(text, &i2, &c) {
+            const t = NewTokenPlain(cells.CharText(c))
+            t.SetVariant(MathVariant.Normal)
+            t.SetLinear(true)
+            self.Put(t.base)
+        }
+        self.SetAnchor(start)
+        self.NotifyChange()
+    }
+
+    fn CurrentEnclose(self) Enclose {
+        var cur = self.Row()
+        while !cur.IsNull() {
+            const owner = cur.base.Parent()
+            if owner.IsNull() return NoEnclose()
+            if owner.IsEnclose() return owner.AsEnclose()
+            cur = owner.Parent().AsRow()
+        }
+        return NoEnclose()
+    }
+
+    fn ToggleEncloseNote(self, note String) void {
+        const e = self.CurrentEnclose()
+        if e.IsNull() return
+        self.Checkpoint("")
+        const words = cells.Texts()
+        for w in cells.Split(e.Notation(), " ", 0).Items() {
+            if w == "" continue
+            if w == "box" || w == "roundedbox" || w == "circle" {
+                for side in cells.TextsOf(["top", "bottom", "left", "right"]).Items() {
+                    words.Add(strings.Copy(side))
+                }
+                continue
+            }
+            words.Add(strings.Copy(w))
+        }
+        if words.Contains(note) {
+            discard words.Remove(note)
+        } else {
+            words.Add(strings.Copy(note))
+        }
+        const full = words.Contains("top") && words.Contains("bottom") && words.Contains("left") && words.Contains("right")
+        const result = cells.Texts()
+        if full {
+            result.Add("box")
+        }
+        for w2 in words.Items() {
+            if full && (w2 == "top" || w2 == "bottom" || w2 == "left" || w2 == "right") continue
+            result.Add(strings.Copy(w2))
+        }
+        if result.Size() == 0 {
+            const p = e.base.Parent().AsRow()
+            if !p.IsNull() {
+                const at = p.IndexOf(e.base)
+                discard p.RemoveAt(at)
+                const items = cells.Handles<FormulaNode>()
+                items.AddAll(e.Body().Items())
+                e.Body().Clear()
+                var k = at
+                for it in items.Items() {
+                    const before = k
+                    k += 1
+                    p.Insert(before, it)
+                }
+                self.SetRow(p.Clone())
+                self.SetIndex(k)
+                self.SetAnchor(-1)
+            }
+        } else {
+            e.SetNotation(cells.Join(" ", result.Copy()))
+        }
+        self.NotifyChange()
+    }
+
+    fn TableAlignColumn(self, align u8) bool {
+        var r = 0
+        var c = 0
+        const t = self.CurrentTable(&r, &c)
+        if t.IsNull() || t.Kind() == TableKind.Align || t.Kind() == TableKind.Gather || t.Kind() == TableKind.Cases return false
+        self.Checkpoint("")
+        const n = t.ColumnCount()
+        const sb = cells.NewWriter()
+        for i in range(0, n, 1) {
+            sb.Append(values.ByteText(align if i == c else t.ColumnAlign(i)))
+        }
+        t.SetColumns(sb.Text())
+        self.NotifyChange()
+        return true
+    }
+
+    fn TableAtCaret(self) Table {
+        var r = 0
+        var c = 0
+        return self.CurrentTable(&r, &c)
+    }
+
+    fn TableSetSpacing(self, columnGap f64, rowGap f64) void {
+        const t = self.TableAtCaret()
+        if t.IsNull() return
+        self.Checkpoint("")
+        t.SetColumnGap(columnGap)
+        t.SetRowGap(rowGap)
+        self.NotifyChange()
+    }
+
+    fn InsertPrescripts(self) void {
+        if !self.Pending().IsNone() {
+            self.FinishPending()
+        }
+        self.Checkpoint("")
+        const s = NewScripts(NewRow(), NewRow())
+        s.SetPre(true)
+        self.Put(s.base)
+        self.SetRow(s.Sub())
+        self.SetIndex(0)
+        self.NotifyChange()
+    }
+
+    fn RunCommand(self, name String) void {
+        var sp = 0.0
+        if SymbolsNamedSpace(name, &sp) {
+            self.Checkpoint("")
+            self.Put(NewSpace(sp).base)
+            self.NotifyChange()
+            return
+        }
+        if name == "frac" || name == "over" {
+            self.InsertFraction(false)
+            return
+        }
+        if name == "dfrac" {
+            const df = NewFrac(NoRow(), NoRow())
+            df.SetDisplay(1)
+            self.InsertNode(df.base, -1, true)
+            return
+        }
+        if name == "binom" {
+            const bf = NewFrac(NoRow(), NoRow())
+            bf.SetLine(false)
+            const bfBody = NewRow()
+            bfBody.Append(bf.base)
+            const fen = NewFenced("(", ")", bfBody)
+            self.InsertNode(fen.base, -1, true)
+            self.SetRow(bf.Num())
+            self.SetIndex(0)
+            self.EmitMoved()
+            return
+        }
+        if name == "sqrt" {
+            self.InsertNode(NewRadical(NoRow(), NoRow()).base, -1, true)
+            return
+        }
+        if name == "root" {
+            self.InsertNode(NewRadical(NoRow(), NewRow()).base, 0, true)
+            return
+        }
+        if name == "text" {
+            self.InsertTextMode()
+            return
+        }
+        if name == "matrix" || name == "pmatrix" || name == "bmatrix" || name == "vmatrix" || name == "Bmatrix" || name == "Vmatrix" {
+            var k = TableKind.Matrix
+            if name == "pmatrix" {
+                k = TableKind.Pmatrix
+            }
+            if name == "bmatrix" {
+                k = TableKind.Bmatrix
+            }
+            if name == "vmatrix" {
+                k = TableKind.Vmatrix
+            }
+            if name == "Bmatrix" {
+                k = TableKind.BraceMatrix
+            }
+            if name == "Vmatrix" {
+                k = TableKind.DoubleVmatrix
+            }
+            self.InsertTable(k, 2, 2)
+            return
+        }
+        if name == "cases" {
+            self.InsertTable(TableKind.Cases, 2, 2)
+            return
+        }
+        if name == "aligned" || name == "align" {
+            self.InsertTable(TableKind.Align, 2, 2)
+            return
+        }
+        if name == "left" {
+            self.InsertFenced("(", ")")
+            return
+        }
+        if name == "boxed" {
+            self.InsertNode(NewEnclose("box", NoRow()).base, -1, true)
+            return
+        }
+        if name == "cancel" {
+            self.InsertNode(NewEnclose("updiagonalstrike", NoRow()).base, -1, true)
+            return
+        }
+        if name == "overset" {
+            self.InsertNode(NewUnderOver(NoRow(), NoRow(), NewRow()).base, 0, true)
+            return
+        }
+        if name == "underset" {
+            self.InsertNode(NewUnderOver(NoRow(), NewRow(), NoRow()).base, 1, true)
+            return
+        }
+        if name == "prescript" {
+            self.InsertPrescripts()
+            return
+        }
+        if name == "lim" {
+            self.Checkpoint("")
+            const lt = NewTokenIdent("lim")
+            lt.SetForcedClass(AtomClass.Op)
+            self.Put(lt.base)
+            const ls = NewScripts(NewRow(), NoRow())
+            self.Put(ls.base)
+            self.SetRow(ls.Sub())
+            self.SetIndex(0)
+            self.NotifyChange()
+            return
+        }
+        var v = MathVariant.Default
+        if SymbolsFontCommand(name, &v) {
+            if self.HasSelection() {
+                self.Checkpoint("")
+                var i = self.SelStart()
+                while i < self.SelEnd() {
+                    const t = self.Row().Get(i).AsToken()
+                    if !t.IsNull() {
+                        t.SetVariant(v)
+                    }
+                    i += 1
+                }
+                self.NotifyChange()
+            }
+            return
+        }
+        const acc = SymbolsAccent(name)
+        if !acc.IsNull() {
+            self.InsertAccent(acc.Mark(), acc.Stretchy(), acc.Under())
+            return
+        }
+        if SymbolsIsFunction(name) {
+            self.Checkpoint("")
+            const f = NewTokenIdent(name)
+            f.SetForcedClass(AtomClass.Op)
+            self.Put(f.base)
+            self.NotifyChange()
+            return
+        }
+        const sym = SymbolsByCommand(name)
+        if !sym.IsNull() {
+            if sym.Largeop() {
+                self.InsertBigOperator(sym.Ch(), false)
+                return
+            }
+            self.Checkpoint("")
+            const t = NewToken(TokenKind.Ident if sym.Category() == "greek" || sym.Cls() == AtomClass.Ord && cells.IsLetter(cells.CharAt(sym.Ch(), 0)) else TokenKind.Operator, sym.Ch())
+            self.Put(t.base)
+            self.NotifyChange()
+            return
+        }
+        self.Checkpoint("")
+        const err = NewTokenIdent("\\" + name)
+        err.SetError(true)
+        self.Put(err.base)
+        self.NotifyChange()
+    }
+
+    fn ApplyVariant(self, v MathVariant) void {
+        if !self.HasSelection() return
+        self.Checkpoint("")
+        var i = self.SelStart()
+        while i < self.SelEnd() {
+            EditorSetVariant(self.Row().Get(i), v)
+            i += 1
+        }
+        self.NotifyChange()
+    }
+
+    fn WrapStyle(self, color Option<String>, display i32) void {
+        const st = NewStyle(NoRow())
+        st.SetColor(cells.CopyOption(color))
+        st.SetDisplay(display)
+        if display >= 0 {
+            st.SetScriptLevel(0)
+        }
+        self.InsertNode(st.base, -1, true)
+    }
+
+    fn CurrentOwner(self) FormulaNode {
+        return self.Row().base.Parent()
+    }
+}
+
+fn NoEditor() Editor { Editor { cell = cells.NullCell<editorData>() } }
+
+fn editorFields() editorData {
+
+    editorData {
+        anchor = -1
+        pending = .None
+        textMode = false
+        expectBrace = false
+        autoSlot = NoRow()
+        undoStack = cells.Handles<UndoState>()
+        redoStack = cells.Handles<UndoState>()
+        coalesce = ""
+        doc = NoFormulaDoc()
+        row = NoRow()
+        index = 0
+        changedEvent = cells.NewSignal<bool>()
+        movedEvent = cells.NewSignal<bool>()
+    }
+}
+
+fn freshEditor() Editor {
+
+    Editor { cell = cells.NewCell(editorFields()) }
+}
+
+fn NewEditor(doc FormulaDoc) Editor {
+    const made = freshEditor()
+    made.SetDoc(doc.Clone())
+    made.SetRow(doc.Root())
+    made.SetIndex(doc.Root().Size())
+    made
+}
+
+fn EditorPathOf(r Row) cells.List<i32> {
+    var rev = cells.Ints()
+    var cur = r.Clone()
+    while !cur.base.Parent().IsNull() {
+        const owner = cur.base.Parent()
+        const slots = owner.Slots()
+        var si = 0
+        for i in range(0, slots.Size(), 1) {
+            if slots.At(i).Same(cur) {
+                si = i
+            }
+        }
+        const prow = owner.Parent().AsRow()
+        if prow.IsNull() break
+        rev.Add(si)
+        rev.Add(prow.IndexOf(owner))
+        cur = prow.Clone()
+    }
+    const path = values.IntsFilled(rev.Size(), 0)
+    for i in range(0, rev.Size(), 1) {
+        path.Set(i, rev.At(rev.Size() - 1 - i))
+    }
+    return path.Copy()
+}
+
+fn EditorRowAtPath(root Row, path cells.List<i32>) Row {
+    var cur = root.Clone()
+    var i = 0
+    while i + 1 < path.Size() {
+        if path.At(i) < 0 || path.At(i) >= cur.Size() return NoRow()
+        const slots = cur.Get(path.At(i)).Slots()
+        if path.At(i + 1) < 0 || path.At(i + 1) >= slots.Size() return NoRow()
+        cur = slots.At(path.At(i + 1))
+        i += 2
+    }
+    return cur
+}
+
+fn pathVariant(path cells.List<i32>) gvariant.Variant {
+    var made = gvariant.NewArray()
+    for p in path.Items() { made.Add(gvariant.Int32(p)) }
+    made.Array("i")
+}
+
+fn pathFrom(saved gvariant.Variant) cells.List<i32> {
+    const path = cells.Ints()
+    var at u64 = 0
+    while at < saved.Len() {
+        path.Add(values.IntOfI64(saved.Child(at).Signed()))
+        at += 1
+    }
+    path
+}
+
+fn restoreStack(saved gvariant.Variant, stack cells.List<UndoState>) void {
+    var at u64 = 0
+    while at < saved.Len() {
+        const s = EditorStateFrom(saved.Child(at))
+        if !s.IsNull() { stack.Add(s.Clone()) }
+        at += 1
+    }
+}
+
+fn EditorStateVariant(s UndoState) gvariant.Variant {
+    var made = gvariant.NewTuple()
+    made.Add(gvariant.String(MathmlWriterWrite(s.Root(), true, .None, false, s.Tag(), "", "application/x-tex")))
+    made.Add(pathVariant(s.Path()))
+    made.Add(gvariant.Int32(s.Index()))
+    made.Tuple()
+}
+
+fn EditorStateFrom(v gvariant.Variant) UndoState {
+    const res = MathmlReaderParse(v.Child(0).Text()) else { return NoUndoState() }
+    NewUndoState(res.Root(), pathFrom(v.Child(1)), values.IntOfI64(v.Child(2).Signed()), res.Tag())
+}
+
+fn EditorEnterable(n FormulaNode) bool {
+    return !n.IsToken() && !n.IsSpace() && n.Slots().Size() > 0
+}
+
+fn EditorSplitAtRelation(r Row) cells.List<Row> {
+    const cellsValue = cells.Handles<Row>()
+    var at = -1
+    for i in range(0, r.Size(), 1) {
+        const t = r.Get(i).AsToken()
+        if !t.IsNull() && t.Kind() == TokenKind.Operator && SymbolsCharClass(t.Text()) == AtomClass.Rel {
+            at = i
+            break
+        }
+    }
+    const left = NewRow()
+    const right = NewRow()
+    for i in range(0, r.Size(), 1) {
+        if at < 0 || i < at {
+            if at < 0 {
+                right.Append(r.Get(i).Copy())
+            } else {
+                left.Append(r.Get(i).Copy())
+            }
+        } else {
+            right.Append(r.Get(i).Copy())
+        }
+    }
+    if at < 0 && r.Size() > 0 {
+        left.MoveFrom(right)
+    }
+    cellsValue.Add(left.Clone())
+    cellsValue.Add(right.Clone())
+    return cellsValue
+}
+
+fn EditorAutodetectFunction(name String) bool {
+    if name == "ln" return true
+    if cells.Length(name) < 3 && (SymbolsAutocorrect().IsNull() || !SymbolsAutocorrect().IsFunction(name) || equations.IsDefaultFunction(name)) return false
+    return SymbolsIsFunction(name)
+}
+
+fn EditorEndsOperand(c u32) bool {
+    if c == 32 return true
+    var s = cells.CharText(c)
+    if s == "-" {
+        s = "−"
+    }
+    const cls = SymbolsCharClass(s)
+    return cls == AtomClass.Bin || cls == AtomClass.Rel || cls == AtomClass.Punct || c == 41 || c == 93 || c == 125 || c == 124
+}
+
+fn EditorKnownCommand(name String) bool {
+    var sp = 0.0
+    if SymbolsNamedSpace(name, &sp) return true
+    if name == "frac" || name == "over" || name == "dfrac" || name == "binom" || name == "sqrt" || name == "root" || name == "text" || name == "matrix" || name == "pmatrix" || name == "bmatrix" || name == "vmatrix" || name == "Bmatrix" || name == "Vmatrix" || name == "cases" || name == "aligned" || name == "align" || name == "left" || name == "boxed" || name == "cancel" || name == "overset" || name == "underset" || name == "lim" || name == "prescript" || name == "eqref" {
+        return true
+    }
+    var v = MathVariant.Default
+    if SymbolsFontCommand(name, &v) return true
+    if !SymbolsAccent(name).IsNull() return true
+    if SymbolsIsFunction(name) return true
+    return !SymbolsByCommand(name).IsNull()
+}
+
+fn EditorIsLinear(n FormulaNode) bool {
+    const t = n.AsToken()
+    return !t.IsNull() && t.Linear()
+}
+
+fn EditorHasNote(e Enclose, note String) bool {
+    const words = cells.TextSet()
+    for w in cells.Split(e.Notation(), " ", 0).Items() {
+        if w != "" {
+            discard words.Add(strings.Copy(w))
+        }
+    }
+    const all = words.Has("box") || words.Has("roundedbox") || words.Has("circle")
+    if note == "top" || note == "bottom" || note == "left" || note == "right" return all || words.Has(note)
+    return words.Has(note)
+}
+
+fn EditorSetVariant(n FormulaNode, v MathVariant) void {
+    const t = n.AsToken()
+    if !t.IsNull() {
+        if t.Kind() != TokenKind.Operator {
+            t.SetVariant(v)
+        }
+        return
+    }
+    for s in n.Slots().Items() {
+        for c in s.Items().Items() {
+            EditorSetVariant(c, v)
+        }
+    }
+}

@@ -1,0 +1,717 @@
+package formula
+
+import sinty
+import sinty.cells
+import sinty.drawing
+import sinty.i18n
+import sinty.mathobjects
+import sinty.values
+import sit
+import std.text as strings
+
+struct structureInfoData {
+    id String
+    preview String
+    name String
+    category String
+}
+
+struct StructureInfo implements cells.Handle<StructureInfo> {
+    cell cells.Cell<structureInfoData>
+
+    fn Clone(self) StructureInfo { StructureInfo { cell = self.cell.Clone() } }
+
+    fn Same(self, other StructureInfo) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn IdValue(self) String { cells.Read(self.cell, fn(data structureInfoData) String { strings.Copy(data.id) }) }
+
+    fn SetIdValue(self, value String) void { self.cell.Edit(fn(&data structureInfoData) void capture(value) { data.id = strings.Copy(value) }) }
+
+    fn Preview(self) String { cells.Read(self.cell, fn(data structureInfoData) String { strings.Copy(data.preview) }) }
+
+    fn SetPreview(self, value String) void { self.cell.Edit(fn(&data structureInfoData) void capture(value) { data.preview = strings.Copy(value) }) }
+
+    fn Name(self) String { cells.Read(self.cell, fn(data structureInfoData) String { strings.Copy(data.name) }) }
+
+    fn SetName(self, value String) void { self.cell.Edit(fn(&data structureInfoData) void capture(value) { data.name = strings.Copy(value) }) }
+
+    fn Category(self) String { cells.Read(self.cell, fn(data structureInfoData) String { strings.Copy(data.category) }) }
+
+    fn SetCategory(self, value String) void { self.cell.Edit(fn(&data structureInfoData) void capture(value) { data.category = strings.Copy(value) }) }
+}
+
+fn NoStructureInfo() StructureInfo { StructureInfo { cell = cells.NullCell<structureInfoData>() } }
+
+fn structureInfoFields() structureInfoData {
+
+    structureInfoData {
+        id = ""
+        preview = ""
+        name = ""
+        category = ""
+    }
+}
+
+fn freshStructureInfo() StructureInfo {
+
+    StructureInfo { cell = cells.NewCell(structureInfoFields()) }
+}
+
+fn NewStructureInfo(id String, preview String, name String, category String) StructureInfo {
+    const made = freshStructureInfo()
+    made.SetIdValue(strings.Copy(id))
+    made.SetPreview(strings.Copy(preview))
+    made.SetName(strings.Copy(name))
+    made.SetCategory(strings.Copy(category))
+    made
+}
+
+struct structuresData {
+    made bool
+}
+
+struct Structures implements cells.Handle<Structures> {
+    cell cells.Cell<structuresData>
+
+    fn Clone(self) Structures { Structures { cell = self.cell.Clone() } }
+
+    fn Same(self, other Structures) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoStructures() Structures { Structures { cell = cells.NullCell<structuresData>() } }
+
+fn structuresFields() structuresData {
+
+    structuresData {
+        made = true
+    }
+}
+
+fn freshStructures() Structures {
+
+    Structures { cell = cells.NewCell(structuresFields()) }
+}
+
+fn NewStructures() Structures {
+    const made = freshStructures()
+    made
+}
+
+@threadlocal
+var structuresListKept cells.List<StructureInfo> = cells.NullList<StructureInfo>()
+
+fn StructuresList() cells.List<StructureInfo> { structuresListKept.With(fn(value cells.List<StructureInfo>) cells.List<StructureInfo> { value.Clone() }) }
+
+fn SetStructuresList(fresh cells.List<StructureInfo>) void {
+    structuresListKept.Edit(fn(&value cells.List<StructureInfo>) void capture(fresh) { value = fresh.Clone() })
+}
+
+fn StructuresAll() cells.List<StructureInfo> {
+    if !StructuresList().IsNull() return StructuresList()
+    SetStructuresList(cells.Handles<StructureInfo>())
+    const frac = i18n.Tr("Fractions")
+    StructuresAdd("frac", "\\frac{}{}", i18n.Tr("Fraction (Ctrl+F)"), frac)
+    StructuresAdd("dfrac", "\\dfrac{}{}", i18n.Tr("Display Fraction"), frac)
+    StructuresAdd("sfrac", "\\sfrac{}{}", i18n.Tr("Skewed Fraction (Ctrl+/)"), frac)
+    StructuresAdd("binom", "\\binom{}{}", i18n.Tr("Binomial Coefficient"), frac)
+    const scr = i18n.Tr("Scripts and Roots")
+    StructuresAdd("sup", "{\\square}^{}", i18n.Tr("Superscript (Ctrl+H)"), scr)
+    StructuresAdd("sub", "{\\square}_{}", i18n.Tr("Subscript (Ctrl+L)"), scr)
+    StructuresAdd("subsup", "{\\square}_{}^{}", i18n.Tr("Subscript and Superscript (Ctrl+J)"), scr)
+    StructuresAdd("sqrt", "\\sqrt{}", i18n.Tr("Square Root (Ctrl+R)"), scr)
+    StructuresAdd("root", "\\sqrt[]{}", i18n.Tr("Nth Root (Ctrl+Shift+R)"), scr)
+    StructuresAdd("cbrt", "\\sqrt[3]{}", i18n.Tr("Cube Root"), scr)
+    StructuresAdd("prescript", "{}_{}^{}\\square", i18n.Tr("Left Subscript and Superscript"), scr)
+    StructuresAdd("presub", "{}_{}\\square", i18n.Tr("Left Subscript"), scr)
+    StructuresAdd("presup", "{}^{}\\square", i18n.Tr("Left Superscript"), scr)
+    const br = i18n.Tr("Brackets")
+    StructuresAdd("paren", "\\left({}\\right)", i18n.Tr("Parentheses (Ctrl+9)"), br)
+    StructuresAdd("bracket", "\\left[{}\\right]", i18n.Tr("Square Brackets (Ctrl+[)"), br)
+    StructuresAdd("brace", "\\left\\{{}\\right\\}", i18n.Tr("Braces (Ctrl+Shift+[)"), br)
+    StructuresAdd("abs", "\\left|{}\\right|", i18n.Tr("Absolute Value"), br)
+    StructuresAdd("norm", "\\left\\|{}\\right\\|", i18n.Tr("Norm"), br)
+    StructuresAdd("angle", "\\left\\langle{}\\right\\rangle", i18n.Tr("Angle Brackets"), br)
+    StructuresAdd("floor", "\\left\\lfloor{}\\right\\rfloor", i18n.Tr("Floor"), br)
+    StructuresAdd("ceil", "\\left\\lceil{}\\right\\rceil", i18n.Tr("Ceiling"), br)
+    StructuresAdd("eval", "\\left.{}\\right|", i18n.Tr("Evaluation Bar"), br)
+    const big = i18n.Tr("Big Operators")
+    StructuresAdd("sum", "\\sum_{}^{}", i18n.Tr("Summation"), big)
+    StructuresAdd("prod", "\\prod_{}^{}", i18n.Tr("Product"), big)
+    StructuresAdd("int", "\\int_{}^{}", i18n.Tr("Integral"), big)
+    StructuresAdd("iint", "\\iint", i18n.Tr("Double Integral"), big)
+    StructuresAdd("oint", "\\oint", i18n.Tr("Contour Integral"), big)
+    StructuresAdd("bigcup", "\\bigcup_{}^{}", i18n.Tr("Union"), big)
+    StructuresAdd("bigcap", "\\bigcap_{}^{}", i18n.Tr("Intersection"), big)
+    StructuresAdd("lim", "\\lim_{}", i18n.Tr("Limit"), big)
+    const acc = i18n.Tr("Accents")
+    StructuresAdd("hat", "\\hat{}", i18n.Tr("Hat"), acc)
+    StructuresAdd("bar", "\\bar{}", i18n.Tr("Bar"), acc)
+    StructuresAdd("vec", "\\vec{}", i18n.Tr("Vector"), acc)
+    StructuresAdd("tilde", "\\tilde{}", i18n.Tr("Tilde"), acc)
+    StructuresAdd("dot", "\\dot{}", i18n.Tr("Dot"), acc)
+    StructuresAdd("ddot", "\\ddot{}", i18n.Tr("Double Dot"), acc)
+    StructuresAdd("widehat", "\\widehat{}", i18n.Tr("Wide Hat"), acc)
+    StructuresAdd("overline", "\\overline{}", i18n.Tr("Overline"), acc)
+    StructuresAdd("underline", "\\underline{}", i18n.Tr("Underline"), acc)
+    StructuresAdd("overbrace", "\\overbrace{}^{}", i18n.Tr("Brace Above"), acc)
+    StructuresAdd("underbrace", "\\underbrace{}_{}", i18n.Tr("Brace Below"), acc)
+    StructuresAdd("overarrow", "\\overrightarrow{}", i18n.Tr("Arrow Above"), acc)
+    const mat = i18n.Tr("Matrices")
+    StructuresAdd("pmatrix", "\\begin{pmatrix} & \\\\ & \\end{pmatrix}", i18n.Tr("Matrix in Parentheses"), mat)
+    StructuresAdd("bmatrix", "\\begin{bmatrix} & \\\\ & \\end{bmatrix}", i18n.Tr("Matrix in Brackets"), mat)
+    StructuresAdd("vmatrix", "\\begin{vmatrix} & \\\\ & \\end{vmatrix}", i18n.Tr("Determinant"), mat)
+    StructuresAdd("matrix3", "\\begin{matrix} & & \\\\ & & \\\\ & & \\end{matrix}", i18n.Tr("3 by 3 Matrix"), mat)
+    StructuresAdd("cases", "\\begin{cases} & \\\\ & \\end{cases}", i18n.Tr("Cases"), mat)
+    StructuresAdd("aligned", "\\begin{aligned} & = \\\\ & = \\end{aligned}", i18n.Tr("Aligned Equations"), mat)
+    const dec = i18n.Tr("Decorations")
+    StructuresAdd("boxed", "\\boxed{}", i18n.Tr("Box"), dec)
+    StructuresAdd("cancel", "\\cancel{}", i18n.Tr("Cancel"), dec)
+    StructuresAdd("enclose:roundedbox", "\\enclose{roundedbox}{}", i18n.Tr("Rounded Box"), dec)
+    StructuresAdd("enclose:circle", "\\enclose{circle}{}", i18n.Tr("Circle"), dec)
+    StructuresAdd("enclose:top bottom", "\\enclose{top,bottom}{}", i18n.Tr("Border Above and Below"), dec)
+    StructuresAdd("enclose:left right", "\\enclose{left,right}{}", i18n.Tr("Border Left and Right"), dec)
+    StructuresAdd("enclose:top", "\\enclose{top}{}", i18n.Tr("Border Above"), dec)
+    StructuresAdd("enclose:bottom", "\\enclose{bottom}{}", i18n.Tr("Border Below"), dec)
+    StructuresAdd("enclose:horizontalstrike", "\\enclose{horizontalstrike}{}", i18n.Tr("Horizontal Strike"), dec)
+    StructuresAdd("enclose:verticalstrike", "\\enclose{verticalstrike}{}", i18n.Tr("Vertical Strike"), dec)
+    StructuresAdd("enclose:downdiagonalstrike", "\\enclose{downdiagonalstrike}{}", i18n.Tr("Diagonal Strike Down"), dec)
+    StructuresAdd("enclose:updiagonalstrike downdiagonalstrike", "\\enclose{updiagonalstrike,downdiagonalstrike}{}", i18n.Tr("Cross Out"), dec)
+    StructuresAdd("xarrow", "\\xrightarrow[]{}", i18n.Tr("Arrow with Labels"), dec)
+    StructuresAdd("overset", "\\overset{}{}", i18n.Tr("Stack Above"), dec)
+    StructuresAdd("underset", "\\underset{}{}", i18n.Tr("Stack Below"), dec)
+    StructuresAdd("text", "\\text{abc}", i18n.Tr("Text (Ctrl+Shift+E)"), dec)
+    const fnValue = i18n.Tr("Functions")
+    StructuresAdd("sin", "\\sin", i18n.Tr("Sine"), fnValue)
+    StructuresAdd("cos", "\\cos", i18n.Tr("Cosine"), fnValue)
+    StructuresAdd("tan", "\\tan", i18n.Tr("Tangent"), fnValue)
+    StructuresAdd("log", "\\log", i18n.Tr("Logarithm"), fnValue)
+    StructuresAdd("ln", "\\ln", i18n.Tr("Natural Logarithm"), fnValue)
+    StructuresAdd("exp", "\\exp", i18n.Tr("Exponential"), fnValue)
+    StructuresAdd("max", "\\max", i18n.Tr("Maximum"), fnValue)
+    StructuresAdd("min", "\\min", i18n.Tr("Minimum"), fnValue)
+    StructuresAdd("det", "\\det", i18n.Tr("Determinant Function"), fnValue)
+    return StructuresList()
+}
+
+fn StructuresAdd(id String, preview String, name String, category String) void {
+    StructuresList().Add(NewStructureInfo(id, preview, name, category))
+}
+
+struct paletteViewData {
+    buttons cells.List<sit.Button>
+    keys cells.Map<sit.Button, String>
+    headers cells.List<sit.WidgetRef>
+    headerBox cells.Map<sit.WidgetRef, sit.FlowBox>
+    empty Option<sinty.StatusPage>
+    symbolChosenEvent cells.Signal<Symbol>
+    structureChosenEvent cells.Signal<String>
+    clearSearchEvent cells.Signal<bool>
+}
+
+struct PaletteView implements cells.Handle<PaletteView> {
+    native Option<sit.Box>
+    cell cells.Cell<paletteViewData>
+
+    fn Clone(self) PaletteView { PaletteView { native = self.native cell = self.cell.Clone() } }
+
+    fn Same(self, other PaletteView) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn base(self) sit.Box { values.Must(self.native) }
+
+    fn Buttons(self) cells.List<sit.Button> { cells.Read(self.cell, fn(data paletteViewData) cells.List<sit.Button> { data.buttons.Clone() }) }
+
+    fn SetButtons(self, value cells.List<sit.Button>) void { self.cell.Edit(fn(&data paletteViewData) void capture(value) { data.buttons = value.Clone() }) }
+
+    fn Keys(self) cells.Map<sit.Button, String> { cells.Read(self.cell, fn(data paletteViewData) cells.Map<sit.Button, String> { data.keys.Clone() }) }
+
+    fn SetKeys(self, value cells.Map<sit.Button, String>) void { self.cell.Edit(fn(&data paletteViewData) void capture(value) { data.keys = value.Clone() }) }
+
+    fn Headers(self) cells.List<sit.WidgetRef> { cells.Read(self.cell, fn(data paletteViewData) cells.List<sit.WidgetRef> { data.headers.Clone() }) }
+
+    fn SetHeaders(self, value cells.List<sit.WidgetRef>) void { self.cell.Edit(fn(&data paletteViewData) void capture(value) { data.headers = value.Clone() }) }
+
+    fn HeaderBox(self) cells.Map<sit.WidgetRef, sit.FlowBox> { cells.Read(self.cell, fn(data paletteViewData) cells.Map<sit.WidgetRef, sit.FlowBox> { data.headerBox.Clone() }) }
+
+    fn SetHeaderBox(self, value cells.Map<sit.WidgetRef, sit.FlowBox>) void { self.cell.Edit(fn(&data paletteViewData) void capture(value) { data.headerBox = value.Clone() }) }
+
+    fn Empty(self) sinty.StatusPage { cells.Read(self.cell, fn(data paletteViewData) sinty.StatusPage { values.Must(data.empty) }) }
+
+    fn SetEmpty(self, value sinty.StatusPage) void { self.cell.Edit(fn(&data paletteViewData) void capture(value) { data.empty = .Some(value) }) }
+
+    fn OnSymbolChosen(self, $handler fn(Symbol) void) u64 { cells.Read(self.cell, fn(data paletteViewData) cells.Signal<Symbol> { data.symbolChosenEvent.Clone() }).Connect($handler) }
+
+    fn EmitSymbolChosen(self, s Symbol) void { cells.Read(self.cell, fn(data paletteViewData) cells.Signal<Symbol> { data.symbolChosenEvent.Clone() }).Emit(s) }
+
+    fn ForgetSymbolChosen(self, id u64) void { cells.Read(self.cell, fn(data paletteViewData) cells.Signal<Symbol> { data.symbolChosenEvent.Clone() }).Disconnect(id) }
+
+    fn OnStructureChosen(self, $handler fn(String) void) u64 { cells.Read(self.cell, fn(data paletteViewData) cells.Signal<String> { data.structureChosenEvent.Clone() }).Connect($handler) }
+
+    fn EmitStructureChosen(self, id String) void { cells.Read(self.cell, fn(data paletteViewData) cells.Signal<String> { data.structureChosenEvent.Clone() }).Emit(id) }
+
+    fn ForgetStructureChosen(self, id u64) void { cells.Read(self.cell, fn(data paletteViewData) cells.Signal<String> { data.structureChosenEvent.Clone() }).Disconnect(id) }
+
+    fn OnClearSearch(self, $handler fn() void) u64 { cells.Read(self.cell, fn(data paletteViewData) cells.Signal<bool> { data.clearSearchEvent.Clone() }).Connect(fn(_value bool) void capture($handler) { handler() }) }
+
+    fn EmitClearSearch(self) void { cells.Read(self.cell, fn(data paletteViewData) cells.Signal<bool> { data.clearSearchEvent.Clone() }).Emit(true) }
+
+    fn ForgetClearSearch(self, id u64) void { cells.Read(self.cell, fn(data paletteViewData) cells.Signal<bool> { data.clearSearchEvent.Clone() }).Disconnect(id) }
+
+    fn DisconnectHandler(self, id u64) void {
+        cells.Read(self.cell, fn(data paletteViewData) cells.Signal<Symbol> { data.symbolChosenEvent.Clone() }).Disconnect(id)
+        cells.Read(self.cell, fn(data paletteViewData) cells.Signal<String> { data.structureChosenEvent.Clone() }).Disconnect(id)
+        cells.Read(self.cell, fn(data paletteViewData) cells.Signal<bool> { data.clearSearchEvent.Clone() }).Disconnect(id)
+    }
+
+    fn Section(self, title String) sit.FlowBox {
+        const label = sinty.NewSidebarSectionLabel(title)
+        self.base().Append(label)
+        const flow = sit.NewFlowBox()
+        flow.SetSelectionMode(sit.SelectionMode.None)
+        flow.SetHomogeneous(true)
+        flow.SetMinChildrenPerLine(4)
+        flow.SetMaxChildrenPerLine(8)
+        flow.SetColumnSpacing(2)
+        flow.SetRowSpacing(2)
+        flow.SetMarginStart(6)
+        flow.SetMarginEnd(6)
+        self.base().Append(flow)
+        self.Headers().Add(label.AsWidget())
+        self.HeaderBox().Set(label.AsWidget(), flow)
+        return flow
+    }
+
+    fn Register(self, b sit.Button, key String, flow sit.FlowBox) void {
+        self.Buttons().Add(b)
+        self.Keys().Set(b, strings.Copy(key))
+    }
+
+    fn Filter(self, text String) void {
+        const q = values.Down(cells.Strip(text))
+        var shown = 0
+        for b in self.Buttons().Items() {
+            const v = q == "" || strings.Contains(cells.OrEmpty(self.Keys().Get(b)), q) || !values.Must(b.GetChild()).AsLabel().IsNone() && values.Must(values.Must(b.GetChild()).AsLabel()).GetLabel() == cells.Strip(text)
+            values.Must(b.GetParent()).SetVisible(v)
+            if v {
+                shown += 1
+            }
+        }
+        for h in self.Headers().Items() {
+            const flow = self.HeaderBox().Get(h) else { continue }
+            var any = false
+            var c = flow.GetFirstChild()
+            while !c.IsNone() {
+                if values.Must(c).GetVisible() {
+                    any = true
+                }
+                c = values.Must(c).GetNextSibling()
+            }
+            h.SetVisible(any)
+            flow.SetVisible(any)
+        }
+        self.Empty().Root.SetVisible(shown == 0)
+    }
+}
+
+fn NoPaletteView() PaletteView { PaletteView { native = .None cell = cells.NullCell<paletteViewData>() } }
+
+fn paletteViewFields() paletteViewData {
+
+    paletteViewData {
+        buttons = cells.NewList<sit.Button>(fn(value sit.Button) sit.Button { value }, fn(left sit.Button, right sit.Button) bool { false })
+        keys = cells.NewMap<sit.Button, String>(fn(value sit.Button) sit.Button { value }, fn(left sit.Button, right sit.Button) bool { left.Same(right) }, fn(value sit.Button) u64 { value.Id() }, fn(value String) String { strings.Copy(value) })
+        headers = cells.NewList<sit.WidgetRef>(fn(value sit.WidgetRef) sit.WidgetRef { value }, fn(left sit.WidgetRef, right sit.WidgetRef) bool { false })
+        headerBox = cells.NewMap<sit.WidgetRef, sit.FlowBox>(fn(value sit.WidgetRef) sit.WidgetRef { value }, fn(left sit.WidgetRef, right sit.WidgetRef) bool { left.Same(right) }, fn(value sit.WidgetRef) u64 { value.Id() }, fn(value sit.FlowBox) sit.FlowBox { value })
+        empty = .None
+        symbolChosenEvent = cells.NewSignal<Symbol>()
+        structureChosenEvent = cells.NewSignal<String>()
+        clearSearchEvent = cells.NewSignal<bool>()
+    }
+}
+
+fn freshPaletteView() PaletteView {
+    const base = sit.NewBox(sit.Orientation.Horizontal, 0)
+    PaletteView { native = .Some(base) cell = cells.NewCell(paletteViewFields()) }
+}
+
+fn NewPaletteView() PaletteView {
+    const made = freshPaletteView()
+    made.base().SetOrientation(sit.Orientation.Vertical)
+    made.base().SetSpacing(4)
+    made.base().AddCssClass("formula-palette")
+    var current Option<String> = .None
+    var flow Option<sit.FlowBox> = .None
+    for st in StructuresAll().Items() {
+        if !cells.IsText(current, st.Category()) {
+            current = .Some(st.Category())
+            flow = .Some(made.Section(st.Category()))
+        }
+        const b = sit.NewButton()
+        b.AddCssClass("flat")
+        b.AddCssClass("formula-structure")
+        b.SetTooltipText(st.Name())
+        const prev = NewFormulaPreviewLatex(st.Preview(), 15.0, true, 64.0)
+        prev.base().SetCanTarget(false)
+        b.SetChild(prev.base())
+        const id = st.IdValue()
+        const owner = made.Clone()
+        const id2 = strings.Copy(id)
+        discard b.OnClicked(fn() void capture($owner, $id2) {
+            owner.EmitStructureChosen(id2)
+        })
+        values.Must(flow).Append(b)
+        made.Register(b, values.Down(st.Name() + " " + st.IdValue() + " " + st.Category()), values.Must(flow))
+    }
+    const cats = cells.TextsOf(["greek", "operators", "relations", "negated", "arrows", "sets", "logic", "bigops", "letterlike", "script", "geometry", "misc", "delimiters"])
+    const titles = cells.TextsOf([i18n.Tr("Greek"), i18n.Tr("Operators"), i18n.Tr("Relations"), i18n.Tr("Negated Relations"), i18n.Tr("Arrows"), i18n.Tr("Sets"), i18n.Tr("Logic"), i18n.Tr("Large Operators"), i18n.Tr("Letter-Like Symbols"), i18n.Tr("Script, Fraktur and Double-Struck"), i18n.Tr("Geometry"), i18n.Tr("Other Symbols"), i18n.Tr("Delimiters")])
+    for i in range(0, cats.Size(), 1) {
+        const seen = cells.TextSet()
+        flow = .Some(made.Section(titles.At(i)))
+        for s in SymbolsAll().Items() {
+            if s.Category() != cats.At(i) continue
+            if seen.Has(s.Ch()) continue
+            discard seen.Add(s.Ch())
+            const b = sit.NewButton()
+            b.AddCssClass("flat")
+            b.AddCssClass("formula-symbol")
+            const l = sit.NewLabel(s.Ch())
+            const attrs = drawing.NewTextAttributes()
+            const fam = FormulaAppMathFont().Family()
+            if fam != "" {
+                attrs.Insert(drawing.FamilyAttribute(fam))
+            }
+            attrs.Insert(drawing.ScaleAttribute(1.35))
+            l.SetAttributes(attrs.Clone())
+            b.SetChild(l)
+            b.SetTooltipText(i18n.Tr(s.Name()) + "  \\" + s.Command())
+            const sym = s.Clone()
+            const owner = made.Clone()
+            const sym2 = sym.Clone()
+            discard b.OnClicked(fn() void capture($owner, $sym2) {
+                owner.EmitSymbolChosen(sym2)
+            })
+            values.Must(flow).Append(b)
+            made.Register(b, values.Down(s.Name() + " " + s.Command() + " " + titles.At(i)), values.Must(flow))
+        }
+    }
+    made.SetEmpty(sinty.NewStatusPage("", "", ""))
+    made.Empty().SetIconName("edit-find")
+    made.Empty().SetTitle(i18n.Tr("No Symbols Found"))
+    made.Empty().SetDescription(i18n.Tr("No symbols. Search for terms like \"integral\" or \"arrow\"."))
+    const clear = sit.NewButtonWithLabel(i18n.Tr("Clear Search"))
+    clear.AddCssClass("pill")
+    clear.SetHalign(sit.Align.Center)
+    const owner = made.Clone()
+    discard clear.OnClicked(fn() void capture($owner) {
+        owner.EmitClearSearch()
+    })
+    made.Empty().SetChild(.Some(clear.AsWidget()))
+    made.Empty().Root.SetVisible(false)
+    made.Empty().SetCompact(true)
+    made.base().Append(made.Empty().Root)
+    made
+}
+
+struct galleryViewData {
+    cards cells.List<sit.WidgetRef>
+    keys cells.Map<sit.WidgetRef, String>
+    flow Option<sit.FlowBox>
+    userFlow Option<sit.FlowBox>
+    userTitle sit.WidgetRef
+    builtinTitle sit.WidgetRef
+    compact bool
+    userCards cells.List<sit.WidgetRef>
+    query String
+    chosenEvent cells.Signal<GalleryItem>
+}
+
+struct GalleryView implements cells.Handle<GalleryView> {
+    native Option<sit.Box>
+    cell cells.Cell<galleryViewData>
+
+    fn Clone(self) GalleryView { GalleryView { native = self.native cell = self.cell.Clone() } }
+
+    fn Same(self, other GalleryView) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn base(self) sit.Box { values.Must(self.native) }
+
+    fn Cards(self) cells.List<sit.WidgetRef> { cells.Read(self.cell, fn(data galleryViewData) cells.List<sit.WidgetRef> { data.cards.Clone() }) }
+
+    fn SetCards(self, value cells.List<sit.WidgetRef>) void { self.cell.Edit(fn(&data galleryViewData) void capture(value) { data.cards = value.Clone() }) }
+
+    fn Keys(self) cells.Map<sit.WidgetRef, String> { cells.Read(self.cell, fn(data galleryViewData) cells.Map<sit.WidgetRef, String> { data.keys.Clone() }) }
+
+    fn SetKeys(self, value cells.Map<sit.WidgetRef, String>) void { self.cell.Edit(fn(&data galleryViewData) void capture(value) { data.keys = value.Clone() }) }
+
+    fn Flow(self) sit.FlowBox { cells.Read(self.cell, fn(data galleryViewData) sit.FlowBox { values.Must(data.flow) }) }
+
+    fn SetFlow(self, value sit.FlowBox) void { self.cell.Edit(fn(&data galleryViewData) void capture(value) { data.flow = .Some(value) }) }
+
+    fn UserFlow(self) sit.FlowBox { cells.Read(self.cell, fn(data galleryViewData) sit.FlowBox { values.Must(data.userFlow) }) }
+
+    fn SetUserFlow(self, value sit.FlowBox) void { self.cell.Edit(fn(&data galleryViewData) void capture(value) { data.userFlow = .Some(value) }) }
+
+    fn UserTitle(self) sit.WidgetRef { cells.Read(self.cell, fn(data galleryViewData) sit.WidgetRef { data.userTitle }) }
+
+    fn SetUserTitle(self, value sit.WidgetRef) void { self.cell.Edit(fn(&data galleryViewData) void capture(value) { data.userTitle = value }) }
+
+    fn BuiltinTitle(self) sit.WidgetRef { cells.Read(self.cell, fn(data galleryViewData) sit.WidgetRef { data.builtinTitle }) }
+
+    fn SetBuiltinTitle(self, value sit.WidgetRef) void { self.cell.Edit(fn(&data galleryViewData) void capture(value) { data.builtinTitle = value }) }
+
+    fn Compact(self) bool { cells.Read(self.cell, fn(data galleryViewData) bool { data.compact }) }
+
+    fn SetCompact(self, value bool) void { self.cell.Edit(fn(&data galleryViewData) void capture(value) { data.compact = value }) }
+
+    fn UserCards(self) cells.List<sit.WidgetRef> { cells.Read(self.cell, fn(data galleryViewData) cells.List<sit.WidgetRef> { data.userCards.Clone() }) }
+
+    fn SetUserCards(self, value cells.List<sit.WidgetRef>) void { self.cell.Edit(fn(&data galleryViewData) void capture(value) { data.userCards = value.Clone() }) }
+
+    fn Query(self) String { cells.Read(self.cell, fn(data galleryViewData) String { strings.Copy(data.query) }) }
+
+    fn SetQuery(self, value String) void { self.cell.Edit(fn(&data galleryViewData) void capture(value) { data.query = strings.Copy(value) }) }
+
+    fn OnChosen(self, $handler fn(GalleryItem) void) u64 { cells.Read(self.cell, fn(data galleryViewData) cells.Signal<GalleryItem> { data.chosenEvent.Clone() }).Connect($handler) }
+
+    fn EmitChosen(self, item GalleryItem) void { cells.Read(self.cell, fn(data galleryViewData) cells.Signal<GalleryItem> { data.chosenEvent.Clone() }).Emit(item) }
+
+    fn ForgetChosen(self, id u64) void { cells.Read(self.cell, fn(data galleryViewData) cells.Signal<GalleryItem> { data.chosenEvent.Clone() }).Disconnect(id) }
+
+    fn DisconnectHandler(self, id u64) void {
+        cells.Read(self.cell, fn(data galleryViewData) cells.Signal<GalleryItem> { data.chosenEvent.Clone() }).Disconnect(id)
+    }
+
+    fn FillUser(self) void {
+        for c in self.UserCards().Items() {
+            self.UserFlow().Remove(values.Must(c.GetParent()))
+        }
+        self.UserCards().Clear()
+        const store = mathobjects.UserGalleryGetDefault()
+        for e in store.Items().Items() {
+            var d = NoFormulaDoc()
+            var failure Option<values.Fault> = .None
+            while true {
+                const got = FormulaDocParseAny(e.Mathml) else fault {
+                    failure = .Some(fault)
+                    break
+                }
+                d = got.Clone()
+                break
+            }
+            match failure {
+                Some(raised): {
+                    if raised.Matches("Singularity.Apps.Formula.ParseError") {
+                        const err = raised.Clone()
+                        continue
+                    } else {
+                    }
+                }
+                None: {}
+            }
+            const b = sit.NewButton()
+            b.AddCssClass("flat")
+            b.AddCssClass("formula-gallery-card")
+            const box = sit.NewBox(sit.Orientation.Vertical, 6)
+            const prev = NewFormulaPreview(d, 13.0 if self.Compact() else 15.0, false, 220.0 if self.Compact() else 200.0)
+            prev.base().SetCanTarget(false)
+            const place = prev.base()
+            place.SetSizeRequest(place.GetSizeRequest()[0], 44 if self.Compact() else 64)
+            box.Append(prev.base())
+            const title = sit.NewLabel(e.Name)
+            title.AddCssClass("caption")
+            title.SetEllipsize(sit.EllipsizeMode.End)
+            box.Append(title)
+            b.SetChild(box)
+            b.SetTooltipText(e.Category + ": " + e.Name if e.Category != "" else strings.Copy(e.Name))
+            const item = NewGalleryItem(e.Name, e.Category, d.ToLatex(), false)
+            const owner = self.Clone()
+            const item2 = item.Clone()
+            discard b.OnClicked(fn() void capture($owner, $item2) {
+                owner.EmitChosen(item2)
+            })
+            const id = strings.Copy(e.Id)
+            const rc = sit.NewGestureClick()
+            rc.SetButton(3)
+            const item4 = item.Clone()
+            const owner3 = self.Clone()
+            const store3 = store.Clone()
+            const id3 = strings.Copy(id)
+            discard rc.OnPressed(fn(n i32, x f64, y f64) void capture(b, $item4, $owner3, $store3, $id3) {
+                const menu = sinty.NewContextMenu(b)
+                const owner2 = owner3.Clone()
+                const item3 = item4.Clone()
+                menu.AddItem(i18n.Tr("Insert"), "list-add-symbolic", fn() void capture($owner2, $item3) {
+                    owner2.EmitChosen(item3)
+                })
+                menu.AddSeparator()
+                const store2 = store3.Clone()
+                const id2 = strings.Copy(id3)
+                menu.AddItem(i18n.Tr("Remove from Gallery"), "user-trash-symbolic", fn() void capture($store2, $id2) {
+                    store2.Remove(id2)
+                    var failure2 Option<values.Fault> = .None
+                    while true {
+                        const done = store2.Save() else fault {
+                            failure2 = .Some(fault)
+                            break
+                        }
+                        discard done
+                        break
+                    }
+                    match failure2 {
+                        Some(err): {
+                            values.Warn("gallery: " + err.Message)
+                        }
+                        None: {}
+                    }
+                })
+                discard menu.Popover.OnClosed(fn() void capture(menu) {
+                    discard sit.AddIdle(200, fn() bool capture(menu) {
+                        menu.Popover.Unparent()
+                        return false
+                    })
+                })
+                menu.Popup()
+            })
+            b.AddController(rc)
+            self.UserFlow().Append(b)
+            self.UserCards().Add(b.AsWidget())
+            self.Keys().Set(b.AsWidget(), values.Down(e.Name + " " + e.Category + " " + d.ToLatex()))
+        }
+        self.UserTitle().SetVisible(self.UserCards().Size() > 0)
+        self.BuiltinTitle().SetVisible(self.UserCards().Size() > 0)
+        self.UserFlow().SetVisible(self.UserCards().Size() > 0)
+        if self.Query() != "" {
+            discard self.Filter(self.Query())
+        }
+    }
+
+    fn Filter(self, text String) i32 {
+        const q = values.Down(cells.Strip(text))
+        self.SetQuery(strings.Copy(q))
+        var shown = 0
+        for c in self.UserCards().Items() {
+            const v = q == "" || strings.Contains(cells.OrEmpty(self.Keys().Get(c)), q)
+            values.Must(c.GetParent()).SetVisible(v)
+            if v {
+                shown += 1
+            }
+        }
+        for c2 in self.Cards().Items() {
+            const v = q == "" || strings.Contains(cells.OrEmpty(self.Keys().Get(c2)), q)
+            values.Must(c2.GetParent()).SetVisible(v)
+            if v {
+                shown += 1
+            }
+        }
+        return shown
+    }
+}
+
+fn NoGalleryView() GalleryView { GalleryView { native = .None cell = cells.NullCell<galleryViewData>() } }
+
+fn galleryViewFields() galleryViewData {
+
+    galleryViewData {
+        cards = cells.NewList<sit.WidgetRef>(fn(value sit.WidgetRef) sit.WidgetRef { value }, fn(left sit.WidgetRef, right sit.WidgetRef) bool { false })
+        keys = cells.NewMap<sit.WidgetRef, String>(fn(value sit.WidgetRef) sit.WidgetRef { value }, fn(left sit.WidgetRef, right sit.WidgetRef) bool { left.Same(right) }, fn(value sit.WidgetRef) u64 { value.Id() }, fn(value String) String { strings.Copy(value) })
+        flow = .None
+        userFlow = .None
+        userTitle = sit.NoWidget()
+        builtinTitle = sit.NoWidget()
+        compact = false
+        userCards = cells.NewList<sit.WidgetRef>(fn(value sit.WidgetRef) sit.WidgetRef { value }, fn(left sit.WidgetRef, right sit.WidgetRef) bool { false })
+        query = ""
+        chosenEvent = cells.NewSignal<GalleryItem>()
+    }
+}
+
+fn freshGalleryView() GalleryView {
+    const base = sit.NewBox(sit.Orientation.Horizontal, 0)
+    GalleryView { native = .Some(base) cell = cells.NewCell(galleryViewFields()) }
+}
+
+fn NewGalleryView(compact bool, limit i32) GalleryView {
+    const made = freshGalleryView()
+    made.base().SetOrientation(sit.Orientation.Vertical)
+    made.base().SetSpacing(8)
+    made.SetCompact(compact)
+    const ut = sit.NewLabel(i18n.Tr("My Equations"))
+    ut.AddCssClass("heading" if compact else "title-4")
+    ut.SetHalign(sit.Align.Start)
+    made.SetUserTitle(ut.AsWidget())
+    made.base().Append(made.UserTitle())
+    made.SetUserFlow(sit.NewFlowBox())
+    made.UserFlow().SetSelectionMode(sit.SelectionMode.None)
+    made.UserFlow().SetHomogeneous(false)
+    made.UserFlow().SetValign(sit.Align.Start)
+    made.UserFlow().SetMinChildrenPerLine(1 if compact else 2)
+    made.UserFlow().SetMaxChildrenPerLine(1 if compact else 3)
+    made.UserFlow().SetColumnSpacing(8)
+    made.UserFlow().SetRowSpacing(8)
+    made.base().Append(made.UserFlow())
+    const builtin = sit.NewLabel(i18n.Tr("Common Equations"))
+    builtin.AddCssClass("heading" if compact else "title-4")
+    builtin.SetHalign(sit.Align.Start)
+    made.SetBuiltinTitle(builtin.AsWidget())
+    made.base().Append(builtin)
+    const store = mathobjects.UserGalleryGetDefault()
+    const owner = made.Clone()
+    discard store.OnChanged(fn() void capture($owner) {
+        owner.FillUser()
+    })
+    made.FillUser()
+    made.SetFlow(sit.NewFlowBox())
+    made.Flow().SetSelectionMode(sit.SelectionMode.None)
+    made.Flow().SetHomogeneous(false)
+    made.Flow().SetValign(sit.Align.Start)
+    made.Flow().SetMinChildrenPerLine(1 if compact else 2)
+    made.Flow().SetMaxChildrenPerLine(1 if compact else 3)
+    made.Flow().SetColumnSpacing(8)
+    made.Flow().SetRowSpacing(8)
+    made.base().Append(made.Flow())
+    var count = 0
+    for item in GalleryAll().Items() {
+        if limit > 0 && (count >= limit || !item.Featured()) continue
+        count += 1
+        const b = sit.NewButton()
+        b.AddCssClass("flat")
+        b.AddCssClass("formula-gallery-card")
+        const box = sit.NewBox(sit.Orientation.Vertical, 6)
+        const prev = NewFormulaPreviewLatex(item.Latex(), 13.0 if compact else 15.0, false, 220.0 if compact else 200.0)
+        prev.base().SetCanTarget(false)
+        const place = prev.base()
+        place.SetSizeRequest(place.GetSizeRequest()[0], 44 if compact else 64)
+        box.Append(prev.base())
+        const title = sit.NewLabel(item.Title())
+        title.AddCssClass("caption")
+        title.SetEllipsize(sit.EllipsizeMode.End)
+        box.Append(title)
+        b.SetChild(box)
+        b.SetTooltipText(item.Category() + ": " + item.Title())
+        const it = item.Clone()
+        const owner2 = made.Clone()
+        const it2 = it.Clone()
+        discard b.OnClicked(fn() void capture($owner2, $it2) {
+            owner2.EmitChosen(it2)
+        })
+        made.Flow().Append(b)
+        made.Cards().Add(b.AsWidget())
+        made.Keys().Set(b.AsWidget(), values.Down(item.Title() + " " + item.Category() + " " + item.Latex()))
+    }
+    made
+}

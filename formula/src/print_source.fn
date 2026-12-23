@@ -1,0 +1,202 @@
+package formula
+
+import sinty.cells
+import sinty.drawing
+import sinty.equations
+import sinty.i18n
+import sinty.printing
+import sinty.values
+import sit
+import std.text as strings
+
+struct formulaPrintSourceData {
+    doc FormulaDoc
+    layout DocLayout
+    size f64
+    format printing.PageFormat
+    latexText String
+    showSource bool
+    fitWidth bool
+}
+
+struct FormulaPrintSource implements cells.Handle<FormulaPrintSource> {
+    native printing.PageSource
+    cell cells.Cell<formulaPrintSourceData>
+
+    fn Clone(self) FormulaPrintSource { FormulaPrintSource { native = self.native.Clone() cell = self.cell.Clone() } }
+
+    fn Same(self, other FormulaPrintSource) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn base(self) printing.PageSource { self.native.Clone() }
+
+    fn Doc(self) FormulaDoc { cells.Read(self.cell, fn(data formulaPrintSourceData) FormulaDoc { data.doc.Clone() }) }
+
+    fn SetDoc(self, value FormulaDoc) void { self.cell.Edit(fn(&data formulaPrintSourceData) void capture(value) { data.doc = value.Clone() }) }
+
+    fn Layout(self) DocLayout { cells.Read(self.cell, fn(data formulaPrintSourceData) DocLayout { data.layout.Clone() }) }
+
+    fn SetLayout(self, value DocLayout) void { self.cell.Edit(fn(&data formulaPrintSourceData) void capture(value) { data.layout = value.Clone() }) }
+
+    fn Size(self) f64 { cells.Read(self.cell, fn(data formulaPrintSourceData) f64 { data.size }) }
+
+    fn SetSize(self, value f64) void { self.cell.Edit(fn(&data formulaPrintSourceData) void capture(value) { data.size = value }) }
+
+    fn Format(self) printing.PageFormat { cells.Read(self.cell, fn(data formulaPrintSourceData) printing.PageFormat { data.format.Clone() }) }
+
+    fn SetFormat(self, value printing.PageFormat) void { self.cell.Edit(fn(&data formulaPrintSourceData) void capture(value) { data.format = value.Clone() }) }
+
+    fn LatexText(self) String { cells.Read(self.cell, fn(data formulaPrintSourceData) String { strings.Copy(data.latexText) }) }
+
+    fn SetLatexText(self, value String) void { self.cell.Edit(fn(&data formulaPrintSourceData) void capture(value) { data.latexText = strings.Copy(value) }) }
+
+    fn ShowSource(self) bool { cells.Read(self.cell, fn(data formulaPrintSourceData) bool { data.showSource }) }
+
+    fn SetShowSource(self, value bool) void { self.cell.Edit(fn(&data formulaPrintSourceData) void capture(value) { data.showSource = value }) }
+
+    fn FitWidth(self) bool { cells.Read(self.cell, fn(data formulaPrintSourceData) bool { data.fitWidth }) }
+
+    fn SetFitWidth(self, value bool) void { self.cell.Edit(fn(&data formulaPrintSourceData) void capture(value) { data.fitWidth = value }) }
+
+    fn CanReflow(self) bool {
+        return true
+    }
+
+    fn Paginate(self, f printing.PageFormat) Result<i32, values.Fault> {
+        self.SetFormat(.Some(f))
+        self.SetSize(self.base().ExtraOptions().GetNumber("size"))
+        self.SetFitWidth(self.base().ExtraOptions().GetBool("fit"))
+        self.SetShowSource(self.base().ExtraOptions().GetBool("source"))
+        const d = self.Doc()
+        const saved = d.LineWidth()
+        if self.FitWidth() && self.Size() > 0.0 {
+            d.SetLineWidth(f.ContentWidth() / self.Size())
+        }
+        const engine = NewLayoutEngine(FormulaAppMathFont(), self.Size())
+        self.SetLayout(DocLayoutBuild(d, engine))
+        d.SetLineWidth(saved)
+        self.SetLatexText(self.Doc().ToLatex())
+        self.base().SetPageWidth(f.Width())
+        self.base().SetPageHeight(f.Height())
+        return .Ok(1)
+    }
+
+    fn RenderPage(self, cr sit.Canvas, index i32) void {
+        if self.Layout().IsNull() || self.Format().IsNone() return
+        const avail = self.Format().ContentWidth()
+        const scale = avail / self.Layout().Width() if self.Layout().Width() > avail else 1.0
+        const w = self.Layout().Width() * scale
+        const align = self.base().ExtraOptions().GetChoice("align")
+        var just = self.Doc().Justification()
+        if align == "left" {
+            just = equations.Justification.Left
+        } else {
+            if align == "right" {
+                just = equations.Justification.Right
+            } else {
+                if align == "center" {
+                    just = equations.Justification.Center
+                }
+            }
+        }
+        var x = self.Format().MarginLeft() + (avail - w) / 2.0
+        if just == equations.Justification.Left {
+            x = self.Format().MarginLeft()
+        } else {
+            if just == equations.Justification.Right {
+                x = self.Format().MarginLeft() + avail - w
+            }
+        }
+        const y = self.Format().MarginTop() + self.Size() * 0.5
+        const r = NewRenderer()
+        r.SetForeground(NewRgba(0.0, 0.0, 0.0, 1.0))
+        const boxW = self.Layout().Box().Width() * scale
+        var bx = self.Format().MarginLeft() + (avail - boxW) / 2.0
+        if just == equations.Justification.Left {
+            bx = self.Format().MarginLeft()
+        } else {
+            if just == equations.Justification.Right {
+                bx = self.Format().MarginLeft() + avail - boxW - ((self.Layout().LabelWidth() + self.Layout().LabelGap()) * scale if self.Layout().LabelWidth() > 0.0 else 0.0)
+            }
+        }
+        if self.Layout().LabelWidth() <= 0.0 {
+            bx = x
+        }
+        cr.Save()
+        cr.Translate(bx, y)
+        cr.Scale(scale, scale)
+        r.Draw(cr, self.Layout().Box(), 0.0, self.Layout().Ascent())
+        cr.Restore()
+        var i = 0
+        while i < self.Layout().Labels().Size() {
+            if self.Layout().Labels().At(i).IsNull() {
+                i += 1
+                continue
+            }
+            const by = self.Layout().LabelBaselines().At(i) if self.Layout().Labels().Size() > 1 else 0.0
+            cr.Save()
+            cr.Translate(self.Format().MarginLeft() + avail - self.Layout().Labels().At(i).Width() * scale, y)
+            cr.Scale(scale, scale)
+            r.Draw(cr, self.Layout().Labels().At(i), 0.0, self.Layout().Ascent() + by)
+            cr.Restore()
+            i += 1
+        }
+        if self.ShowSource() && self.LatexText() != "" {
+            const pl = drawing.NewTextLayout(cr)
+            pl.SetFont(drawing.ParseFontSpec("Monospace 9"))
+            pl.SetWidth(values.IntOfF64(avail * f64.From(1024)))
+            pl.SetWrap(sit.WrapMode.WordChar)
+            pl.SetText(self.LatexText())
+            cr.SetSourceRgb(0.3, 0.3, 0.3)
+            cr.MoveTo(self.Format().MarginLeft(), y + (self.Layout().Ascent() + self.Layout().Descent()) * scale + self.Size())
+            pl.Show(cr)
+        }
+    }
+}
+
+fn NoFormulaPrintSource() FormulaPrintSource { FormulaPrintSource { native = printing.NoPageSource() cell = cells.NullCell<formulaPrintSourceData>() } }
+
+fn formulaPrintSourceFields() formulaPrintSourceData {
+
+    formulaPrintSourceData {
+        doc = NoFormulaDoc()
+        layout = NoDocLayout()
+        size = 24.0
+        format = printing.NoPageFormat()
+        latexText = ""
+        showSource = false
+        fitWidth = false
+    }
+}
+
+fn freshFormulaPrintSource(title String) FormulaPrintSource {
+    const cell = cells.NewCell(formulaPrintSourceFields())
+    const paged = cell.Clone()
+    const painted = cell.Clone()
+    const base = printing.NewCallbackSource(title, printing.NewPaginateFunc(fn(format printing.PageFormat) i32 capture($paged) {
+        const source = FormulaPrintSource { native = printing.NoPageSource() cell = paged.Clone() }
+        match source.Paginate(format) {
+            Ok(pages): pages
+            Err(_): 0
+        }
+    }), printing.NewRenderPageFunc(fn(cr sit.Canvas, page i32, _format printing.PageFormat) void capture($painted) {
+        const source = FormulaPrintSource { native = printing.NoPageSource() cell = painted.Clone() }
+        source.RenderPage(cr, page)
+    }))
+    FormulaPrintSource { native = base.base.Clone() cell = cell }
+}
+
+fn NewFormulaPrintSource(doc FormulaDoc, title String) FormulaPrintSource {
+    const made = freshFormulaPrintSource(title)
+    made.SetDoc(doc.Clone())
+    const x = printing.NewExtraOptions(i18n.Tr("Formula"), i18n.Tr("How the equation is placed on the page"))
+    discard x.AddNumber("size", i18n.Tr("Font Size"), .Some(i18n.Tr("In points")), 8.0, 96.0, 1.0, 24.0, 0)
+    discard x.AddChoice("align", i18n.Tr("Alignment"), cells.TextsOf(["document", "left", "center", "right"]), cells.TextsOf([i18n.Tr("As in the Equation"), i18n.Tr("Left"), i18n.Tr("Center"), i18n.Tr("Right")]), "document")
+    discard x.AddSwitch("fit", i18n.Tr("Break Long Lines to Fit the Page"), .None, true)
+    discard x.AddSwitch("source", i18n.Tr("Print the LaTeX Source"), .Some(i18n.Tr("Adds the linear form under the equation")), false)
+    made.base().SetExtraOptions(x)
+    made
+}

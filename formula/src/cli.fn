@@ -1,0 +1,218 @@
+package formula
+
+import sinty.cells
+import sinty.equations
+import sinty.i18n
+import sinty.values
+import std.format
+import std.text as strings
+
+struct cliData {
+    made bool
+}
+
+struct Cli implements cells.Handle<Cli> {
+    cell cells.Cell<cliData>
+
+    fn Clone(self) Cli { Cli { cell = self.cell.Clone() } }
+
+    fn Same(self, other Cli) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoCli() Cli { Cli { cell = cells.NullCell<cliData>() } }
+
+fn cliFields() cliData {
+
+    cliData {
+        made = true
+    }
+}
+
+fn freshCli() Cli {
+
+    Cli { cell = cells.NewCell(cliFields()) }
+}
+
+fn NewCli() Cli {
+    const made = freshCli()
+    made
+}
+
+fn CliMetricsJson(ex Exporter, scale f64) String {
+    var w = 0.0
+    var h = 0.0
+    var dl = NoDocLayout()
+    ex.Extent(&w, &h, &dl)
+    const baseline = ex.Padding() + dl.Ascent()
+    return "{\"width\": " + FormatNum(w) + ", \"height\": " + FormatNum(h) + ", \"baseline\": " + FormatNum(baseline) + ", \"scale\": " + FormatNum(scale) + ", \"lines\": " + format.I32(dl.Box().LineCount()) + "}"
+}
+
+fn CliRender(args cells.List<String>) i32 {
+    var input Option<String> = .None
+    var output Option<String> = .None
+    var size = 36.0
+    var scale = 2.0
+    var padding = -1.0
+    var width = 0.0
+    var family Option<String> = .None
+    var mathmlOut Option<String> = .None
+    var justify = ""
+    var numbered = false
+    var inline = false
+    var metrics = false
+    var i = 2
+    while i < args.Size() {
+        const a = args.At(i)
+        if a == "--size" && i + 1 < args.Size() {
+            i += 1
+            size = values.ParseReal(args.At(i))
+        } else {
+            if a == "--scale" && i + 1 < args.Size() {
+                i += 1
+                scale = values.ParseReal(args.At(i))
+            } else {
+                if a == "--font" && i + 1 < args.Size() {
+                    i += 1
+                    family = .Some(args.At(i))
+                } else {
+                    if a == "--padding" && i + 1 < args.Size() {
+                        i += 1
+                        padding = values.ParseReal(args.At(i))
+                    } else {
+                        if a == "--width" && i + 1 < args.Size() {
+                            i += 1
+                            width = values.ParseReal(args.At(i))
+                        } else {
+                            if a == "--justify" && i + 1 < args.Size() {
+                                i += 1
+                                justify = args.At(i)
+                            } else {
+                                if a == "--mathml-out" && i + 1 < args.Size() {
+                                    i += 1
+                                    mathmlOut = .Some(args.At(i))
+                                } else {
+                                    if a == "--numbered" {
+                                        numbered = true
+                                    } else {
+                                        if a == "--inline" {
+                                            inline = true
+                                        } else {
+                                            if a == "--metrics" {
+                                                metrics = true
+                                            } else {
+                                                if a == "--transparent" {
+                                                    i += 1
+                                                    continue
+                                                } else {
+                                                    if input.IsNone() {
+                                                        input = .Some(strings.Copy(a))
+                                                    } else {
+                                                        if output.IsNone() {
+                                                            output = .Some(strings.Copy(a))
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        i += 1
+    }
+    if input.IsNone() || output.IsNone() {
+        values.PrintError(i18n.Tr("Usage: singularity-formula --render FORMULA OUTPUT [--size N] [--scale N] [--font FAMILY] [--numbered] [--inline] [--metrics] [--padding N] [--width POINTS] [--justify left|center|right|center-group] [--mathml-out FILE]") + "\n")
+        return 2
+    }
+    var failure Option<values.Fault> = .None
+    while true {
+        var doc = NoFormulaDoc()
+        if values.IsRegularFile(cells.OrEmpty(input)) {
+            const got = FormatsLoad(cells.OrEmpty(input)) else fault {
+                failure = .Some(fault)
+                break
+            }
+            doc = got.Clone()
+        } else {
+            const got = FormulaDocParseAny(cells.OrEmpty(input)) else fault {
+                failure = .Some(fault)
+                break
+            }
+            doc = got.Clone()
+        }
+        if numbered {
+            doc.SetNumbered(true)
+        }
+        if inline {
+            doc.SetDisplay(false)
+        }
+        if width > 0.0 && size > 0.0 {
+            doc.SetLineWidth(width / size)
+        }
+        if justify != "" {
+            doc.SetJustification(equations.ParseJustification(.Some(strings.Copy(justify))))
+        }
+        const font = MathFontGetDefault(family)
+        const kind = FileKindForPath(cells.OrEmpty(output))
+        const ex = NewExporter(doc, font, size)
+        if padding >= 0.0 {
+            ex.SetPadding(padding)
+        }
+        if kind == FileKind.Png {
+            const done = ex.WritePng(cells.OrEmpty(output), scale) else fault {
+                failure = .Some(fault)
+                break
+            }
+            discard done
+        } else {
+            if kind == FileKind.Svg {
+                const done = ex.WriteSvg(cells.OrEmpty(output)) else fault {
+                    failure = .Some(fault)
+                    break
+                }
+                discard done
+            } else {
+                if kind == FileKind.Pdf {
+                    const done = ex.WritePdf(cells.OrEmpty(output)) else fault {
+                        failure = .Some(fault)
+                        break
+                    }
+                    discard done
+                } else {
+                    const done = FormatsSave(doc, cells.OrEmpty(output), font, size) else fault {
+                        failure = .Some(fault)
+                        break
+                    }
+                    discard done
+                }
+            }
+        }
+        if !mathmlOut.IsNone() {
+            const done = values.WriteFile(cells.OrEmpty(mathmlOut), values.OctetsOfText(doc.ToMathml(true, true, .None, "application/x-tex"))) else fault {
+                failure = .Some(fault)
+                break
+            }
+            discard done
+        }
+        if metrics {
+            values.Print(CliMetricsJson(ex, scale if kind == FileKind.Png else 1.0) + "\n")
+        }
+        break
+    }
+    match failure {
+        Some(e): {
+            values.PrintError(e.Message + "\n")
+            return 1
+        }
+        None: {}
+    }
+    return 0
+}

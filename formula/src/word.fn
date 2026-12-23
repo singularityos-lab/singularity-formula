@@ -1,0 +1,104 @@
+package formula
+
+import sinty.cells
+import sinty.equations
+import sinty.i18n
+import sinty.mathobjects
+import sinty.numeric
+import sinty.values
+import sinty.xml
+
+fn WordFormatDocxMime() String { "application/vnd.openxmlformats-officedocument.wordprocessingml.document" }
+
+fn WordFormatIsDocx(data values.Octets) bool {
+    if !FormatsIsZip(data) return false
+    const zip = NewZipReader(data) else { return false }
+    zip.Has("word/document.xml")
+}
+
+fn collectEquations(tree xml.Tree, node i32, list cells.List<String>) void {
+    const local = tree.Local(node)
+    if local == "oMathPara" || local == "oMath" {
+        list.Add(tree.ToXml(node, false))
+        return
+    }
+    var child = tree.First(node)
+    while child >= 0 {
+        collectEquations(tree, child, list)
+        child = tree.Next(child)
+    }
+}
+
+fn WordFormatEquationsInXml(source String) cells.List<String> {
+    const list = cells.Texts()
+    const tree = equations.Parse(source)
+    if tree.Root >= 0 { collectEquations(tree, tree.Root, list) }
+    list
+}
+
+fn WordFormatEquationsInDocx(data values.Octets) Result<cells.List<String>, values.Fault> {
+    const got = NewZipReader(data) else fault { return .Err(fault) }
+    const zip = got.Clone()
+    const got2 = zip.ReadText("word/document.xml") else fault { return .Err(fault) }
+    const body = cells.CopyOption(got2)
+    if body.IsNone() {
+        return .Err(values.NewFault("GLib.IOError.INVALID_DATA", i18n.Tr("The document has no body")))
+    }
+    return .Ok(WordFormatEquationsInXml(cells.OrEmpty(body)))
+}
+
+fn WordFormatDocFromOmml(omml String) Result<FormulaDoc, values.Fault> {
+    const converted = equations.MathmlFromOmml(omml)
+    const doc = FormulaDocParseAny(converted.Mathml) else fault { return .Err(fault) }
+    doc.SetDisplay(converted.Display)
+    doc.SetJustification(converted.Justification)
+    .Ok(doc.Clone())
+}
+
+fn WordFormatReadDocx(data values.Octets, index i32) Result<FormulaDoc, values.Fault> {
+    const got = WordFormatEquationsInDocx(data) else fault { return .Err(fault) }
+    const list = got.Clone()
+    if list.Size() == 0 {
+        return .Err(values.NewFault("GLib.IOError.NOT_FOUND", i18n.Tr("The document contains no equations")))
+    }
+    const got2 = WordFormatDocFromOmml(list.At(numeric.MinInt(index, list.Size() - 1))) else fault { return .Err(fault) }
+    return .Ok(got2.Clone())
+}
+
+fn WordFormatOmmlOf(doc FormulaDoc, html bool) String {
+    return equations.OmmlFromMathml(doc.ToMathml(false, false, .None, "application/x-tex"), doc.Display(), doc.Justification(), html)
+}
+
+fn WordFormatDocumentXml(doc FormulaDoc) String {
+    const sb = cells.NewWriter()
+    sb.Append("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n")
+    sb.Append("<w:document xmlns:w=\"")
+    sb.Append(equations.WordNamespace())
+    sb.Append("\" xmlns:m=\"")
+    sb.Append(equations.OmmlNamespace())
+    sb.Append("\">")
+    sb.Append("<w:body><w:p>")
+    var omml = WordFormatOmmlOf(doc, false)
+    omml = values.Replaced(values.Replaced(omml, " xmlns:m=\"" + equations.OmmlNamespace() + "\"", ""), " xmlns:w=\"" + equations.WordNamespace() + "\"", "")
+    sb.Append(omml)
+    sb.Append("</w:p><w:sectPr/></w:body></w:document>")
+    return sb.Text()
+}
+
+fn WordFormatWriteDocx(doc FormulaDoc) Result<values.Octets, values.Fault> {
+    const zip = NewZipWriter()
+    const done = zip.AddText("[Content_Types].xml", "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n" + "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">" + "<Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>" + "<Default Extension=\"xml\" ContentType=\"application/xml\"/>" + "<Override PartName=\"/word/document.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml\"/>" + "</Types>", true) else fault { return .Err(fault) }
+    discard done
+    const done2 = zip.AddText("_rels/.rels", "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n" + "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">" + "<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"word/document.xml\"/>" + "</Relationships>", true) else fault { return .Err(fault) }
+    discard done2
+    const done3 = zip.AddText("word/document.xml", WordFormatDocumentXml(doc), true) else fault { return .Err(fault) }
+    discard done3
+    return .Ok(zip.Finish())
+}
+
+fn WordFormatClipboardHtml(doc FormulaDoc) String {
+    const eq = mathobjects.NewEquationFromMathml(doc.ToMathml(false, true, .None, "application/x-tex"))
+    eq.SetDisplay(doc.Display())
+    eq.SetJustification(doc.Justification())
+    return eq.ToWordHtml()
+}

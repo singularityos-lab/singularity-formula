@@ -1,0 +1,682 @@
+package formula
+
+import sinty.cells
+import sinty.values
+import sit
+import std.format
+import std.text as strings
+
+enum MathConst {
+    ScriptPercentScaleDown
+    ScriptScriptPercentScaleDown
+    DelimitedSubFormulaMinHeight
+    DisplayOperatorMinHeight
+    MathLeading
+    AxisHeight
+    AccentBaseHeight
+    FlattenedAccentBaseHeight
+    SubscriptShiftDown
+    SubscriptTopMax
+    SubscriptBaselineDropMin
+    SuperscriptShiftUp
+    SuperscriptShiftUpCramped
+    SuperscriptBottomMin
+    SuperscriptBaselineDropMax
+    SubSuperscriptGapMin
+    SuperscriptBottomMaxWithSubscript
+    SpaceAfterScript
+    UpperLimitGapMin
+    UpperLimitBaselineRiseMin
+    LowerLimitGapMin
+    LowerLimitBaselineDropMin
+    StackTopShiftUp
+    StackTopDisplayStyleShiftUp
+    StackBottomShiftDown
+    StackBottomDisplayStyleShiftDown
+    StackGapMin
+    StackDisplayStyleGapMin
+    StretchStackTopShiftUp
+    StretchStackBottomShiftDown
+    StretchStackGapAboveMin
+    StretchStackGapBelowMin
+    FractionNumeratorShiftUp
+    FractionNumeratorDisplayStyleShiftUp
+    FractionDenominatorShiftDown
+    FractionDenominatorDisplayStyleShiftDown
+    FractionNumeratorGapMin
+    FractionNumDisplayStyleGapMin
+    FractionRuleThickness
+    FractionDenominatorGapMin
+    FractionDenomDisplayStyleGapMin
+    SkewedFractionHorizontalGap
+    SkewedFractionVerticalGap
+    OverbarVerticalGap
+    OverbarRuleThickness
+    OverbarExtraAscender
+    UnderbarVerticalGap
+    UnderbarRuleThickness
+    UnderbarExtraDescender
+    RadicalVerticalGap
+    RadicalDisplayStyleVerticalGap
+    RadicalRuleThickness
+    RadicalExtraAscender
+    RadicalKernBeforeDegree
+    RadicalKernAfterDegree
+    RadicalDegreeBottomRaisePercent
+    Count
+}
+
+methods MathConst {
+    fn Value(self) i32 {
+        match self {
+            ScriptPercentScaleDown: 0
+            ScriptScriptPercentScaleDown: 1
+            DelimitedSubFormulaMinHeight: 2
+            DisplayOperatorMinHeight: 3
+            MathLeading: 4
+            AxisHeight: 5
+            AccentBaseHeight: 6
+            FlattenedAccentBaseHeight: 7
+            SubscriptShiftDown: 8
+            SubscriptTopMax: 9
+            SubscriptBaselineDropMin: 10
+            SuperscriptShiftUp: 11
+            SuperscriptShiftUpCramped: 12
+            SuperscriptBottomMin: 13
+            SuperscriptBaselineDropMax: 14
+            SubSuperscriptGapMin: 15
+            SuperscriptBottomMaxWithSubscript: 16
+            SpaceAfterScript: 17
+            UpperLimitGapMin: 18
+            UpperLimitBaselineRiseMin: 19
+            LowerLimitGapMin: 20
+            LowerLimitBaselineDropMin: 21
+            StackTopShiftUp: 22
+            StackTopDisplayStyleShiftUp: 23
+            StackBottomShiftDown: 24
+            StackBottomDisplayStyleShiftDown: 25
+            StackGapMin: 26
+            StackDisplayStyleGapMin: 27
+            StretchStackTopShiftUp: 28
+            StretchStackBottomShiftDown: 29
+            StretchStackGapAboveMin: 30
+            StretchStackGapBelowMin: 31
+            FractionNumeratorShiftUp: 32
+            FractionNumeratorDisplayStyleShiftUp: 33
+            FractionDenominatorShiftDown: 34
+            FractionDenominatorDisplayStyleShiftDown: 35
+            FractionNumeratorGapMin: 36
+            FractionNumDisplayStyleGapMin: 37
+            FractionRuleThickness: 38
+            FractionDenominatorGapMin: 39
+            FractionDenomDisplayStyleGapMin: 40
+            SkewedFractionHorizontalGap: 41
+            SkewedFractionVerticalGap: 42
+            OverbarVerticalGap: 43
+            OverbarRuleThickness: 44
+            OverbarExtraAscender: 45
+            UnderbarVerticalGap: 46
+            UnderbarRuleThickness: 47
+            UnderbarExtraDescender: 48
+            RadicalVerticalGap: 49
+            RadicalDisplayStyleVerticalGap: 50
+            RadicalRuleThickness: 51
+            RadicalExtraAscender: 52
+            RadicalKernBeforeDegree: 53
+            RadicalKernAfterDegree: 54
+            RadicalDegreeBottomRaisePercent: 55
+            Count: 56
+        }
+    }
+}
+
+/// Returns the value with a number, or the first one.
+fn MathConstOf(value i32) MathConst {
+    if value == 1 return MathConst.ScriptScriptPercentScaleDown
+    if value == 2 return MathConst.DelimitedSubFormulaMinHeight
+    if value == 3 return MathConst.DisplayOperatorMinHeight
+    if value == 4 return MathConst.MathLeading
+    if value == 5 return MathConst.AxisHeight
+    if value == 6 return MathConst.AccentBaseHeight
+    if value == 7 return MathConst.FlattenedAccentBaseHeight
+    if value == 8 return MathConst.SubscriptShiftDown
+    if value == 9 return MathConst.SubscriptTopMax
+    if value == 10 return MathConst.SubscriptBaselineDropMin
+    if value == 11 return MathConst.SuperscriptShiftUp
+    if value == 12 return MathConst.SuperscriptShiftUpCramped
+    if value == 13 return MathConst.SuperscriptBottomMin
+    if value == 14 return MathConst.SuperscriptBaselineDropMax
+    if value == 15 return MathConst.SubSuperscriptGapMin
+    if value == 16 return MathConst.SuperscriptBottomMaxWithSubscript
+    if value == 17 return MathConst.SpaceAfterScript
+    if value == 18 return MathConst.UpperLimitGapMin
+    if value == 19 return MathConst.UpperLimitBaselineRiseMin
+    if value == 20 return MathConst.LowerLimitGapMin
+    if value == 21 return MathConst.LowerLimitBaselineDropMin
+    if value == 22 return MathConst.StackTopShiftUp
+    if value == 23 return MathConst.StackTopDisplayStyleShiftUp
+    if value == 24 return MathConst.StackBottomShiftDown
+    if value == 25 return MathConst.StackBottomDisplayStyleShiftDown
+    if value == 26 return MathConst.StackGapMin
+    if value == 27 return MathConst.StackDisplayStyleGapMin
+    if value == 28 return MathConst.StretchStackTopShiftUp
+    if value == 29 return MathConst.StretchStackBottomShiftDown
+    if value == 30 return MathConst.StretchStackGapAboveMin
+    if value == 31 return MathConst.StretchStackGapBelowMin
+    if value == 32 return MathConst.FractionNumeratorShiftUp
+    if value == 33 return MathConst.FractionNumeratorDisplayStyleShiftUp
+    if value == 34 return MathConst.FractionDenominatorShiftDown
+    if value == 35 return MathConst.FractionDenominatorDisplayStyleShiftDown
+    if value == 36 return MathConst.FractionNumeratorGapMin
+    if value == 37 return MathConst.FractionNumDisplayStyleGapMin
+    if value == 38 return MathConst.FractionRuleThickness
+    if value == 39 return MathConst.FractionDenominatorGapMin
+    if value == 40 return MathConst.FractionDenomDisplayStyleGapMin
+    if value == 41 return MathConst.SkewedFractionHorizontalGap
+    if value == 42 return MathConst.SkewedFractionVerticalGap
+    if value == 43 return MathConst.OverbarVerticalGap
+    if value == 44 return MathConst.OverbarRuleThickness
+    if value == 45 return MathConst.OverbarExtraAscender
+    if value == 46 return MathConst.UnderbarVerticalGap
+    if value == 47 return MathConst.UnderbarRuleThickness
+    if value == 48 return MathConst.UnderbarExtraDescender
+    if value == 49 return MathConst.RadicalVerticalGap
+    if value == 50 return MathConst.RadicalDisplayStyleVerticalGap
+    if value == 51 return MathConst.RadicalRuleThickness
+    if value == 52 return MathConst.RadicalExtraAscender
+    if value == 53 return MathConst.RadicalKernBeforeDegree
+    if value == 54 return MathConst.RadicalKernAfterDegree
+    if value == 55 return MathConst.RadicalDegreeBottomRaisePercent
+    if value == 56 return MathConst.Count
+    MathConst.ScriptPercentScaleDown
+}
+
+struct GlyphPart {
+    Glyph u32
+    StartConnector f64
+    EndConnector f64
+    FullAdvance f64
+    Extender bool
+
+}
+
+fn ZeroGlyphPart() GlyphPart {
+    GlyphPart { Glyph = 0 StartConnector = 0.0 EndConnector = 0.0 FullAdvance = 0.0 Extender = false }
+}
+
+struct shapedData {
+    glyphs cells.List<u32>
+    advances cells.List<f64>
+    clusters cells.List<u32>
+}
+
+struct Shaped implements cells.Handle<Shaped> {
+    cell cells.Cell<shapedData>
+
+    fn Clone(self) Shaped { Shaped { cell = self.cell.Clone() } }
+
+    fn Same(self, other Shaped) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Glyphs(self) cells.List<u32> { cells.Read(self.cell, fn(data shapedData) cells.List<u32> { data.glyphs.Clone() }) }
+
+    fn SetGlyphs(self, value cells.List<u32>) void { self.cell.Edit(fn(&data shapedData) void capture(value) { data.glyphs = value.Clone() }) }
+
+    fn Advances(self) cells.List<f64> { cells.Read(self.cell, fn(data shapedData) cells.List<f64> { data.advances.Clone() }) }
+
+    fn SetAdvances(self, value cells.List<f64>) void { self.cell.Edit(fn(&data shapedData) void capture(value) { data.advances = value.Clone() }) }
+
+    fn Clusters(self) cells.List<u32> { cells.Read(self.cell, fn(data shapedData) cells.List<u32> { data.clusters.Clone() }) }
+
+    fn SetClusters(self, value cells.List<u32>) void { self.cell.Edit(fn(&data shapedData) void capture(value) { data.clusters = value.Clone() }) }
+}
+
+fn NoShaped() Shaped { Shaped { cell = cells.NullCell<shapedData>() } }
+
+fn shapedFields() shapedData {
+
+    shapedData {
+        glyphs = cells.NewList<u32>(fn(value u32) u32 { value }, fn(left u32, right u32) bool { left == right })
+        advances = cells.Reals()
+        clusters = cells.NewList<u32>(fn(value u32) u32 { value }, fn(left u32, right u32) bool { left == right })
+    }
+}
+
+fn freshShaped() Shaped {
+
+    Shaped { cell = cells.NewCell(shapedFields()) }
+}
+
+fn NewShaped() Shaped {
+    const made = freshShaped()
+    made
+}
+
+extern c fn valuesLength(list u64) u64 as formula_values_length
+extern c fn valuesAt(list u64, index u64) f64 as formula_values_at
+extern c fn valuesFree(list u64) void as formula_values_free
+extern c fn fontMatch(family String, &file String, &matched String) bool as formula_font_match
+extern c fn fontsOpen() u64 as formula_fonts_open
+extern c fn fontsCount(set u64) i32 as formula_fonts_count
+extern c fn fontsAt(set u64, index i32, &family String, &file String) bool as formula_fonts_at
+extern c fn fontsClose(set u64) void as formula_fonts_close
+extern c fn fontHasMathFile(file String) bool as formula_font_has_math_file
+extern c fn fontOpen(file String) u64 as formula_font_open
+extern c fn fontClose(font u64) void as formula_font_close
+extern c fn fontHasMath(font u64) bool as formula_font_has_math
+extern c fn fontUpem(font u64) u32 as formula_font_upem
+extern c fn fontConstant(font u64, index i32) i32 as formula_font_constant
+extern c fn fontGlyph(font u64, character u32) u32 as formula_font_glyph
+extern c fn fontShape(font u64, value String, script i32) u64 as formula_font_shape
+extern c fn fontAdvance(font u64, glyph u32) f64 as formula_font_advance
+extern c fn fontExtents(font u64, glyph u32, &x f64, &y f64, &width f64, &height f64) bool as formula_font_extents
+extern c fn fontItalic(font u64, glyph u32) f64 as formula_font_italic
+extern c fn fontTopAccent(font u64, glyph u32) f64 as formula_font_top_accent
+extern c fn fontExtendedShape(font u64, glyph u32) bool as formula_font_extended_shape
+extern c fn fontMinOverlap(font u64, vertical bool) f64 as formula_font_min_overlap
+extern c fn fontVariants(font u64, glyph u32, vertical bool) u64 as formula_font_variants
+extern c fn fontAssembly(font u64, glyph u32, vertical bool) u64 as formula_font_assembly
+extern c fn fontOutline(font u64, glyph u32) u64 as formula_font_outline
+
+fn takeValues(list u64) cells.List<f64> {
+    const found = cells.Reals()
+    const length = valuesLength(list)
+    var at u64 = 0
+    while at < length {
+        found.Add(valuesAt(list, at))
+        at += 1
+    }
+    valuesFree(list)
+    found
+}
+
+struct nativeFont {
+    handle u64
+
+    fn drop(&self) void { if self.handle != 0 { fontClose(self.handle) } }
+}
+
+struct mathFontData {
+    family String
+    path String
+    hasMath bool
+    upem f64
+    font nativeFont
+    constants cells.List<f64>
+    shapeCache cells.Map<String, Shaped>
+    outlines cells.Map<u32, cells.List<f64>>
+}
+
+struct MathFont implements cells.Handle<MathFont> {
+    cell cells.Cell<mathFontData>
+
+    fn Clone(self) MathFont { MathFont { cell = self.cell.Clone() } }
+
+    fn Same(self, other MathFont) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Family(self) String { cells.Read(self.cell, fn(data mathFontData) String { strings.Copy(data.family) }) }
+
+    fn Path(self) String { cells.Read(self.cell, fn(data mathFontData) String { strings.Copy(data.path) }) }
+
+    fn HasMath(self) bool { cells.Read(self.cell, fn(data mathFontData) bool { data.hasMath }) }
+
+    fn Upem(self) f64 { cells.Read(self.cell, fn(data mathFontData) f64 { data.upem }) }
+
+    fn native(self) u64 { cells.Read(self.cell, fn(data mathFontData) u64 { data.font.handle }) }
+
+    fn constants(self) cells.List<f64> { cells.Read(self.cell, fn(data mathFontData) cells.List<f64> { data.constants.Clone() }) }
+
+    fn shapeCache(self) cells.Map<String, Shaped> { cells.Read(self.cell, fn(data mathFontData) cells.Map<String, Shaped> { data.shapeCache.Clone() }) }
+
+    fn outlines(self) cells.Map<u32, cells.List<f64>> { cells.Read(self.cell, fn(data mathFontData) cells.Map<u32, cells.List<f64>> { data.outlines.Clone() }) }
+
+    fn synthesizeConstants(self) void {
+        const c = cells.RealsOf([
+            70.0, 50.0, 1.3, 1.3, 0.15, 0.25, 0.45, 0.66,
+            0.15, 0.35, 0.2, 0.41, 0.33, 0.11, 0.25, 0.16,
+            0.35, 0.05, 0.11, 0.2, 0.17, 0.6, 0.44, 0.68,
+            0.34, 0.69, 0.12, 0.28, 0.11, 0.6, 0.2, 0.17,
+            0.39, 0.68, 0.34, 0.69, 0.04, 0.12, 0.04, 0.04,
+            0.12, 0.35, 0.1, 0.12, 0.04, 0.04, 0.12, 0.04,
+            0.04, 0.05, 0.15, 0.04, 0.04, 0.28, -0.56, 60.0
+        ])
+        const constants = self.constants()
+        var i = 0
+        while i < MathConst.Count.Value() {
+            constants.Set(i, c.At(i))
+            i += 1
+        }
+        if self.native() == 0 return
+        var asc = 0.0
+        var desc = 0.0
+        var l = 0.0
+        var r = 0.0
+        const g = self.Glyph(120)
+        if g != 0 {
+            self.Extents(g, &asc, &desc, &l, &r)
+            constants.Set(MathConst.AccentBaseHeight.Value(), asc)
+        }
+        const p = self.Glyph(43)
+        if p != 0 {
+            self.Extents(p, &asc, &desc, &l, &r)
+            constants.Set(MathConst.AxisHeight.Value(), (asc - desc) / 2.0)
+        }
+    }
+
+    fn Get(self, c MathConst) f64 { self.constants().At(c.Value()) }
+
+    fn ScriptScale(self, level i32) f64 {
+        if level <= 0 return 1.0
+        const constants = self.constants()
+        if level == 1 return constants.At(0) / 100.0
+        var s = constants.At(1) / 100.0
+        for i in range(2, level, 1) {
+            s *= constants.At(0) / 100.0
+        }
+        s
+    }
+
+    fn Glyph(self, c u32) u32 {
+        const font = self.native()
+        if font == 0 return 0
+        fontGlyph(font, c)
+    }
+
+    fn HasChar(self, c u32) bool { self.Glyph(c) != 0 }
+
+    fn Shape(self, value String, scriptLevel i32) Shaped {
+        const font = self.native()
+        if font == 0 return NewShaped()
+        const key = format.I32(scriptLevel) + ":" + value
+        const cache = self.shapeCache()
+        const kept = values.ValueOr<Shaped>(cache.Get(key), NoShaped())
+        if !kept.IsNull() return kept
+        const level = 0 if scriptLevel <= 0 || !self.HasMath() else 2 if scriptLevel > 2 else scriptLevel
+        const found = takeValues(fontShape(font, value, level))
+        const upem = self.Upem()
+        const made = NewShaped()
+        const glyphs = made.Glyphs()
+        const advances = made.Advances()
+        const clusters = made.Clusters()
+        var at = 0
+        while at < found.Size() {
+            glyphs.Add(values.UintOfF64(found.At(at)))
+            advances.Add(found.At(at + 1) / upem)
+            clusters.Add(values.UintOfF64(found.At(at + 2)))
+            at += 3
+        }
+        cache.Set(strings.Copy(key), made.Clone())
+        made
+    }
+
+    fn Advance(self, g u32) f64 {
+        const font = self.native()
+        if font == 0 return 0.5
+        fontAdvance(font, g) / self.Upem()
+    }
+
+    fn Extents(self, g u32, &ascent f64, &descent f64, &left f64, &right f64) void {
+        ascent = 0.0
+        descent = 0.0
+        left = 0.0
+        right = 0.0
+        const font = self.native()
+        if font == 0 return
+        var x = 0.0
+        var y = 0.0
+        var width = 0.0
+        var height = 0.0
+        if !fontExtents(font, g, &x, &y, &width, &height) return
+        const upem = self.Upem()
+        ascent = y / upem
+        descent = -(y + height) / upem
+        left = x / upem
+        right = (x + width) / upem
+    }
+
+    fn Italic(self, g u32) f64 {
+        if !self.HasMath() return 0.0
+        fontItalic(self.native(), g) / self.Upem()
+    }
+
+    fn TopAccent(self, g u32) f64 {
+        if !self.HasMath() return self.Advance(g) / 2.0
+        fontTopAccent(self.native(), g) / self.Upem()
+    }
+
+    fn IsExtendedShape(self, g u32) bool {
+        if !self.HasMath() return false
+        fontExtendedShape(self.native(), g)
+    }
+
+    fn MinConnectorOverlap(self, vertical bool) f64 {
+        if !self.HasMath() return 0.0
+        fontMinOverlap(self.native(), vertical) / self.Upem()
+    }
+
+    fn Variants(self, g u32, vertical bool, &glyphs cells.List<u32>, &sizes cells.List<f64>) void {
+        glyphs = glyphList()
+        sizes = cells.Reals()
+        if !self.HasMath() return
+        const upem = self.Upem()
+        const found = takeValues(fontVariants(self.native(), g, vertical))
+        var at = 0
+        while at < found.Size() {
+            glyphs.Add(values.UintOfF64(found.At(at)))
+            sizes.Add(found.At(at + 1) / upem)
+            at += 2
+        }
+    }
+
+    fn Assembly(self, g u32, vertical bool, &italicCorrection f64) cells.List<GlyphPart> {
+        italicCorrection = 0.0
+        const parts = cells.NewList<GlyphPart>(fn(value GlyphPart) GlyphPart { value }, fn(left GlyphPart, right GlyphPart) bool { false })
+        if !self.HasMath() return parts
+        const upem = self.Upem()
+        const found = takeValues(fontAssembly(self.native(), g, vertical))
+        italicCorrection = found.At(0) / upem
+        var at = 1
+        while at < found.Size() {
+            parts.Add(GlyphPart {
+                Glyph = values.UintOfF64(found.At(at))
+                StartConnector = found.At(at + 1) / upem
+                EndConnector = found.At(at + 2) / upem
+                FullAdvance = found.At(at + 3) / upem
+                Extender = found.At(at + 4) != 0.0
+            })
+            at += 5
+        }
+        parts
+    }
+
+    /// Fills a glyph with the current source of the canvas, its origin at the current origin.
+    fn DrawGlyph(self, canvas sit.Canvas, g u32, size f64) void {
+        const outline = self.Outline(g)
+        if outline.Size() == 0 return
+        const k = size / self.Upem()
+        var at = 0
+        var open = false
+        while at < outline.Size() {
+            const kind = outline.At(at)
+            if kind == 0.0 {
+                if open { canvas.ClosePath() }
+                open = true
+                canvas.MoveTo(outline.At(at + 1) * k, -outline.At(at + 2) * k)
+                at += 3
+                continue
+            }
+            if kind == 1.0 {
+                canvas.LineTo(outline.At(at + 1) * k, -outline.At(at + 2) * k)
+                at += 3
+                continue
+            }
+            canvas.CurveTo(outline.At(at + 1) * k, -outline.At(at + 2) * k, outline.At(at + 3) * k, -outline.At(at + 4) * k, outline.At(at + 5) * k, -outline.At(at + 6) * k)
+            at += 7
+        }
+        if open { canvas.ClosePath() }
+        canvas.Fill()
+    }
+
+    /// The outline of a glyph in font units, y up: 0 moves (x y), 1 draws a line (x y), 2 draws a curve (three points).
+    fn Outline(self, g u32) cells.List<f64> {
+        const font = self.native()
+        if font == 0 return cells.Reals()
+        const kept = self.outlines()
+        const known = values.ValueOr<cells.List<f64>>(kept.Get(g), cells.NullList<f64>())
+        if !known.IsNull() return known
+        const made = takeValues(fontOutline(font, g))
+        kept.Set(g, made.Clone())
+        made
+    }
+}
+
+fn glyphList() cells.List<u32> {
+    cells.NewList<u32>(fn(value u32) u32 { value }, fn(left u32, right u32) bool { left == right })
+}
+
+fn NoMathFont() MathFont { MathFont { cell = cells.NullCell<mathFontData>() } }
+
+fn makeMathFont(family String, path String, font u64) MathFont {
+    const hasMath = font != 0 && fontHasMath(font)
+    const upem = f64.From(fontUpem(font)) if font != 0 else 1000.0
+    MathFont {
+        cell = cells.NewCell(mathFontData {
+            family = strings.Copy(family)
+            path = strings.Copy(path)
+            hasMath = hasMath
+            upem = upem
+            font = nativeFont { handle = font }
+            constants = values.RealsFilled(MathConst.Count.Value(), 0.0)
+            shapeCache = cells.TextMap<Shaped>(fn(value Shaped) Shaped { value.Clone() })
+            outlines = cells.UintMap<cells.List<f64>>(fn(value cells.List<f64>) cells.List<f64> { value.Clone() })
+        })
+    }
+}
+
+fn newEmptyMathFont() MathFont {
+    const made = makeMathFont("", "", 0)
+    made.synthesizeConstants()
+    made
+}
+
+@threadlocal
+var mathFontCacheKept cells.Map<String, MathFont> = cells.TextMap<MathFont>(fn(value MathFont) MathFont { value.Clone() })
+
+fn mathFontCache() cells.Map<String, MathFont> { mathFontCacheKept.With(fn(value cells.Map<String, MathFont>) cells.Map<String, MathFont> { value.Clone() }) }
+
+@threadlocal
+var mathFontFamiliesKept cells.List<String> = cells.Texts()
+
+@threadlocal
+var mathFontFamiliesKnown bool = false
+
+fn mathFontPreferred() cells.List<String> {
+    cells.TextsOf([
+        "STIX Two Math", "Latin Modern Math", "STIX Math", "TeX Gyre Termes Math", "TeX Gyre Pagella Math",
+        "TeX Gyre Schola Math", "TeX Gyre Bonum Math", "TeX Gyre DejaVu Math", "DejaVu Math TeX Gyre",
+        "Libertinus Math", "Fira Math", "Garamond Math", "Noto Sans Math", "XITS Math", "Asana Math", "Cambria Math"
+    ])
+}
+
+/// Finds the file of the font that fits a family name best.
+fn MathFontFindFile(family String, &matchedFamily String) Option<String> {
+    matchedFamily = ""
+    var file = ""
+    if !fontMatch(family, &file, &matchedFamily) return .None
+    .Some(file)
+}
+
+/// Lists the installed families that carry the tables for mathematics.
+fn MathFontMathFamilies() cells.List<String> {
+    const kept = mathFontFamiliesKept.With(fn(value cells.List<String>) cells.List<String> { value.Clone() })
+    if mathFontFamiliesKnown.With(fn(value bool) bool { value }) return kept
+    const seen = cells.TextSet()
+    const set = fontsOpen()
+    const count = fontsCount(set)
+    for i in range(0, count, 1) {
+        var fam = ""
+        var file = ""
+        if !fontsAt(set, i, &fam, &file) continue
+        if seen.Has(fam) continue
+        if !strings.Contains(values.Down(fam), "math") continue
+        if !fontHasMathFile(file) continue
+        discard seen.Add(strings.Copy(fam))
+        kept.Add(strings.Copy(fam))
+    }
+    fontsClose(set)
+    kept.Sort(fn(left String, right String) i32 { values.Collate(left, right) })
+    mathFontFamiliesKnown.Edit(fn(&value bool) void { value = true })
+    kept
+}
+
+/// Gives the font for formulas, the preferred family first.
+fn MathFontGetDefault(preferred Option<String>) MathFont {
+    const key = cells.Or(preferred, "")
+    const known = values.ValueOr<MathFont>(mathFontCache().Get(key), NoMathFont())
+    if !known.IsNull() return known
+    var font = NoMathFont()
+    if key != "" { font = mathFontTryFamily(key, true) }
+    if font.IsNull() {
+        for fam in mathFontPreferred().Items() {
+            font = mathFontTryFamily(fam, true)
+            if !font.IsNull() break
+        }
+    }
+    if font.IsNull() {
+        for fam in MathFontMathFamilies().Items() {
+            font = mathFontTryFamily(fam, true)
+            if !font.IsNull() break
+        }
+    }
+    if font.IsNull() { font = mathFontTryFamily("serif", false) }
+    if font.IsNull() { font = newEmptyMathFont() }
+    mathFontCache().Set(strings.Copy(key), font.Clone())
+    font
+}
+
+/// Gives the font for text that the formula font does not cover.
+fn MathFontFallbackTextFont() MathFont {
+    const known = values.ValueOr<MathFont>(mathFontCache().Get("\ttext"), NoMathFont())
+    if !known.IsNull() return known
+    const font = mathFontTryFamily("serif", false)
+    if !font.IsNull() { mathFontCache().Set("\ttext", font.Clone()) }
+    font
+}
+
+fn mathFontTryFamily(fam String, needMath bool) MathFont {
+    var matched = ""
+    const file = MathFontFindFile(fam, &matched) else { return NoMathFont() }
+    if needMath && values.Down(matched) != values.Down(fam) return NoMathFont()
+    MathFontLoadFile(file, matched, needMath)
+}
+
+/// Opens a font file; the result is null when it cannot be used.
+fn MathFontLoadFile(file String, family String, needMath bool) MathFont {
+    const native = fontOpen(file)
+    if native == 0 return NoMathFont()
+    const f = makeMathFont(family, file, native)
+    if !f.HasMath() {
+        if needMath return NoMathFont()
+        f.synthesizeConstants()
+        return f
+    }
+    const constants = f.constants()
+    const upem = f.Upem()
+    var i = 0
+    while i < MathConst.Count.Value() {
+        const v = f64.From(fontConstant(native, i))
+        const whole = i <= 1 || i == MathConst.RadicalDegreeBottomRaisePercent.Value()
+        constants.Set(i, v if whole else v / upem)
+        i += 1
+    }
+    if constants.At(0) <= 0.0 { constants.Set(0, 70.0) }
+    if constants.At(1) <= 0.0 { constants.Set(1, 50.0) }
+    f
+}

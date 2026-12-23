@@ -1,0 +1,1789 @@
+package formula
+
+import sinty.cells
+import sinty.equations
+import sinty.numeric
+import sinty.values
+import std.text as strings
+
+struct MStyle {
+    Level i32
+    Cramped bool
+
+    fn Sup(self) MStyle {
+        return NewMStyle(2 if self.Level <= 1 else 3, self.Cramped)
+    }
+
+    fn Sub(self) MStyle {
+        return NewMStyle(2 if self.Level <= 1 else 3, true)
+    }
+
+    fn Num(self) MStyle {
+        return NewMStyle(1 if self.Level == 0 else (2 if self.Level == 1 else 3), self.Cramped)
+    }
+
+    fn Den(self) MStyle {
+        return NewMStyle(1 if self.Level == 0 else (2 if self.Level == 1 else 3), true)
+    }
+
+    fn Crampify(self) MStyle {
+        return NewMStyle(self.Level, true)
+    }
+
+    fn Display(self) bool {
+        return self.Level == 0
+    }
+
+    fn ScriptLevel(self) i32 {
+        return 0 if self.Level <= 1 else self.Level - 1
+    }
+}
+
+fn ZeroMStyle() MStyle {
+    MStyle { Level = 0 Cramped = false }
+}
+
+fn valueMStyle(from Option<MStyle>) MStyle {
+    match from {
+        Some(held): held
+        None: panic("no value")
+    }
+}
+
+fn NewMStyle(level i32, cramped bool) MStyle {
+    var made = ZeroMStyle()
+    made.Level = level
+    made.Cramped = cramped
+    made
+}
+
+struct layoutEngineData {
+    font MathFont
+    size f64
+    editing bool
+    pendingRow Row
+    pendingIndex i32
+    pendingText String
+    placeholderColor String
+    errorColor String
+    pendingColor String
+    refs cells.Map<String, String>
+    numberStyle equations.NumberStyle
+    maxWidth f64
+    wrapIndent f64
+    wrapRight bool
+    breakRow Row
+}
+
+struct LayoutEngine implements cells.Handle<LayoutEngine> {
+    cell cells.Cell<layoutEngineData>
+
+    fn Clone(self) LayoutEngine { LayoutEngine { cell = self.cell.Clone() } }
+
+    fn Same(self, other LayoutEngine) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Font(self) MathFont { cells.Read(self.cell, fn(data layoutEngineData) MathFont { data.font.Clone() }) }
+
+    fn SetFont(self, value MathFont) void { self.cell.Edit(fn(&data layoutEngineData) void capture(value) { data.font = value.Clone() }) }
+
+    fn Size(self) f64 { cells.Read(self.cell, fn(data layoutEngineData) f64 { data.size }) }
+
+    fn SetSize(self, value f64) void { self.cell.Edit(fn(&data layoutEngineData) void capture(value) { data.size = value }) }
+
+    fn Editing(self) bool { cells.Read(self.cell, fn(data layoutEngineData) bool { data.editing }) }
+
+    fn SetEditing(self, value bool) void { self.cell.Edit(fn(&data layoutEngineData) void capture(value) { data.editing = value }) }
+
+    fn PendingRow(self) Row { cells.Read(self.cell, fn(data layoutEngineData) Row { data.pendingRow.Clone() }) }
+
+    fn SetPendingRow(self, value Row) void { self.cell.Edit(fn(&data layoutEngineData) void capture(value) { data.pendingRow = value.Clone() }) }
+
+    fn PendingIndex(self) i32 { cells.Read(self.cell, fn(data layoutEngineData) i32 { data.pendingIndex }) }
+
+    fn SetPendingIndex(self, value i32) void { self.cell.Edit(fn(&data layoutEngineData) void capture(value) { data.pendingIndex = value }) }
+
+    fn PendingText(self) String { cells.Read(self.cell, fn(data layoutEngineData) String { strings.Copy(data.pendingText) }) }
+
+    fn SetPendingText(self, value String) void { self.cell.Edit(fn(&data layoutEngineData) void capture(value) { data.pendingText = strings.Copy(value) }) }
+
+    fn PlaceholderColor(self) String { cells.Read(self.cell, fn(data layoutEngineData) String { strings.Copy(data.placeholderColor) }) }
+
+    fn SetPlaceholderColor(self, value String) void { self.cell.Edit(fn(&data layoutEngineData) void capture(value) { data.placeholderColor = strings.Copy(value) }) }
+
+    fn ErrorColor(self) String { cells.Read(self.cell, fn(data layoutEngineData) String { strings.Copy(data.errorColor) }) }
+
+    fn SetErrorColor(self, value String) void { self.cell.Edit(fn(&data layoutEngineData) void capture(value) { data.errorColor = strings.Copy(value) }) }
+
+    fn PendingColor(self) String { cells.Read(self.cell, fn(data layoutEngineData) String { strings.Copy(data.pendingColor) }) }
+
+    fn SetPendingColor(self, value String) void { self.cell.Edit(fn(&data layoutEngineData) void capture(value) { data.pendingColor = strings.Copy(value) }) }
+
+    fn Refs(self) cells.Map<String, String> { cells.Read(self.cell, fn(data layoutEngineData) cells.Map<String, String> { data.refs.Clone() }) }
+
+    fn SetRefs(self, value cells.Map<String, String>) void { self.cell.Edit(fn(&data layoutEngineData) void capture(value) { data.refs = value.Clone() }) }
+
+    fn NumberStyle(self) equations.NumberStyle { cells.Read(self.cell, fn(data layoutEngineData) equations.NumberStyle { data.numberStyle }) }
+
+    fn SetNumberStyle(self, value equations.NumberStyle) void { self.cell.Edit(fn(&data layoutEngineData) void capture(value) { data.numberStyle = value }) }
+
+    fn MaxWidth(self) f64 { cells.Read(self.cell, fn(data layoutEngineData) f64 { data.maxWidth }) }
+
+    fn SetMaxWidth(self, value f64) void { self.cell.Edit(fn(&data layoutEngineData) void capture(value) { data.maxWidth = value }) }
+
+    fn WrapIndent(self) f64 { cells.Read(self.cell, fn(data layoutEngineData) f64 { data.wrapIndent }) }
+
+    fn SetWrapIndent(self, value f64) void { self.cell.Edit(fn(&data layoutEngineData) void capture(value) { data.wrapIndent = value }) }
+
+    fn WrapRight(self) bool { cells.Read(self.cell, fn(data layoutEngineData) bool { data.wrapRight }) }
+
+    fn SetWrapRight(self, value bool) void { self.cell.Edit(fn(&data layoutEngineData) void capture(value) { data.wrapRight = value }) }
+
+    fn BreakRow(self) Row { cells.Read(self.cell, fn(data layoutEngineData) Row { data.breakRow.Clone() }) }
+
+    fn SetBreakRow(self, value Row) void { self.cell.Edit(fn(&data layoutEngineData) void capture(value) { data.breakRow = value.Clone() }) }
+
+    fn Em(self, st MStyle) f64 {
+        return self.Size() * self.Font().ScriptScale(st.ScriptLevel())
+    }
+
+    fn C(self, k MathConst, st MStyle) f64 {
+        return self.Font().Get(k) * self.Em(st)
+    }
+
+    fn Layout(self, root Row, display bool) MBox {
+        return self.LayoutRow(root, NewMStyle(0 if display else 1, false), true, 0.0, false)
+    }
+
+    fn Spacing(self, left AtomClass, right AtomClass, st MStyle) f64 {
+        const li = LayoutEngineClassIndex(left)
+        const ri = LayoutEngineClassIndex(right)
+        const v = LayoutEngineSpacing().At(li * 8 + ri)
+        if v <= 0 return 0.0
+        if LayoutEngineSpacingTight().At(li * 8 + ri) && st.Level >= 2 return 0.0
+        const mu = self.Em(st) / 18.0
+        return 3.0 * mu if v == 1 else (4.0 * mu if v == 2 else 5.0 * mu)
+    }
+
+    fn Placeholder(self, st MStyle) MBox {
+        const b = NewMBox()
+        const e = self.Em(st)
+        b.SetWidth(0.62 * e)
+        b.SetAscent(0.72 * e)
+        b.SetDescent(0.08 * e)
+        if self.Editing() {
+            const it = NewItem(ItemKind.Placeholder)
+            it.SetX(0.06 * e)
+            it.SetY(-b.Ascent())
+            it.SetW(b.Width() - 0.12 * e)
+            it.SetH(b.Ascent() + b.Descent())
+            it.SetSize(e)
+            it.SetColor(.Some(self.PlaceholderColor()))
+            b.AddItem(it)
+        } else {
+            b.SetWidth(0.0)
+            b.SetAscent(0.0)
+            b.SetDescent(0.0)
+        }
+        return b
+    }
+
+    fn PendingBox(self, st MStyle) MBox {
+        const e = self.Em(st)
+        const b = self.TextBox("\\" + self.PendingText(), st, false)
+        const w = NewMBox()
+        w.Add(b, 0.05 * e, 0.0)
+        w.SetWidth(b.Width() + 0.1 * e)
+        w.SetAscent(numeric.Max(b.Ascent(), 0.7 * e) + 0.05 * e)
+        w.SetDescent(numeric.Max(b.Descent(), 0.2 * e) + 0.05 * e)
+        const frame = NewItem(ItemKind.Pending)
+        frame.SetX(0.0)
+        frame.SetY(-w.Ascent())
+        frame.SetW(w.Width())
+        frame.SetH(w.Ascent() + w.Descent())
+        frame.SetColor(.Some(self.PendingColor()))
+        w.Items().Insert(0, frame.Clone())
+        return w
+    }
+
+    fn LayoutRow(self, r Row, st MStyle, slot bool, middleTarget f64, leadOrd bool) MBox {
+        const rowBox = NewMBox()
+        rowBox.SetRow(r.Clone())
+        const showPending = self.Editing() && self.PendingRow().Same(r)
+        if r.Size() == 0 && !showPending {
+            const ph = self.Placeholder(st) if slot else NewMBox()
+            ph.SetRow(r.Clone())
+            ph.SetCarets(cells.RealsOf([0.0]))
+            if ph.Width() > 0.0 {
+                ph.SetCarets(cells.RealsOf([ph.Width() / 2.0]))
+            }
+            return ph
+        }
+        const boxes = cells.Handles<MBox>()
+        const owners = cells.Ints()
+        for i in range(0, r.Size(), 1) {
+            if showPending && self.PendingIndex() == i {
+                boxes.Add(self.PendingBox(st))
+                owners.Add(-1)
+            }
+            const n = r.Get(i)
+            if n.IsScripts() && !n.AsScripts().Pre() {
+                var baseBox = NoMBox()
+                const bi = boxes.Size() - 1
+                if bi >= 0 && owners.At(bi) >= 0 && !r.Get(owners.At(bi)).IsSpace() && !r.Get(owners.At(bi)).IsScripts() {
+                    baseBox = boxes.At(bi)
+                }
+                const sb = self.AttachScripts(baseBox, n.AsScripts(), st)
+                sb.SetNode(n.Clone())
+                if !baseBox.IsNull() {
+                    sb.SetCls(baseBox.Cls())
+                    sb.SetLimits(false)
+                }
+                boxes.Add(sb.Clone())
+                owners.Add(i)
+                continue
+            }
+            if n.IsScripts() {
+                const ps = self.PreScripts(n.AsScripts(), st)
+                ps.SetNode(n.Clone())
+                boxes.Add(ps.Clone())
+                owners.Add(i)
+                continue
+            }
+            const b = self.LayoutNode(n, st, middleTarget)
+            b.SetNode(n.Clone())
+            boxes.Add(b.Clone())
+            owners.Add(i)
+        }
+        if showPending && self.PendingIndex() >= r.Size() {
+            boxes.Add(self.PendingBox(st))
+            owners.Add(-1)
+        }
+        const items = cells.NewList<AtomClass>(fn(value AtomClass) AtomClass { value }, fn(left AtomClass, right AtomClass) bool { left == right })
+        items.Resize(boxes.Size(), AtomClass.None)
+        const classes = items.Clone()
+        var prev = AtomClass.Ord if leadOrd else AtomClass.None
+        for i in range(0, boxes.Size(), 1) {
+            var cl = boxes.At(i).Cls()
+            if owners.At(i) >= 0 && r.Get(owners.At(i)).IsSpace() {
+                classes.Set(i, AtomClass.None)
+                continue
+            }
+            if cl == AtomClass.Bin {
+                if prev == AtomClass.None || prev == AtomClass.Bin || prev == AtomClass.Op || prev == AtomClass.Rel || prev == AtomClass.Open || prev == AtomClass.Punct {
+                    cl = AtomClass.Ord
+                }
+            }
+            if (cl == AtomClass.Rel || cl == AtomClass.Close || cl == AtomClass.Punct) && prev == AtomClass.Bin && i > 0 {
+                for k in range(i - 1, 0 - 1, -1) {
+                    if classes.At(k) == AtomClass.None continue
+                    if classes.At(k) == AtomClass.Bin {
+                        classes.Set(k, AtomClass.Ord)
+                    }
+                    break
+                }
+            }
+            classes.Set(i, cl)
+            prev = cl
+        }
+        for i in range(boxes.Size() - 1, 0 - 1, -1) {
+            if classes.At(i) == AtomClass.None continue
+            if classes.At(i) == AtomClass.Bin {
+                classes.Set(i, AtomClass.Ord)
+            }
+            break
+        }
+        var x = 0.0
+        const starts = values.RealsFilled(boxes.Size(), 0.0)
+        const ends = values.RealsFilled(boxes.Size(), 0.0)
+        var last = AtomClass.Ord if leadOrd else AtomClass.None
+        for i in range(0, boxes.Size(), 1) {
+            const b = boxes.At(i)
+            if classes.At(i) != AtomClass.None {
+                if last != AtomClass.None {
+                    x += self.Spacing(last, classes.At(i), st)
+                }
+                last = classes.At(i)
+            }
+            const isScripts = owners.At(i) >= 0 && r.Get(owners.At(i)).IsScripts() && !r.Get(owners.At(i)).AsScripts().Pre() && i > 0 && b.Children().Size() > 0 && b.Children().At(0).Box().Same(boxes.At(i - 1))
+            if isScripts {
+                const baseChild = rowBox.Children().RemoveAt(rowBox.Children().Size() - 1)
+                const bx = baseChild.X()
+                rowBox.Add(b, bx, 0.0)
+                starts.Set(i, bx + boxes.At(i - 1).Width())
+                ends.Set(i, bx + b.Width())
+                ends.Set(i - 1, bx + boxes.At(i - 1).Width())
+                x = bx + b.Width()
+                continue
+            }
+            starts.Set(i, x)
+            rowBox.Add(b, x, 0.0)
+            x += b.Width()
+            ends.Set(i, x)
+        }
+        rowBox.SetWidth(x)
+        rowBox.GrowToChildren()
+        if rowBox.Ascent() < 0.0 {
+            rowBox.SetAscent(0.0)
+        }
+        if rowBox.Descent() < 0.0 {
+            rowBox.SetDescent(0.0)
+        }
+        const carets = values.RealsFilled(r.Size() + 1, 0.0)
+        for i in range(0, boxes.Size(), 1) {
+            if owners.At(i) >= 0 {
+                carets.Set(owners.At(i), starts.At(i))
+            }
+        }
+        carets.Set(r.Size(), x)
+        rowBox.SetCarets(carets.Copy())
+        if boxes.Size() > 0 {
+            rowBox.SetItalic(boxes.At(boxes.Size() - 1).Italic())
+            if boxes.Size() == 1 {
+                rowBox.SetCls(boxes.At(0).Cls())
+                rowBox.SetLimits(boxes.At(0).Limits())
+                rowBox.SetLargeop(boxes.At(0).Largeop())
+                rowBox.SetSingleGlyph(boxes.At(0).SingleGlyph())
+                rowBox.SetAccentX(boxes.At(0).AccentX())
+            }
+        }
+        if self.BreakRow().Same(r) && self.MaxWidth() > 0.0 && rowBox.Width() > self.MaxWidth() {
+            const cands = cells.Reals()
+            for i in range(1, boxes.Size(), 1) {
+                if owners.At(i) < 0 continue
+                if classes.At(i) == AtomClass.Rel || classes.At(i) == AtomClass.Bin {
+                    cands.Add(starts.At(i))
+                }
+            }
+            self.BreakLines(rowBox, cands, st)
+        }
+        return rowBox
+    }
+
+    fn LineCountOf(self, b MBox) i32 {
+        if b.CaretYs().Size() == 0 return 1
+        var n = 1
+        var last = b.CaretYs().At(0)
+        for y in b.CaretYs().Items() {
+            if numeric.Abs(y - last) > 0.01 {
+                n += 1
+                last = y
+            }
+        }
+        return n
+    }
+
+    fn BreakLines(self, rowBox MBox, cands cells.List<f64>, st MStyle) void {
+        if cands.Size() == 0 return
+        const total = rowBox.Width()
+        const indent = self.WrapIndent() * self.Em(st)
+        const breaks = cells.Reals()
+        var start = 0.0
+        var first = true
+        while true {
+            const avail = self.MaxWidth() - (0.0 if first else (0.0 if self.WrapRight() else indent))
+            if total - start <= avail break
+            var best = -1.0
+            var nextAfter = -1.0
+            for c in cands.Items() {
+                if c <= start + 0.01 continue
+                if c - start <= avail {
+                    best = c
+                } else {
+                    if nextAfter < 0.0 {
+                        nextAfter = c
+                    }
+                }
+            }
+            const chosen = best if best > 0.0 else nextAfter
+            if chosen < 0.0 break
+            breaks.Add(chosen)
+            start = chosen
+            first = false
+        }
+        if breaks.Size() == 0 return
+        const nlines = breaks.Size() + 1
+        const lineStart = values.RealsFilled(nlines, 0.0)
+        lineStart.Set(0, 0.0)
+        for k in range(1, nlines, 1) {
+            lineStart.Set(k, breaks.At(k - 1))
+        }
+        const lineW = values.RealsFilled(nlines, 0.0)
+        const asc = values.RealsFilled(nlines, 0.0)
+        const desc = values.RealsFilled(nlines, 0.0)
+        const childLine = values.IntsFilled(rowBox.Children().Size(), 0)
+        for i in range(0, rowBox.Children().Size(), 1) {
+            const ch = rowBox.Children().At(i)
+            var k = 0
+            while k + 1 < nlines && ch.X() >= lineStart.At(k + 1) - 0.01 {
+                k += 1
+            }
+            childLine.Set(i, k)
+            asc.Set(k, numeric.Max(asc.At(k), ch.Box().Ascent() - ch.Y()))
+            desc.Set(k, numeric.Max(desc.At(k), ch.Box().Descent() + ch.Y()))
+            lineW.Set(k, numeric.Max(lineW.At(k), ch.X() + ch.Box().Width() - lineStart.At(k)))
+        }
+        var widest = 0.0
+        for k in range(0, nlines, 1) {
+            widest = numeric.Max(widest, lineW.At(k) + (indent if k > 0 && !self.WrapRight() else 0.0))
+        }
+        const groupW = numeric.Max(widest, self.MaxWidth()) if self.WrapRight() else widest
+        const offset = values.RealsFilled(nlines, 0.0)
+        const lineY = values.RealsFilled(nlines, 0.0)
+        const gap = 0.3 * self.Em(st)
+        for k in range(0, nlines, 1) {
+            if k == 0 {
+                lineY.Set(k, 0.0)
+            } else {
+                lineY.Set(k, lineY.At(k - 1) + desc.At(k - 1) + gap + asc.At(k))
+            }
+            if self.WrapRight() {
+                offset.Set(k, 0.0 if k == 0 else groupW - lineW.At(k))
+            } else {
+                offset.Set(k, 0.0 if k == 0 else indent)
+            }
+        }
+        for i in range(0, rowBox.Children().Size(), 1) {
+            const ch = rowBox.Children().At(i)
+            const k = childLine.At(i)
+            ch.SetX(ch.X() - lineStart.At(k) + offset.At(k))
+            ch.SetY(ch.Y() + lineY.At(k))
+        }
+        const ys = values.RealsFilled(rowBox.Carets().Size(), 0.0)
+        for j in range(0, rowBox.Carets().Size(), 1) {
+            const cx = rowBox.Carets().At(j)
+            var k = 0
+            while k + 1 < nlines && cx >= lineStart.At(k + 1) - 0.01 {
+                k += 1
+            }
+            rowBox.Carets().Set(j, cx - lineStart.At(k) + offset.At(k))
+            ys.Set(j, lineY.At(k))
+        }
+        rowBox.SetCaretYs(ys.Copy())
+        rowBox.SetWidth(groupW)
+        rowBox.SetAscent(asc.At(0))
+        rowBox.SetDescent(lineY.At(nlines - 1) + desc.At(nlines - 1))
+        rowBox.SetLineCount(nlines)
+    }
+
+    fn DisplayText(self, t Token) String {
+        if t.Kind() == TokenKind.Ident && cells.CharCount(t.Text()) == 1 {
+            const ch = cells.CharAt(t.Text(), 0)
+            var v = t.Variant()
+            if v == MathVariant.Default {
+                v = MathVariant.Italic if UnimathItalicByDefault(ch) else MathVariant.Normal
+            }
+            const s = UnimathStyled(ch, v)
+            if s != ch && self.Font().HasChar(s) return cells.CharText(s)
+            return t.Text()
+        }
+        if t.Variant() != MathVariant.Default && t.Variant() != MathVariant.Normal && t.Kind() != TokenKind.Operator {
+            const sb = cells.NewWriter()
+            var i = 0
+            var ch u32 = 0
+            while cells.NextChar(t.Text(), &i, &ch) {
+                const s = UnimathStyled(ch, t.Variant())
+                sb.AppendChar(s if self.Font().HasChar(s) else ch)
+            }
+            return sb.Text()
+        }
+        if t.Kind() == TokenKind.Operator && t.Text() == "′" && t.Prime() return "′"
+        return t.Text()
+    }
+
+    fn TextBox(self, text String, st MStyle, italicCorr bool) MBox {
+        const b = NewMBox()
+        const e = self.Em(st)
+        var shaped = self.Font().Shape(text, st.ScriptLevel())
+        var useValue = self.Font()
+        var missing = shaped.Glyphs().Size() == 0
+        for g in shaped.Glyphs().Items() {
+            if g == 0 {
+                missing = true
+            }
+        }
+        if missing {
+            const fb = MathFontFallbackTextFont()
+            if !fb.IsNull() {
+                useValue = fb.Clone()
+                shaped = fb.Shape(text, 0)
+            }
+        }
+        var x = 0.0
+        b.SetAscent(0.0)
+        b.SetDescent(0.0)
+        var i = 0
+        while i < shaped.Glyphs().Size() {
+            const g2 = shaped.Glyphs().At(i)
+            const it = NewItem(ItemKind.Glyph)
+            it.SetGlyph(g2)
+            it.SetFont(useValue.Clone())
+            it.SetSize(e)
+            it.SetX(x)
+            it.SetY(0.0)
+            b.AddItem(it)
+            var a = 0.0
+            var d = 0.0
+            var l = 0.0
+            var r = 0.0
+            useValue.Extents(g2, &a, &d, &l, &r)
+            b.SetAscent(numeric.Max(b.Ascent(), a * e))
+            b.SetDescent(numeric.Max(b.Descent(), d * e))
+            x += shaped.Advances().At(i) * e
+            i += 1
+        }
+        b.SetWidth(x)
+        if shaped.Glyphs().Size() == 1 {
+            b.SetSingleGlyph(true)
+            const g2 = shaped.Glyphs().At(0)
+            if italicCorr {
+                b.SetItalic(useValue.Italic(g2) * e)
+            }
+            b.SetAccentX(useValue.TopAccent(g2) * e)
+        }
+        return b
+    }
+
+    fn GlyphBox(self, f MathFont, g u32, e f64, sy f64) MBox {
+        const b = NewMBox()
+        const it = NewItem(ItemKind.Glyph)
+        it.SetGlyph(g)
+        it.SetFont(f.Clone())
+        it.SetSize(e)
+        it.SetSy(sy)
+        b.AddItem(it)
+        var a = 0.0
+        var d = 0.0
+        var l = 0.0
+        var r = 0.0
+        f.Extents(g, &a, &d, &l, &r)
+        b.SetAscent(a * e * sy)
+        b.SetDescent(d * e * sy)
+        b.SetWidth(f.Advance(g) * e)
+        b.SetItalic(f.Italic(g) * e)
+        b.SetSingleGlyph(true)
+        b.SetAccentX(f.TopAccent(g) * e)
+        return b
+    }
+
+    fn CenterOnAxis(self, b MBox, st MStyle) void {
+        const axis = self.C(MathConst.AxisHeight, st)
+        const shift = (b.Ascent() - b.Descent()) / 2.0 - axis
+        for it in b.Items().Items() {
+            it.SetY(it.Y() + shift)
+        }
+        for ch in b.Children().Items() {
+            ch.SetY(ch.Y() + shift)
+        }
+        b.SetAscent(b.Ascent() - shift)
+        b.SetDescent(b.Descent() + shift)
+    }
+
+    fn StretchVertical(self, text String, target f64, st MStyle) MBox {
+        const e = self.Em(st)
+        const ch = cells.CharAt(text, 0)
+        const g = self.Font().Glyph(ch)
+        if g == 0 {
+            const tb = self.TextBox(text, st, false)
+            self.CenterOnAxis(tb, st)
+            return tb
+        }
+        var a = 0.0
+        var d = 0.0
+        var l = 0.0
+        var r = 0.0
+        self.Font().Extents(g, &a, &d, &l, &r)
+        if (a + d) * e >= target {
+            const b = self.GlyphBox(self.Font(), g, e, 1.0)
+            self.CenterOnAxis(b, st)
+            return b
+        }
+        var vg = cells.NullList<u32>()
+        var vs = cells.NullList<f64>()
+        self.Font().Variants(g, true, &vg, &vs)
+        for i in range(0, vg.Size(), 1) {
+            if vs.At(i) * e >= target {
+                const b = self.GlyphBox(self.Font(), vg.At(i), e, 1.0)
+                self.CenterOnAxis(b, st)
+                b.SetStretched(vg.At(i) != g)
+                return b.Clone()
+            }
+        }
+        var ic = 0.0
+        const parts = self.Font().Assembly(g, true, &ic)
+        if parts.Size() > 0 {
+            const b = self.Assemble(parts, target / e, true, e)
+            b.SetItalic(ic * e)
+            self.CenterOnAxis(b, st)
+            b.SetStretched(true)
+            return b
+        }
+        if vg.Size() > 0 && self.Font().HasMath() {
+            const b = self.GlyphBox(self.Font(), vg.At(vg.Size() - 1), e, 1.0)
+            self.CenterOnAxis(b, st)
+            b.SetStretched(true)
+            return b
+        }
+        const h = (a + d) * e
+        const sb = self.GlyphBox(self.Font(), g, e, target / h if h > 0.0 else 1.0)
+        self.CenterOnAxis(sb, st)
+        sb.SetStretched(true)
+        return sb
+    }
+
+    fn StretchHorizontal(self, text String, target f64, st MStyle) MBox {
+        const e = self.Em(st)
+        const ch = cells.CharAt(text, 0)
+        const g = self.Font().Glyph(ch)
+        if g == 0 return self.TextBox(text, st, false)
+        var a = 0.0
+        var d = 0.0
+        var l = 0.0
+        var r = 0.0
+        self.Font().Extents(g, &a, &d, &l, &r)
+        if (r - l) * e >= target return self.GlyphBox(self.Font(), g, e, 1.0)
+        var vg = cells.NullList<u32>()
+        var vs = cells.NullList<f64>()
+        self.Font().Variants(g, false, &vg, &vs)
+        for i in range(0, vg.Size(), 1) {
+            if vs.At(i) * e >= target return self.GlyphBox(self.Font(), vg.At(i), e, 1.0)
+        }
+        var ic = 0.0
+        const parts = self.Font().Assembly(g, false, &ic)
+        if parts.Size() > 0 return self.Assemble(parts, target / e, false, e)
+        if vg.Size() > 0 && self.Font().HasMath() return self.GlyphBox(self.Font(), vg.At(vg.Size() - 1), e, 1.0)
+        const b = self.GlyphBox(self.Font(), g, e, 1.0)
+        const w = (r - l) * e
+        if w > 0.0 {
+            const it = b.Items().At(0)
+            it.SetSx(target / w)
+            it.SetX(-l * e * it.Sx())
+            b.SetWidth(target)
+        }
+        return b
+    }
+
+    fn Assemble(self, parts cells.List<GlyphPart>, target f64, vertical bool, e f64) MBox {
+        const omin = self.Font().MinConnectorOverlap(vertical)
+        var nExt = 0
+        var sumNe = 0.0
+        var sumExt = 0.0
+        var nNe = 0
+        for p in parts.Items() {
+            if p.Extender {
+                nExt += 1
+                sumExt += p.FullAdvance
+            } else {
+                nNe += 1
+                sumNe += p.FullAdvance
+            }
+        }
+        var reps = 0
+        if nExt > 0 {
+            while reps < 200 {
+                const count = nNe + reps * nExt
+                const maxSize = sumNe + f64.From(reps) * sumExt - f64.From(count - 1) * omin
+                if maxSize >= target break
+                reps += 1
+            }
+        }
+        const seq = cells.Ints()
+        for i in range(0, parts.Size(), 1) {
+            if parts.At(i).Extender {
+                for k in range(0, reps, 1) {
+                    seq.Add(i)
+                }
+            } else {
+                seq.Add(i)
+            }
+        }
+        const count = seq.Size()
+        var totalAdv = 0.0
+        for i in seq.Items() {
+            totalAdv += parts.At(i).FullAdvance
+        }
+        var maxOverlap = numeric.MaxReal()
+        var k = 0
+        while k + 1 < count {
+            const lim = numeric.Min(parts.At(seq.At(k)).EndConnector, parts.At(seq.At(k + 1)).StartConnector)
+            maxOverlap = numeric.Min(maxOverlap, lim)
+            k += 1
+        }
+        if maxOverlap == numeric.MaxReal() {
+            maxOverlap = omin
+        }
+        var overlap = (totalAdv - target) / f64.From(count - 1) if count > 1 else 0.0
+        overlap = numeric.Max(omin, numeric.Min(overlap, numeric.Max(omin, maxOverlap)))
+        const b = NewMBox()
+        var pos = 0.0
+        if vertical {
+            var bottom = 0.0
+            var width = 0.0
+            for k2 in range(0, count, 1) {
+                const p2 = parts.At(seq.At(k2))
+                var a = 0.0
+                var d = 0.0
+                var l = 0.0
+                var r = 0.0
+                self.Font().Extents(p2.Glyph, &a, &d, &l, &r)
+                const it = NewItem(ItemKind.Glyph)
+                it.SetGlyph(p2.Glyph)
+                it.SetFont(self.Font())
+                it.SetSize(e)
+                it.SetX(0.0)
+                it.SetY(-(pos * e) - d * e)
+                b.AddItem(it)
+                width = numeric.Max(width, self.Font().Advance(p2.Glyph) * e)
+                if k2 == 0 {
+                    bottom = 0.0
+                }
+                pos += p2.FullAdvance - (overlap if k2 + 1 < count else 0.0)
+            }
+            const h = pos * e
+            b.SetWidth(width)
+            b.SetAscent(h)
+            b.SetDescent(0.0)
+            for it in b.Items().Items() {
+                it.SetY(it.Y() + 0.0)
+            }
+        } else {
+            var heightA = 0.0
+            var heightD = 0.0
+            for k2 in range(0, count, 1) {
+                const p2 = parts.At(seq.At(k2))
+                var a = 0.0
+                var d = 0.0
+                var l = 0.0
+                var r = 0.0
+                self.Font().Extents(p2.Glyph, &a, &d, &l, &r)
+                const it = NewItem(ItemKind.Glyph)
+                it.SetGlyph(p2.Glyph)
+                it.SetFont(self.Font())
+                it.SetSize(e)
+                it.SetX(pos * e)
+                it.SetY(0.0)
+                b.AddItem(it)
+                heightA = numeric.Max(heightA, a * e)
+                heightD = numeric.Max(heightD, d * e)
+                pos += p2.FullAdvance - (overlap if k2 + 1 < count else 0.0)
+            }
+            b.SetWidth(pos * e)
+            b.SetAscent(heightA)
+            b.SetDescent(heightD)
+        }
+        return b
+    }
+
+    fn ColorBox(self, b MBox, color Option<String>) MBox {
+        if !color.IsNone() {
+            b.SetColor(cells.CopyOption(color))
+        }
+        return b.Clone()
+    }
+
+    fn TokenBox(self, t Token, st MStyle, middleTarget f64) MBox {
+        const e = self.Em(st)
+        if t.Error() {
+            const eb = self.TextBox(t.Text(), st, false)
+            eb.SetColor(.Some(self.ErrorColor()))
+            return eb
+        }
+        const text = self.DisplayText(t)
+        var cls = AtomClass.None
+        if t.ForcedClass() != AtomClass.None {
+            cls = t.ForcedClass()
+        } else {
+            if t.Kind() == TokenKind.Operator {
+                cls = SymbolsCharClass(t.Text())
+            } else {
+                if t.Kind() == TokenKind.Ident && cells.CharCount(t.Text()) > 1 {
+                    cls = AtomClass.Op if SymbolsIsFunction(values.Replaced(t.Text(), " ", "")) else AtomClass.Ord
+                } else {
+                    cls = AtomClass.Ord
+                }
+            }
+        }
+        if t.Prime() {
+            cls = AtomClass.Ord
+        }
+        var b = NoMBox()
+        if t.Kind() == TokenKind.Operator && t.FenceMiddle() && middleTarget > 0.0 {
+            b = self.StretchVertical(text, middleTarget, st)
+            cls = AtomClass.Rel
+            if t.ForcedClass() != AtomClass.None {
+                cls = t.ForcedClass()
+            }
+        } else {
+            if t.Kind() == TokenKind.Operator && t.MinSize() > 0.0 {
+                b = self.StretchVertical(" " if text == "." else strings.Copy(text), t.MinSize() * e, st)
+            } else {
+                if t.Kind() == TokenKind.Operator && SymbolsIsLargeOp(t.Text()) {
+                    const g = self.Font().Glyph(cells.CharAt(t.Text(), 0))
+                    if g != 0 && st.Display() {
+                        const target = self.Font().Get(MathConst.DisplayOperatorMinHeight) * e
+                        var vg = cells.NullList<u32>()
+                        var vs = cells.NullList<f64>()
+                        self.Font().Variants(g, true, &vg, &vs)
+                        var chosen = g
+                        for i in range(0, vg.Size(), 1) {
+                            chosen = vg.At(i)
+                            if vs.At(i) * e >= target break
+                        }
+                        if !self.Font().HasMath() {
+                            var a = 0.0
+                            var d = 0.0
+                            var l = 0.0
+                            var r = 0.0
+                            self.Font().Extents(g, &a, &d, &l, &r)
+                            b = self.GlyphBox(self.Font(), g, e, numeric.Max(1.0, target / ((a + d) * e)) if a + d > 0.0 else 1.0)
+                        } else {
+                            b = self.GlyphBox(self.Font(), chosen, e, 1.0)
+                        }
+                    } else {
+                        if g != 0 {
+                            b = self.GlyphBox(self.Font(), g, e, 1.0)
+                        } else {
+                            b = self.TextBox(text, st, false)
+                        }
+                    }
+                    self.CenterOnAxis(b, st)
+                    b.SetLargeop(true)
+                    const lim = t.Limits() == 1 || t.Limits() == -1 && st.Display() && SymbolsHasLimits(t.Text())
+                    b.SetLimits(lim)
+                    cls = AtomClass.Op
+                    if t.ForcedClass() != AtomClass.None {
+                        cls = t.ForcedClass()
+                    }
+                } else {
+                    const ital = t.Kind() == TokenKind.Ident && cells.CharCount(t.Text()) == 1
+                    b = self.TextBox(text, st, ital)
+                    if t.Kind() == TokenKind.Ident && cells.CharCount(t.Text()) > 1 && cls == AtomClass.Op {
+                        b.SetLimits(t.Limits() == 1 || t.Limits() == -1 && st.Display() && SymbolsFunctionHasLimits(values.Replaced(t.Text(), " ", "")))
+                    }
+                    if t.Kind() == TokenKind.Operator && t.Prime() {
+                        b.SetCls(AtomClass.Ord)
+                    }
+                }
+            }
+        }
+        b.SetCls(cls)
+        return b
+    }
+
+    fn LayoutNode(self, n FormulaNode, st MStyle, middleTarget f64) MBox {
+        if n.IsToken() return self.TokenBox(n.AsToken(), st, middleTarget)
+        if n.IsSpace() {
+            const sb = NewMBox()
+            sb.SetWidth(n.AsSpace().Width() * self.Em(st))
+            sb.SetCls(AtomClass.None)
+            return sb
+        }
+        if n.IsFrac() return self.FracBox(n.AsFrac(), st)
+        if n.IsRadical() return self.RadicalBox(n.AsRadical(), st)
+        if n.IsUnderOver() return self.UnderoverBox(n.AsUnderOver(), st)
+        if n.IsAccent() return self.AccentBox(n.AsAccent(), st)
+        if n.IsFenced() return self.FencedBox(n.AsFenced(), st)
+        if n.IsTable() return self.TableBox(n.AsTable(), st)
+        if n.IsStyle() return self.StyleBox(n.AsStyle(), st)
+        if n.IsEnclose() return self.EncloseBox(n.AsEnclose(), st)
+        if n.IsPhantom() return self.PhantomBox(n.AsPhantom(), st)
+        if n.IsRef() {
+            const rf = n.AsRef()
+            var num = self.Refs().Get(rf.Name()) if !self.Refs().IsNull() && self.Refs().Has(rf.Name()) else .Some("?")
+            if rf.Paren() {
+                const subject = self.NumberStyle()
+                if subject == equations.NumberStyle.Brackets {
+                    num = .Some("[" + cells.OrEmpty(num) + "]")
+                }
+                if subject == equations.NumberStyle.Plain {
+                }
+                if subject != equations.NumberStyle.Brackets && subject != equations.NumberStyle.Plain {
+                    num = .Some("(" + cells.OrEmpty(num) + ")")
+                }
+            }
+            const rb = self.TextBox(cells.OrEmpty(num), st, false)
+            rb.SetCls(AtomClass.Ord)
+            return rb
+        }
+        if n.IsGroup() {
+            const g = self.LayoutRow(n.AsGroup().Body(), st, true, 0.0, false)
+            const w = NewMBox()
+            w.Add(g, 0.0, 0.0)
+            w.SetWidth(g.Width())
+            w.SetAscent(g.Ascent())
+            w.SetDescent(g.Descent())
+            w.SetItalic(g.Italic())
+            w.SetCls(AtomClass.Ord)
+            return w
+        }
+        return NewMBox()
+    }
+
+    fn FracBox(self, f Frac, st0 MStyle) MBox {
+        var st = st0
+        if f.Display() == 1 {
+            st = NewMStyle(0, st0.Cramped)
+        } else {
+            if f.Display() == 0 && st0.Level == 0 {
+                st = NewMStyle(1, st0.Cramped)
+            }
+        }
+        const e = self.Em(st)
+        if f.Bevelled() return self.BevelledBox(f, st)
+        const ns = NewMStyle(0, false) if f.Continued() else st.Num()
+        const num = self.LayoutRow(f.Num(), ns, true, 0.0, false)
+        const den = self.LayoutRow(f.Den(), st.Den(), true, 0.0, false)
+        const axis = self.C(MathConst.AxisHeight, st)
+        const pad = 0.12 * e
+        const width = numeric.Max(num.Width(), den.Width()) + 2.0 * pad
+        var up = 0.0
+        var down = 0.0
+        var t = 0.0
+        if f.Line() {
+            t = f.Thickness() * e if f.Thickness() >= 0.0 else self.C(MathConst.FractionRuleThickness, st)
+            up = self.C(MathConst.FractionNumeratorDisplayStyleShiftUp if st.Display() else MathConst.FractionNumeratorShiftUp, st)
+            down = self.C(MathConst.FractionDenominatorDisplayStyleShiftDown if st.Display() else MathConst.FractionDenominatorShiftDown, st)
+            const gn = self.C(MathConst.FractionNumDisplayStyleGapMin if st.Display() else MathConst.FractionNumeratorGapMin, st)
+            const gd = self.C(MathConst.FractionDenomDisplayStyleGapMin if st.Display() else MathConst.FractionDenominatorGapMin, st)
+            up = numeric.Max(up, axis + t / 2.0 + gn + num.Descent())
+            down = numeric.Max(down, den.Ascent() + gd - (axis - t / 2.0))
+        } else {
+            up = self.C(MathConst.StackTopDisplayStyleShiftUp if st.Display() else MathConst.StackTopShiftUp, st)
+            down = self.C(MathConst.StackBottomDisplayStyleShiftDown if st.Display() else MathConst.StackBottomShiftDown, st)
+            const gap = self.C(MathConst.StackDisplayStyleGapMin if st.Display() else MathConst.StackGapMin, st)
+            const delta = gap - (up - num.Descent() - (den.Ascent() - down))
+            if delta > 0.0 {
+                up += delta / 2.0
+                down += delta / 2.0
+            }
+        }
+        const b = NewMBox()
+        const nx = pad + (width - 2.0 * pad - num.Width()) / 2.0 if f.Continued() else (width - num.Width()) / 2.0
+        b.Add(num, nx, -up)
+        b.Add(den, (width - den.Width()) / 2.0, down)
+        if f.Line() && t > 0.0 {
+            const rule = NewItem(ItemKind.Rule)
+            rule.SetX(pad * 0.5)
+            rule.SetW(width - pad)
+            rule.SetY(-(axis + t / 2.0))
+            rule.SetH(t)
+            b.AddItem(rule)
+        }
+        b.SetWidth(width)
+        b.SetAscent(up + num.Ascent())
+        b.SetDescent(down + den.Descent())
+        b.SetCls(AtomClass.Inner)
+        return b
+    }
+
+    fn BevelledBox(self, f Frac, st MStyle) MBox {
+        const e = self.Em(st)
+        const num = self.LayoutRow(f.Num(), st.Num(), true, 0.0, false)
+        const den = self.LayoutRow(f.Den(), st.Den(), true, 0.0, false)
+        const axis = self.C(MathConst.AxisHeight, st)
+        const hgap = self.C(MathConst.SkewedFractionHorizontalGap, st) if self.Font().HasMath() else 0.1 * e
+        const vgap = self.C(MathConst.SkewedFractionVerticalGap, st) if self.Font().HasMath() else 0.1 * e
+        const target = num.Height() + den.Height() + vgap
+        const slash = self.StretchVertical("/", numeric.Max(target * 0.8, e), st)
+        const b = NewMBox()
+        const numShift = axis + vgap / 2.0 + num.Descent()
+        const denShift = den.Ascent() - axis + vgap / 2.0
+        b.Add(num, 0.0, -numShift)
+        var sx = num.Width() - hgap / 2.0
+        sx = numeric.Max(sx, num.Width() * 0.5)
+        b.Add(slash, sx, 0.0)
+        b.Add(den, sx + slash.Width() - hgap / 2.0 + hgap, denShift)
+        b.SetWidth(sx + slash.Width() + hgap / 2.0 + den.Width())
+        b.GrowToChildren()
+        b.SetCls(AtomClass.Inner)
+        return b
+    }
+
+    fn RadicalBox(self, r Radical, st MStyle) MBox {
+        const e = self.Em(st)
+        const body = self.LayoutRow(r.Body(), st.Crampify(), true, 0.0, false)
+        var gap = self.C(MathConst.RadicalDisplayStyleVerticalGap if st.Display() else MathConst.RadicalVerticalGap, st)
+        const t = self.C(MathConst.RadicalRuleThickness, st)
+        const extra = self.C(MathConst.RadicalExtraAscender, st)
+        const target = body.Ascent() + body.Descent() + gap + t
+        const surd = self.StretchVertical("√", target, st)
+        const sh = surd.Ascent() + surd.Descent()
+        if sh > target {
+            gap += (sh - target) / 2.0
+        }
+        const top = body.Ascent() + gap + t
+        const shift = top - surd.Ascent()
+        const b = NewMBox()
+        var x = 0.0
+        var index = NoMBox()
+        var kb = 0.0
+        var ka = 0.0
+        if !r.Index().IsNull() {
+            index = self.LayoutRow(r.Index(), NewMStyle(3, false), true, 0.0, false)
+            kb = self.C(MathConst.RadicalKernBeforeDegree, st)
+            ka = self.C(MathConst.RadicalKernAfterDegree, st)
+            const raise = self.Font().Get(MathConst.RadicalDegreeBottomRaisePercent) / 100.0 * sh
+            const surdBottom = surd.Descent() - shift
+            const indexY = surdBottom - raise - index.Descent()
+            x = numeric.Max(0.0, kb)
+            b.Add(index, x, indexY)
+            x += index.Width() + ka
+            if x < 0.0 {
+                x = 0.0
+            }
+        }
+        b.Add(surd, x, -shift)
+        const bx = x + surd.Width()
+        b.Add(body, bx, 0.0)
+        const rule = NewItem(ItemKind.Rule)
+        rule.SetX(bx - 0.01 * e)
+        rule.SetW(body.Width() + 0.02 * e)
+        rule.SetY(-top)
+        rule.SetH(t)
+        b.AddItem(rule)
+        b.SetWidth(bx + body.Width() + 0.05 * e)
+        b.GrowToChildren()
+        b.SetAscent(numeric.Max(b.Ascent(), top + extra))
+        b.SetCls(AtomClass.Ord)
+        return b
+    }
+
+    fn AttachScripts(self, baseBox MBox, s Scripts, st MStyle) MBox {
+        const e = self.Em(st)
+        const b = NewMBox()
+        const found = baseBox.Clone()
+        const baseB = found.Clone() if !found.IsNull() else NewMBox()
+        b.Add(baseB, 0.0, 0.0)
+        const primes = !s.Sup().IsNull() && LatexParserIsPrimeRow(s.Sup())
+        const sup = self.LayoutRow(s.Sup(), st if primes else st.Sup(), true, 0.0, false) if !s.Sup().IsNull() else NoMBox()
+        const sub = self.LayoutRow(s.Sub(), st.Sub(), true, 0.0, false) if !s.Sub().IsNull() else NoMBox()
+        if primes && !baseB.Limits() {
+            const px = baseB.Width() + baseB.Italic()
+            b.Add(sup, px, 0.0)
+            var w2 = px + sup.Width()
+            if !sub.IsNull() {
+                const v2 = numeric.Max(self.C(MathConst.SubscriptShiftDown, st), sub.Ascent() - self.C(MathConst.SubscriptTopMax, st))
+                b.Add(sub, baseB.Width(), v2)
+                w2 = numeric.Max(w2, baseB.Width() + sub.Width())
+            }
+            b.SetWidth(w2)
+            b.GrowToChildren()
+            b.SetCls(baseB.Cls())
+            return b
+        }
+        if baseB.Limits() {
+            var w = baseB.Width()
+            if !sup.IsNull() {
+                w = numeric.Max(w, sup.Width())
+            }
+            if !sub.IsNull() {
+                w = numeric.Max(w, sub.Width())
+            }
+            const bx = (w - baseB.Width()) / 2.0
+            b.Children().At(0).SetX(bx)
+            const ic = baseB.Italic()
+            if !sup.IsNull() {
+                const gap = self.C(MathConst.UpperLimitGapMin, st)
+                const rise = self.C(MathConst.UpperLimitBaselineRiseMin, st)
+                const y = baseB.Ascent() + numeric.Max(gap + sup.Descent(), rise)
+                b.Add(sup, (w - sup.Width()) / 2.0 + ic / 2.0, -y)
+            }
+            if !sub.IsNull() {
+                const gap = self.C(MathConst.LowerLimitGapMin, st)
+                const drop = self.C(MathConst.LowerLimitBaselineDropMin, st)
+                const y = baseB.Descent() + numeric.Max(gap + sub.Ascent(), drop)
+                b.Add(sub, (w - sub.Width()) / 2.0 - ic / 2.0, y)
+            }
+            b.SetWidth(w)
+            b.GrowToChildren()
+            b.SetCls(baseB.Cls())
+            return b
+        }
+        const isChar = baseB.SingleGlyph() && !baseB.Largeop()
+        const x = baseB.Width()
+        var u = 0.0
+        var v = 0.0
+        if !sup.IsNull() {
+            u = 0.0 if isChar else baseB.Ascent() - self.C(MathConst.SuperscriptBaselineDropMax, st.Sup())
+            u = numeric.Max(u, self.C(MathConst.SuperscriptShiftUpCramped if st.Cramped else MathConst.SuperscriptShiftUp, st))
+            u = numeric.Max(u, sup.Descent() + self.C(MathConst.SuperscriptBottomMin, st))
+        }
+        if !sub.IsNull() {
+            v = 0.0 if isChar else baseB.Descent() + self.C(MathConst.SubscriptBaselineDropMin, st.Sub())
+            v = numeric.Max(v, self.C(MathConst.SubscriptShiftDown, st))
+            v = numeric.Max(v, sub.Ascent() - self.C(MathConst.SubscriptTopMax, st))
+        }
+        if !sup.IsNull() && !sub.IsNull() {
+            const gap = u - sup.Descent() - (sub.Ascent() - v)
+            const gmin = self.C(MathConst.SubSuperscriptGapMin, st)
+            if gap < gmin {
+                v += gmin - gap
+                const psi = self.C(MathConst.SuperscriptBottomMaxWithSubscript, st) - (u - sup.Descent())
+                if psi > 0.0 {
+                    u += psi
+                    v -= psi
+                }
+            }
+        }
+        const space = self.C(MathConst.SpaceAfterScript, st)
+        var w = x
+        if !sup.IsNull() {
+            const sx = x if baseB.Largeop() else x + baseB.Italic()
+            b.Add(sup, sx, -u)
+            w = numeric.Max(w, sx + sup.Width())
+        }
+        if !sub.IsNull() {
+            const sx = x - baseB.Italic() if baseB.Largeop() else x
+            b.Add(sub, sx, v)
+            w = numeric.Max(w, sx + sub.Width())
+        }
+        b.SetWidth(w + space)
+        b.GrowToChildren()
+        b.SetCls(baseB.Cls())
+        b.SetItalic(0.0)
+        return b
+    }
+
+    fn PreScripts(self, s Scripts, st MStyle) MBox {
+        const b = NewMBox()
+        const sup = self.LayoutRow(s.Sup(), st.Sup(), true, 0.0, false) if !s.Sup().IsNull() else NoMBox()
+        const sub = self.LayoutRow(s.Sub(), st.Sub(), true, 0.0, false) if !s.Sub().IsNull() else NoMBox()
+        const u = numeric.Max(self.C(MathConst.SuperscriptShiftUp, st), sup.Descent() + self.C(MathConst.SuperscriptBottomMin, st)) if !sup.IsNull() else 0.0
+        const v = numeric.Max(self.C(MathConst.SubscriptShiftDown, st), sub.Ascent() - self.C(MathConst.SubscriptTopMax, st)) if !sub.IsNull() else 0.0
+        const w = numeric.Max(sup.Width() if !sup.IsNull() else 0.0, sub.Width() if !sub.IsNull() else 0.0)
+        if !sup.IsNull() {
+            b.Add(sup, w - sup.Width(), -u)
+        }
+        if !sub.IsNull() {
+            b.Add(sub, w - sub.Width(), v)
+        }
+        b.SetWidth(w + self.C(MathConst.SpaceAfterScript, st) * 0.5)
+        b.GrowToChildren()
+        b.SetCls(AtomClass.Ord)
+        return b
+    }
+
+    fn UnderoverBox(self, u UnderOver, st MStyle) MBox {
+        const e = self.Em(st)
+        const arrow = u.Body().Size() == 1 && u.Body().Get(0).IsToken() && u.Body().Get(0).AsToken().Kind() == TokenKind.Operator && LayoutEngineIsArrowText(u.Body().Get(0).AsToken().Text())
+        const os = st if u.AccentOver() else st.Sup()
+        const us = st.Crampify() if u.AccentUnder() else st.Sub()
+        const over = self.LayoutRow(u.Over(), os, true, 0.0, false) if !u.Over().IsNull() else NoMBox()
+        const under = self.LayoutRow(u.Under(), us, true, 0.0, false) if !u.Under().IsNull() else NoMBox()
+        var body = NoMBox()
+        if arrow {
+            var w = 0.0
+            if !over.IsNull() {
+                w = numeric.Max(w, over.Width())
+            }
+            if !under.IsNull() {
+                w = numeric.Max(w, under.Width())
+            }
+            w += 0.8 * e
+            const t = u.Body().Get(0).AsToken()
+            const sb = self.StretchHorizontal(t.Text(), numeric.Max(w, 1.5 * e), st)
+            body = NewMBox()
+            body.Add(sb, 0.0, 0.0)
+            body.SetWidth(sb.Width())
+            body.SetAscent(sb.Ascent())
+            body.SetDescent(sb.Descent())
+            body.SetRow(u.Body())
+            body.SetCarets(cells.RealsOf([0.0, sb.Width()]))
+            body.SetCls(AtomClass.Rel)
+        } else {
+            body = self.LayoutRow(u.Body(), st, true, 0.0, false)
+        }
+        var w = body.Width()
+        if !over.IsNull() {
+            w = numeric.Max(w, over.Width())
+        }
+        if !under.IsNull() {
+            w = numeric.Max(w, under.Width())
+        }
+        const b = NewMBox()
+        b.Add(body, (w - body.Width()) / 2.0, 0.0)
+        if !over.IsNull() {
+            var y = 0.0
+            if arrow {
+                y = body.Ascent() + self.C(MathConst.StretchStackGapBelowMin, st) + over.Descent()
+                y = numeric.Max(y, self.C(MathConst.StretchStackTopShiftUp, st))
+            } else {
+                if u.AccentOver() {
+                    y = body.Ascent() + 0.05 * e + over.Descent()
+                } else {
+                    y = body.Ascent() + numeric.Max(self.C(MathConst.UpperLimitGapMin, st) + over.Descent(), self.C(MathConst.UpperLimitBaselineRiseMin, st))
+                }
+            }
+            b.Add(over, (w - over.Width()) / 2.0, -y)
+        }
+        if !under.IsNull() {
+            var y = 0.0
+            if arrow {
+                y = body.Descent() + self.C(MathConst.StretchStackGapAboveMin, st) + under.Ascent()
+                y = numeric.Max(y, self.C(MathConst.StretchStackBottomShiftDown, st))
+            } else {
+                y = body.Descent() + numeric.Max(self.C(MathConst.LowerLimitGapMin, st) + under.Ascent(), self.C(MathConst.LowerLimitBaselineDropMin, st))
+            }
+            b.Add(under, (w - under.Width()) / 2.0, y)
+        }
+        b.SetWidth(w)
+        b.GrowToChildren()
+        b.SetCls(AtomClass.Rel if arrow else (AtomClass.Op if body.Largeop() else body.Cls()))
+        if u.Body().Size() == 1 && u.Body().Get(0).IsToken() && SymbolsCharClass(u.Body().Get(0).AsToken().Text()) == AtomClass.Rel {
+            b.SetCls(AtomClass.Rel)
+        }
+        return b
+    }
+
+    fn AccentBox(self, a Accent, st MStyle) MBox {
+        const e = self.Em(st)
+        const body = self.LayoutRow(a.Body(), st if a.Under() else st.Crampify(), true, 0.0, false)
+        const b = NewMBox()
+        b.Add(body, 0.0, 0.0)
+        b.SetWidth(body.Width())
+        b.SetAscent(body.Ascent())
+        b.SetDescent(body.Descent())
+        b.SetItalic(body.Italic())
+        b.SetCls(AtomClass.Ord)
+        if a.IsLine() {
+            const rule = NewItem(ItemKind.Rule)
+            rule.SetX(0.0)
+            rule.SetW(body.Width())
+            if !a.Under() {
+                const gap = self.C(MathConst.OverbarVerticalGap, st)
+                const t = self.C(MathConst.OverbarRuleThickness, st)
+                const extra = self.C(MathConst.OverbarExtraAscender, st)
+                rule.SetY(-(body.Ascent() + gap + t))
+                rule.SetH(t)
+                b.SetAscent(body.Ascent() + gap + t + extra)
+            } else {
+                const gap = self.C(MathConst.UnderbarVerticalGap, st)
+                const t = self.C(MathConst.UnderbarRuleThickness, st)
+                const extra = self.C(MathConst.UnderbarExtraDescender, st)
+                rule.SetY(body.Descent() + gap)
+                rule.SetH(t)
+                b.SetDescent(body.Descent() + gap + t + extra)
+            }
+            b.AddItem(rule)
+            return b
+        }
+        if a.IsBrace() || LayoutEngineIsArrowText(a.Mark()) {
+            const mark = self.StretchHorizontal(a.Mark(), body.Width(), st)
+            const gap = 0.08 * e
+            var mx = (body.Width() - mark.Width()) / 2.0
+            if mark.Width() > body.Width() {
+                b.Children().At(0).SetX((mark.Width() - body.Width()) / 2.0)
+                b.SetWidth(mark.Width())
+                mx = 0.0
+            }
+            if !a.Under() {
+                const y = body.Ascent() + gap + mark.Descent()
+                b.Add(mark, mx, -y)
+            } else {
+                const y = body.Descent() + gap + mark.Ascent()
+                b.Add(mark, mx, y)
+            }
+            b.GrowToChildren()
+            b.SetLimits(a.IsBrace())
+            b.SetCls(AtomClass.Op if a.IsBrace() else AtomClass.Ord)
+            return b
+        }
+        var m = a.Mark()
+        var g = self.Font().Glyph(cells.CharAt(m, 0))
+        if g == 0 {
+            const alt = SymbolsSpacingAccent(m)
+            g = self.Font().Glyph(cells.CharAt(alt, 0))
+            m = strings.Copy(alt)
+        }
+        var mark = NoMBox()
+        if a.Stretchy() {
+            mark = self.StretchHorizontal(m, body.Width() * 0.95, st)
+        } else {
+            mark = self.GlyphBox(self.Font(), g, e, 1.0) if g != 0 else self.TextBox(m, st, false)
+        }
+        var baseAttach = body.AccentX() if body.AccentX() >= 0.0 && body.SingleGlyph() else body.Width() / 2.0
+        if a.Body().Size() == 1 && a.Body().Get(0).IsToken() && cells.CharCount(a.Body().Get(0).AsToken().Text()) == 1 && body.AccentX() >= 0.0 {
+            baseAttach = body.AccentX()
+        }
+        var markAttach = mark.Width() / 2.0
+        if mark.Items().Size() == 1 && mark.Items().At(0).Kind() == ItemKind.Glyph && mark.Items().At(0).Sx() == 1.0 {
+            var ma = 0.0
+            var md = 0.0
+            var ml = 0.0
+            var mr = 0.0
+            mark.Items().At(0).Font().Extents(mark.Items().At(0).Glyph(), &ma, &md, &ml, &mr)
+            markAttach = mark.Items().At(0).X() + (ml + mr) / 2.0 * e
+        } else {
+            if mark.Items().Size() > 1 {
+                var lo = numeric.MaxReal()
+                var hi = -numeric.MaxReal()
+                for it in mark.Items().Items() {
+                    var ma = 0.0
+                    var md = 0.0
+                    var ml = 0.0
+                    var mr = 0.0
+                    it.Font().Extents(it.Glyph(), &ma, &md, &ml, &mr)
+                    lo = numeric.Min(lo, it.X() + ml * e)
+                    hi = numeric.Max(hi, it.X() + mr * e)
+                }
+                markAttach = (lo + hi) / 2.0
+            }
+        }
+        const abh = self.C(MathConst.AccentBaseHeight, st)
+        if !a.Under() {
+            const raise = numeric.Max(0.0, body.Ascent() - abh)
+            b.Add(mark, baseAttach - markAttach, -raise)
+        } else {
+            b.Add(mark, baseAttach - markAttach, 0.0)
+        }
+        b.GrowToChildren()
+        return b
+    }
+
+    fn DelimiterSize(self, ascent f64, descent f64, st MStyle) f64 {
+        const axis = self.C(MathConst.AxisHeight, st)
+        const delta = numeric.Max(ascent - axis, descent + axis)
+        const e = self.Em(st)
+        const size = numeric.Max(delta * 2.0 * 0.901, delta * 2.0 - 0.5 * e)
+        return size
+    }
+
+    fn FencedBox(self, f Fenced, st MStyle) MBox {
+        const e = self.Em(st)
+        const probe = self.LayoutRow(f.Body(), st, true, 0.0, false)
+        const target = self.DelimiterSize(probe.Ascent(), probe.Descent(), st)
+        var hasMiddle = false
+        for n in f.Body().Items().Items() {
+            if n.IsToken() && n.AsToken().FenceMiddle() {
+                hasMiddle = true
+            }
+        }
+        const body = self.LayoutRow(f.Body(), st, true, target, false) if hasMiddle else probe.Clone()
+        const b = NewMBox()
+        var x = 0.0
+        var stretchedAny = false
+        if f.Open() != "" {
+            const o = self.StretchVertical(f.Open(), target, st)
+            stretchedAny = stretchedAny || o.Stretched()
+            b.Add(o, 0.0, 0.0)
+            x += o.Width()
+        } else {
+            x += 0.12 * e
+        }
+        b.Add(body, x, 0.0)
+        x += body.Width()
+        if f.Close() != "" {
+            const cl = self.StretchVertical(f.Close(), target, st)
+            stretchedAny = stretchedAny || cl.Stretched()
+            b.Add(cl, x, 0.0)
+            x += cl.Width()
+            b.SetItalic(cl.Italic())
+        } else {
+            x += 0.12 * e
+        }
+        b.SetWidth(x)
+        b.GrowToChildren()
+        b.SetCls(AtomClass.Inner)
+        if !stretchedAny && !hasMiddle && FencesSimpleContent(f.Body()) {
+            b.SetSingleGlyph(true)
+            b.SetCls(AtomClass.Ord)
+        }
+        return b
+    }
+
+    fn TableBox(self, t Table, st0 MStyle) MBox {
+        var st = ZeroMStyle()
+        const subject = t.Kind()
+        if subject == TableKind.Align || subject == TableKind.Gather {
+            st = NewMStyle(0, false)
+        }
+        if subject == TableKind.SmallMatrix {
+            st = NewMStyle(2, false)
+        }
+        if subject != TableKind.Align && subject != TableKind.Gather && subject != TableKind.SmallMatrix {
+            st = NewMStyle(1 if st0.Level == 0 else st0.Level, false)
+        }
+        const e = self.Em(st)
+        const nrows = t.Rows().Size()
+        const ncols = t.ColumnCount()
+        const items = cells.Handles<MBox>()
+        items.Resize(nrows * numeric.MaxInt(ncols, 1), NoMBox())
+        const cellsValue = items.Clone()
+        const colW = values.RealsFilled(numeric.MaxInt(ncols, 1), 0.0)
+        const rowA = values.RealsFilled(numeric.MaxInt(nrows, 1), 0.0)
+        const rowD = values.RealsFilled(numeric.MaxInt(nrows, 1), 0.0)
+        const strutA = 0.75 * e
+        const strutD = 0.3 * e
+        for r in range(0, nrows, 1) {
+            rowA.Set(r, strutA)
+            rowD.Set(r, strutD)
+            for cix in range(0, ncols, 1) {
+                const cell = t.Cell(r, cix)
+                const cb = self.LayoutRow(cell, st, t.Kind() != TableKind.Align || self.Editing(), 0.0, t.Kind() == TableKind.Align && cix % 2 == 1) if !cell.IsNull() else NewMBox()
+                cellsValue.Set(r * ncols + cix, cb.Clone())
+                colW.Set(cix, numeric.Max(colW.At(cix), cb.Width()))
+                rowA.Set(r, numeric.Max(rowA.At(r), cb.Ascent()))
+                rowD.Set(r, numeric.Max(rowD.At(r), cb.Descent()))
+            }
+        }
+        var rowGap = 0.0
+        const colGap = values.RealsFilled(numeric.MaxInt(ncols, 1), 0.0)
+        const subject2 = t.Kind()
+        match subject2 {
+            Align: {
+                rowGap = 0.3 * e
+                for cix in range(0, ncols, 1) {
+                    colGap.Set(cix, 0.0 if cix % 2 == 0 else 2.0 * e)
+                }
+            }
+            Gather: {
+                rowGap = 0.3 * e
+            }
+            Cases: {
+                rowGap = 0.2 * e
+                for cix in range(0, ncols, 1) {
+                    colGap.Set(cix, e)
+                }
+            }
+            SmallMatrix: {
+                rowGap = 0.1 * e
+                for cix in range(0, ncols, 1) {
+                    colGap.Set(cix, 0.5 * e)
+                }
+            }
+            _: {
+                rowGap = 0.2 * e
+                for cix in range(0, ncols, 1) {
+                    colGap.Set(cix, t.ColumnGap() * e if t.ColumnGap() >= 0.0 else e)
+                }
+                if t.RowGap() >= 0.0 {
+                    rowGap = t.RowGap() * e
+                }
+            }
+        }
+        const grid = NewMBox()
+        var y = 0.0
+        const baselines = values.RealsFilled(numeric.MaxInt(nrows, 1), 0.0)
+        for r in range(0, nrows, 1) {
+            y += rowA.At(r)
+            baselines.Set(r, y)
+            var x = 0.0
+            for cix in range(0, ncols, 1) {
+                if cix > 0 {
+                    x += colGap.At(cix - 1 if cix - 1 >= 0 else 0)
+                }
+                const cb = cellsValue.At(r * ncols + cix)
+                const al = t.ColumnAlign(cix)
+                const off = 0.0 if al == 108 else (colW.At(cix) - cb.Width() if al == 114 else (colW.At(cix) - cb.Width()) / 2.0)
+                grid.Add(cb, x + off, y)
+                x += colW.At(cix)
+            }
+            grid.SetWidth(x)
+            y += rowD.At(r)
+            if r + 1 < nrows {
+                y += rowGap
+            }
+        }
+        if t.Kind() == TableKind.Array && strings.Contains(t.ColumnLines(), "s") {
+            var x = 0.0
+            for cix in range(0, ncols - 1, 1) {
+                x += colW.At(cix)
+                const gap = colGap.At(cix)
+                if cix < cells.Length(t.ColumnLines()) && cells.ByteAt(t.ColumnLines(), cix) == 115 {
+                    const line = NewItem(ItemKind.Rule)
+                    const th = self.C(MathConst.FractionRuleThickness, st)
+                    line.SetX(x + gap / 2.0 - th / 2.0)
+                    line.SetW(th)
+                    line.SetY(0.0)
+                    line.SetH(y)
+                    grid.AddItem(line)
+                }
+                x += gap
+            }
+        }
+        const total = y
+        const axis = self.C(MathConst.AxisHeight, st)
+        var top = 0.0
+        if (t.Kind() == TableKind.Align || t.Kind() == TableKind.Gather) && nrows == 1 {
+            top = baselines.At(0)
+        } else {
+            top = total / 2.0 + axis
+        }
+        const tb = NewMBox()
+        tb.Add(grid, 0.0, -top)
+        tb.SetWidth(grid.Width())
+        tb.SetAscent(top)
+        tb.SetDescent(total - top)
+        const o = t.Kind().OpenDelim()
+        const cl = t.Kind().CloseDelim()
+        if o == "" && cl == "" {
+            tb.SetCls(AtomClass.Ord)
+            return tb
+        }
+        var target = self.DelimiterSize(tb.Ascent(), tb.Descent(), NewMStyle(1, false) if st0.Level == 0 else st0)
+        target = numeric.Max(target, tb.Height() + 0.1 * e)
+        const b = NewMBox()
+        var bx = 0.0
+        const ds = NewMStyle(1 if st0.Level <= 1 else st0.Level, false)
+        if o != "" {
+            const ob = self.StretchVertical(o, target, ds)
+            b.Add(ob, 0.0, 0.0)
+            bx = ob.Width() + (0.15 * e if t.Kind() == TableKind.Cases else 0.08 * e)
+        }
+        b.Add(tb, bx, 0.0)
+        bx += tb.Width()
+        if cl != "" {
+            bx += 0.08 * e
+            const cb = self.StretchVertical(cl, target, ds)
+            b.Add(cb, bx, 0.0)
+            bx += cb.Width()
+        }
+        b.SetWidth(bx)
+        b.GrowToChildren()
+        b.SetCls(AtomClass.Inner)
+        return b
+    }
+
+    fn StyleBox(self, s Style, st MStyle) MBox {
+        var ns = st
+        if s.ScriptLevel() >= 0 {
+            ns = NewMStyle((0 if s.Display() == 1 else 1) if s.ScriptLevel() == 0 else s.ScriptLevel() + 1, st.Cramped)
+        } else {
+            if s.Display() == 1 {
+                ns = NewMStyle(0, st.Cramped)
+            } else {
+                if s.Display() == 0 {
+                    ns = NewMStyle(1 if st.Level == 0 else st.Level, st.Cramped)
+                }
+            }
+        }
+        const saved = self.Size()
+        if numeric.Abs(s.Scale() - 1.0) > 1e-6 {
+            self.SetSize(self.Size() * s.Scale())
+        }
+        const body = self.LayoutRow(s.Body(), ns, true, 0.0, false)
+        self.SetSize(saved)
+        const b = NewMBox()
+        if !s.Background().IsNone() {
+            const bg = NewItem(ItemKind.Background)
+            const e = self.Em(st)
+            bg.SetX(-0.05 * e)
+            bg.SetY(-body.Ascent() - 0.05 * e)
+            bg.SetW(body.Width() + 0.1 * e)
+            bg.SetH(body.Height() + 0.1 * e)
+            bg.SetColor(s.Background())
+            b.AddItem(bg)
+        }
+        b.Add(body, 0.0, 0.0)
+        b.SetWidth(body.Width())
+        b.SetAscent(body.Ascent())
+        b.SetDescent(body.Descent())
+        b.SetItalic(body.Italic())
+        b.SetCls(body.Cls())
+        b.SetLimits(body.Limits())
+        b.SetLargeop(body.Largeop())
+        b.SetSingleGlyph(body.SingleGlyph())
+        b.SetAccentX(body.AccentX())
+        if !s.Color().IsNone() {
+            body.SetColor(s.Color())
+        }
+        return b
+    }
+
+    fn EncloseBox(self, en Enclose, st MStyle) MBox {
+        const e = self.Em(st)
+        const body = self.LayoutRow(en.Body(), st, true, 0.0, false)
+        var pad = 0.3 * e
+        const th = self.C(MathConst.FractionRuleThickness, st)
+        const b = NewMBox()
+        const words = cells.TextSet()
+        for w0 in cells.Split(en.Notation(), " ", 0).Items() {
+            discard words.Add(strings.Copy(w0))
+        }
+        const sides = words.Has("top") || words.Has("bottom") || words.Has("left") || words.Has("right") || words.Has("actuarial") || words.Has("madruwb")
+        const boxed = strings.Contains(en.Notation(), "box") || strings.Contains(en.Notation(), "longdiv") || en.Notation() == "" || strings.Contains(en.Notation(), "circle") || sides
+        const strikeOnly = !boxed && (strings.Contains(en.Notation(), "strike") || strings.Contains(en.Notation(), "diagonal"))
+        if strikeOnly {
+            pad = 0.05 * e
+        }
+        b.Add(body, pad, 0.0)
+        b.SetWidth(body.Width() + 2.0 * pad)
+        b.SetAscent(body.Ascent() + pad)
+        b.SetDescent(body.Descent() + pad)
+        for note in cells.Split(en.Notation(), " ", 0).Items() {
+            if note == "box" || note == "roundedbox" || note == "longdiv" || note == "" {
+                const fr = NewItem(ItemKind.Frame)
+                fr.SetX(th / 2.0)
+                fr.SetY(-b.Ascent() + th / 2.0)
+                fr.SetW(b.Width() - th)
+                fr.SetH(b.Ascent() + b.Descent() - th)
+                fr.SetSize(th)
+                fr.SetSx(0.2 * e if note == "roundedbox" else 0.0)
+                b.AddItem(fr)
+            }
+            if note == "circle" {
+                const el = NewItem(ItemKind.Ellipse)
+                el.SetX(0.0)
+                el.SetY(-b.Ascent())
+                el.SetW(b.Width())
+                el.SetH(b.Ascent() + b.Descent())
+                el.SetSize(th)
+                b.AddItem(el)
+            }
+            if note == "updiagonalstrike" {
+                const l1 = NewItem(ItemKind.Line)
+                l1.SetX(0.0)
+                l1.SetY(b.Descent())
+                l1.SetW(b.Width())
+                l1.SetH(-(b.Ascent() + b.Descent()))
+                l1.SetSize(th)
+                b.AddItem(l1)
+            }
+            if note == "downdiagonalstrike" {
+                const l2 = NewItem(ItemKind.Line)
+                l2.SetX(0.0)
+                l2.SetY(-b.Ascent())
+                l2.SetW(b.Width())
+                l2.SetH(b.Ascent() + b.Descent())
+                l2.SetSize(th)
+                b.AddItem(l2)
+            }
+            if note == "top" || note == "bottom" || note == "left" || note == "right" || note == "actuarial" || note == "madruwb" {
+                const edges = values.FlagsOf([note == "top" || note == "actuarial", note == "bottom" || note == "madruwb", note == "left", note == "right" || note == "actuarial" || note == "madruwb"])
+                if edges.At(0) {
+                    b.AddItem(LayoutEngineRuleItem(0.0, -b.Ascent(), b.Width(), th))
+                }
+                if edges.At(1) {
+                    b.AddItem(LayoutEngineRuleItem(0.0, b.Descent() - th, b.Width(), th))
+                }
+                if edges.At(2) {
+                    b.AddItem(LayoutEngineRuleItem(0.0, -b.Ascent(), th, b.Ascent() + b.Descent()))
+                }
+                if edges.At(3) {
+                    b.AddItem(LayoutEngineRuleItem(b.Width() - th, -b.Ascent(), th, b.Ascent() + b.Descent()))
+                }
+            }
+            if note == "verticalstrike" {
+                b.AddItem(LayoutEngineRuleItem(b.Width() / 2.0 - th / 2.0, -b.Ascent(), th, b.Ascent() + b.Descent()))
+            }
+            if note == "horizontalstrike" {
+                const l3 = NewItem(ItemKind.Rule)
+                l3.SetX(0.0)
+                l3.SetY(-self.C(MathConst.AxisHeight, st) - th / 2.0)
+                l3.SetW(b.Width())
+                l3.SetH(th)
+                b.AddItem(l3)
+            }
+        }
+        b.SetCls(AtomClass.Ord)
+        return b
+    }
+
+    fn PhantomBox(self, p Phantom, st MStyle) MBox {
+        const body = self.LayoutRow(p.Body(), st, true, 0.0, false)
+        const b = NewMBox()
+        if self.Editing() {
+            body.SetHidden(true)
+            b.Add(body, 0.0, 0.0)
+        }
+        b.SetWidth(body.Width() if p.KeepWidth() else 0.0)
+        b.SetAscent(body.Ascent() if p.KeepHeight() else 0.0)
+        b.SetDescent(body.Descent() if p.KeepHeight() else 0.0)
+        b.SetCls(AtomClass.Ord)
+        return b
+    }
+}
+
+fn NoLayoutEngine() LayoutEngine { LayoutEngine { cell = cells.NullCell<layoutEngineData>() } }
+
+fn layoutEngineFields() layoutEngineData {
+
+    layoutEngineData {
+        font = NoMathFont()
+        size = 0.0
+        editing = false
+        pendingRow = NoRow()
+        pendingIndex = 0
+        pendingText = ""
+        placeholderColor = "#808080"
+        errorColor = "#d02020"
+        pendingColor = "#3070d0"
+        refs = cells.NullMap<String, String>()
+        numberStyle = equations.NumberStyle.Parens
+        maxWidth = 0.0
+        wrapIndent = 2.0
+        wrapRight = false
+        breakRow = NoRow()
+    }
+}
+
+fn freshLayoutEngine() LayoutEngine {
+
+    LayoutEngine { cell = cells.NewCell(layoutEngineFields()) }
+}
+
+fn NewLayoutEngine(font MathFont, size f64) LayoutEngine {
+    const made = freshLayoutEngine()
+    made.SetFont(font.Clone())
+    made.SetSize(size)
+    made
+}
+
+@threadlocal
+var layoutEngineSpacingKept cells.List<i32> = cells.IntsOf([
+    0, 1, 2, 3, 0, 0, 0, 1, 1, 1, -1, 3, 0, 0, 0, 1, 2, 2, -1, -1, 2, -1, -1, 2, 3, 3, -1, 0, 3, 0, 0, 3,
+    0, 0, -1, 0, 0, 0, 0, 0, 0, 1, 2, 3, 0, 0, 0, 1, 1, 1, -1, 1, 1, 1, 1, 1, 1, 1, 2, 3, 1, 0, 1, 1
+])
+
+fn LayoutEngineSpacing() cells.List<i32> { layoutEngineSpacingKept.With(fn(value cells.List<i32>) cells.List<i32> { value.Clone() }) }
+
+@threadlocal
+var layoutEngineSpacingTightKept cells.List<bool> = values.FlagsOf([false, false, true, true, false, false, false, true, false, false, false, true, false, false, false, true, true, true, false, false, true, false, false, true, true, true, false, false, true, false, false, true, false, false, false, false, false, false, false, false, false, false, true, true, false, false, false, true, true, true, false, true, true, true, true, true, true, false, true, true, true, false, true, true])
+
+fn LayoutEngineSpacingTight() cells.List<bool> { layoutEngineSpacingTightKept.With(fn(value cells.List<bool>) cells.List<bool> { value.Clone() }) }
+
+fn LayoutEngineClassIndex(c AtomClass) i32 {
+    match c {
+        Op: {
+            return 1
+        }
+        Bin: {
+            return 2
+        }
+        Rel: {
+            return 3
+        }
+        Open: {
+            return 4
+        }
+        Close: {
+            return 5
+        }
+        Punct: {
+            return 6
+        }
+        Inner: {
+            return 7
+        }
+        _: {
+            return 0
+        }
+    }
+}
+
+fn LayoutEngineIsArrowText(s String) bool {
+    const ch = cells.CharAt(s, 0)
+    return ch >= 0x2190 && ch <= 0x21ff || ch >= 0x27f0 && ch <= 0x27ff
+}
+
+fn LayoutEngineRuleItem(x f64, y f64, w f64, h f64) Item {
+    const it = NewItem(ItemKind.Rule)
+    it.SetX(x)
+    it.SetY(y)
+    it.SetW(w)
+    it.SetH(h)
+    return it
+}

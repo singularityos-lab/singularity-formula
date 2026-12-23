@@ -1,0 +1,236 @@
+package formula
+
+import sinty.cells
+import sinty.equations
+import sinty.mathobjects
+import sinty.platform
+import sinty.values
+import std.format
+import std.text as strings
+
+fn ommlDocOf(latex String) FormulaDoc {
+    var failure Option<values.Fault> = .None
+    while true {
+        const got = FormulaDocParseLinear(latex, LinearSyntax.Latex) else fault {
+            failure = .Some(fault)
+            break
+        }
+        return got.Clone()
+    }
+    match failure {
+        Some(raised): {
+            if raised.Matches("Singularity.Apps.Formula.ParseError") {
+                const e = raised.Clone()
+                Check(false, "parse " + latex + ": " + e.Message)
+                return NewFormulaDoc()
+            } else {
+            }
+        }
+        None: {}
+    }
+    panic("not reached")
+}
+
+fn ommlRoundtrip(latex String, display bool) String {
+    const d = ommlDocOf(latex)
+    d.SetDisplay(display)
+    const omml = WordFormatOmmlOf(d, false)
+    var failure Option<values.Fault> = .None
+    while true {
+        const got = WordFormatDocFromOmml(omml) else fault {
+            failure = .Some(fault)
+            break
+        }
+        const back = got.Clone()
+        return back.ToLatex()
+    }
+    match failure {
+        Some(e): {
+            Check(false, "omml read " + latex + ": " + e.Message)
+            return ""
+        }
+        None: {}
+    }
+    panic("not reached")
+}
+
+fn ommlMain() i32 {
+    SetFailures(0)
+    SetPassed(0)
+    const fixtures = cells.Or(values.EnvironmentText("FORMULA_FIXTURES"), "tests/fixtures")
+    const same = cells.TextsOf(["\\frac{a}{b}", "x^{2}+y^{2}=z^{2}", "\\sqrt{x+1}", "\\sqrt[3]{x}", "a_{i}^{2}", "\\sum_{i=1}^{n} i^{2}", "\\int_{0}^{1} f\\left(x\\right)\\,dx", "\\lim_{x\\to 0} \\frac{\\sin x}{x}=1", "\\left[a+b\\right]", "\\begin{pmatrix}a&b\\\\c&d\\end{pmatrix}", "\\hat{x}+\\bar{y}", "\\overline{AB}", "\\underbrace{a+b}_{n}", "\\boxed{E=mc^{2}}", "{}_{6}^{14}C", "\\mathbb{R}\\mathbf{F}", "\\binom{n}{k}", "\\left|x\\right|", "\\begin{cases}x&x\\ge 0\\\\-x&x<0\\end{cases}", "\\begin{aligned}a&=b+c\\\\d&=e\\end{aligned}", "\\enclose{top,bottom}{x}", "\\cancel{y}"])
+    for l in same.Items() {
+        const first = ommlRoundtrip(l, true)
+        const d = ommlDocOf(first)
+        const second = ommlRoundtrip(first, true)
+        CheckEq(second, first, "OMML round trip is stable for " + l)
+        Check(!d.IsEmpty(), "OMML round trip keeps content for " + l)
+    }
+    CheckEq(ommlRoundtrip("\\frac{a}{b}", true), "\\frac{a}{b}", "fraction survives OMML")
+    CheckEq(ommlRoundtrip("\\sqrt[3]{x}", true), "\\sqrt[3]{x}", "root survives OMML")
+    CheckEq(ommlRoundtrip("{}_{6}^{14}C", true), "{}_{6}^{14}C", "left scripts survive OMML")
+    CheckEq(ommlRoundtrip("\\enclose{top,bottom}{x}", true), "\\enclose{top,bottom}{x}", "border box sides survive OMML")
+    CheckEq(ommlRoundtrip("\\sum_{i=1}^{n} i", true), "\\sum_{i=1}^{n}i", "n-ary survives OMML")
+    const inl = ommlDocOf("a^{2}")
+    inl.SetDisplay(false)
+    const io = WordFormatOmmlOf(inl, false)
+    Check(strings.StartsWith(io, "<m:oMath ") && !strings.Contains(io, "oMathPara"), "inline equation is a bare oMath")
+    var failure Option<values.Fault> = .None
+    while true {
+        const just = ommlDocOf("x=1")
+        just.SetJustification(equations.Justification.Right)
+        const got = WordFormatDocFromOmml(WordFormatOmmlOf(just, false)) else fault {
+            failure = .Some(fault)
+            break
+        }
+        const jback = got.Clone()
+        Check(jback.Justification() == equations.Justification.Right, "justification survives OMML")
+        Check(jback.Display(), "display survives OMML")
+        break
+    }
+    match failure {
+        Some(e): {
+            Check(false, e.Message)
+        }
+        None: {}
+    }
+    var docx = values.NoOctets()
+    var failure2 Option<values.Fault> = .None
+    while true {
+        const got = values.ReadFile(values.JoinPath([strings.Copy(fixtures), "pandoc-equations.docx"])) else fault {
+            failure2 = .Some(fault)
+            break
+        }
+        docx = got.Clone()
+        const got2 = WordFormatEquationsInDocx(docx) else fault {
+            failure2 = .Some(fault)
+            break
+        }
+        const eqs = got2.Clone()
+        Check(eqs.Size() == 12, "the Word document has 12 equations, got " + format.I32(eqs.Size()))
+        var loaded = 0
+        for e in eqs.Items() {
+            const got3 = WordFormatDocFromOmml(e) else fault {
+                failure2 = .Some(fault)
+                break
+            }
+            const d = got3.Clone()
+            if !d.IsEmpty() {
+                loaded += 1
+            }
+        }
+        if !failure2.IsNone() break
+        Check(loaded == 12, "every equation of the Word document loads, got " + format.I32(loaded))
+        const got3 = FormatsLoadBytes(docx, "equations.docx") else fault {
+            failure2 = .Some(fault)
+            break
+        }
+        const first = got3.Clone()
+        CheckEq(first.ToLatex(), "a^{2}+b^{2}=c^{2}", "opening a docx shows its first equation")
+        const got4 = WordFormatDocFromOmml(eqs.At(2)) else fault {
+            failure2 = .Some(fault)
+            break
+        }
+        const quad = got4.Clone()
+        Check(strings.StartsWith(quad.ToLatex(), "x=\\frac{"), "quadratic formula from Word: " + quad.ToLatex())
+        const got5 = WordFormatDocFromOmml(eqs.At(6)) else fault {
+            failure2 = .Some(fault)
+            break
+        }
+        const mat = got5.Clone()
+        Check(strings.Contains(mat.ToLatex(), "\\begin{pmatrix}"), "matrix from Word: " + mat.ToLatex())
+        const got6 = WordFormatDocFromOmml(eqs.At(7)) else fault {
+            failure2 = .Some(fault)
+            break
+        }
+        const cases = got6.Clone()
+        Check(strings.Contains(cases.ToLatex(), "\\begin{cases}"), "cases from Word: " + cases.ToLatex())
+        const got7 = platform.MakeTemporaryFolder("formula-omml-XXXXXX") else fault {
+            failure2 = .Some(fault)
+            break
+        }
+        const dir = strings.Copy(got7)
+        var reopened = 0
+        for i in range(0, eqs.Size(), 1) {
+            const eq = mathobjects.EquationFromOmml(eqs.At(i))
+            if eq.IsNull() continue
+            CheckEq(eq.Latex(), "", "an Office equation carries no LaTeX (" + format.I32(i) + ")")
+            const file = values.JoinPath([strings.Copy(dir), "eq" + format.I32(i) + ".mml"])
+            const done = values.WriteFile(file, values.OctetsOfText(eq.Mathml())) else fault {
+                failure2 = .Some(fault)
+                break
+            }
+            discard done
+            const got8 = FormatsLoad(file) else fault {
+                failure2 = .Some(fault)
+                break
+            }
+            const opened = got8.Clone()
+            const got9 = WordFormatDocFromOmml(eqs.At(i)) else fault {
+                failure2 = .Some(fault)
+                break
+            }
+            const direct = got9.Clone()
+            if !opened.IsEmpty() && opened.ToLatex() == direct.ToLatex() {
+                reopened += 1
+            } else {
+                Check(false, "equation " + format.I32(i) + " reopens for editing: " + opened.ToLatex() + " / " + direct.ToLatex())
+            }
+            discard values.RemoveFile(file)
+        }
+        if !failure2.IsNone() break
+        discard values.RemoveFile(dir)
+        Check(reopened == 12, "every Office equation without LaTeX reopens in the editor, got " + format.I32(reopened))
+        break
+    }
+    match failure2 {
+        Some(e): {
+            Check(false, "docx fixture: " + e.Message)
+        }
+        None: {}
+    }
+    var failure3 Option<values.Fault> = .None
+    while true {
+        const d = ommlDocOf("e^{i\\pi}+1=0")
+        const got = WordFormatWriteDocx(d) else fault {
+            failure3 = .Some(fault)
+            break
+        }
+        const written = got.Clone()
+        Check(WordFormatIsDocx(written), "written docx is a Word package")
+        const got2 = NewZipReader(written) else fault {
+            failure3 = .Some(fault)
+            break
+        }
+        const zip = got2.Clone()
+        Check(zip.Has("[Content_Types].xml") && zip.Has("_rels/.rels") && zip.Has("word/document.xml"), "docx parts")
+        const got3 = zip.ReadText("word/document.xml") else fault {
+            failure3 = .Some(fault)
+            break
+        }
+        const docXml = cells.CopyOption(got3)
+        Check(strings.Contains(cells.OrEmpty(docXml), "<m:oMathPara>") && strings.Contains(cells.OrEmpty(docXml), "xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\""), "document.xml carries OMML")
+        const got4 = FormatsLoadBytes(written, "x.docx") else fault {
+            failure3 = .Some(fault)
+            break
+        }
+        const back = got4.Clone()
+        CheckEq(back.ToLatex(), "e^{i\\pi}+1=0", "docx written and read back")
+        break
+    }
+    match failure3 {
+        Some(e): {
+            Check(false, "write docx: " + e.Message)
+        }
+        None: {}
+    }
+    const html = WordFormatClipboardHtml(ommlDocOf("\\frac{1}{2}"))
+    Check(strings.Contains(html, "<!--[if gte msEquation 12]><m:oMathPara>") && strings.Contains(html, "<m:f>") && strings.Contains(html, "<math"), "clipboard HTML for Word has OMML and MathML")
+    const pasted = mathobjects.EquationFromClipboard("text/html", values.OctetsOfText(html))
+    Check(!pasted.IsNull() && strings.Contains(pasted.Mathml(), "<mfrac>"), "clipboard HTML reads back")
+    return Finish("omml")
+}
+
+test "omml" {
+    if ommlMain() != 0 { panic("failed checks") }
+}

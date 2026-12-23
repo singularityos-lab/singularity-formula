@@ -1,0 +1,262 @@
+package formula
+
+import sinty
+import sinty.cells
+import sinty.jsondoc
+import sinty.values
+import sit
+import std.text as strings
+
+fn FormulaIntentsText(args jsondoc.Object, key String) String {
+    return cells.Strip(args.GetStringMember(key)) if args.HasMember(key) else ""
+}
+
+fn FormulaIntentsWindow(app FormulaApp, needDoc bool) Result<FormulaWindow, values.Fault> {
+    var w = FormulaWindowOf(app.base().Native.GetActiveWindow())
+    if w.IsNull() {
+        const found = app.base().Native.GetWindows()
+        const each = cells.NewList<sit.Window>(fn(value sit.Window) sit.Window { value })
+        for at in range(0, found.Len()) {
+            const taken = found.At(at, fn(value sit.Window) sit.Window { value }) else { break }
+            each.Add(taken)
+        }
+        for x in each.Items() {
+            if !FormulaWindowOf(.Some(x)).IsNull() {
+                w = FormulaWindowOf(.Some(x))
+                break
+            }
+        }
+    }
+    if w.IsNull() {
+        w = NewFormulaWindow(app)
+        w.base().Present()
+    }
+    if needDoc && (w.Doc().IsNull() || w.Editor().IsNull()) {
+        w.NewDocument()
+    }
+    return .Ok(w)
+}
+
+fn FormulaIntentsOpenWindow(app FormulaApp) Result<FormulaWindow, values.Fault> {
+    const got = FormulaIntentsWindow(app, false) else fault { return .Err(fault) }
+    const w = got.Clone()
+    if w.Doc().IsNull() || w.Editor().IsNull() {
+        return .Err(values.NewFault("GLib.IOError.NOT_FOUND", "no formula is open; use formula_set or formula_open"))
+    }
+    return .Ok(w)
+}
+
+fn FormulaIntentsPathArg(args jsondoc.Object) Result<String, values.Fault> {
+    const p = FormulaIntentsText(args, "path")
+    if p == "" {
+        return .Err(values.NewFault("GLib.IOError.INVALID_ARGUMENT", "give the file path"))
+    }
+    if strings.StartsWith(p, "~/") return .Ok(values.JoinPath([values.HomeDirectory(), cells.Substring(p, 2, -1)]))
+    if !strings.StartsWith(p, "/") return .Ok(values.JoinPath([values.HomeDirectory(), strings.Copy(p)]))
+    return .Ok(p)
+}
+
+fn FormulaIntentsDescribe(b jsondoc.Builder, d FormulaDoc) void {
+    b.SetMemberName("latex")
+    b.AddStringValue(d.ToLatex())
+    b.SetMemberName("unicodemath")
+    b.AddStringValue(d.ToUnicodemath())
+    b.SetMemberName("display")
+    b.AddBooleanValue(d.Display())
+    if !d.Tag().IsNone() {
+        b.SetMemberName("tag")
+        b.AddStringValue(cells.OrEmpty(d.Tag()))
+    }
+    if !d.Path().IsNone() {
+        b.SetMemberName("file")
+        b.AddStringValue(cells.OrEmpty(d.Path()))
+    }
+    b.SetMemberName("unsaved_changes")
+    b.AddBooleanValue(d.Modified())
+}
+
+fn FormulaIntentsState(w FormulaWindow, undo Option<String>) jsondoc.Node {
+    const b = jsondoc.NewBuilder()
+    b.BeginObject()
+    FormulaIntentsDescribe(b, w.Doc())
+    b.SetMemberName("can_undo")
+    b.AddBooleanValue(w.Editor().CanUndo())
+    if !undo.IsNone() {
+        b.SetMemberName("undo")
+        b.AddStringValue(cells.OrEmpty(undo))
+    }
+    b.EndObject()
+    return b.GetRoot()
+}
+
+fn FormulaIntentsParse(t String, syntax String) Result<FormulaDoc, values.Fault> {
+    if t == "" {
+        return .Err(values.NewFault("GLib.IOError.INVALID_ARGUMENT", "give the formula"))
+    }
+    if syntax == "latex" {
+        const got = FormulaDocParseLinear(t, LinearSyntax.Latex) else fault { return .Err(fault) }
+        return .Ok(got.Clone())
+    }
+    if syntax == "unicodemath" {
+        const got = FormulaDocParseLinear(t, LinearSyntax.Unicodemath) else fault { return .Err(fault) }
+        return .Ok(got.Clone())
+    }
+    if syntax == "" || syntax == "mathml" {
+        const got = FormulaDocParseAny(t) else fault { return .Err(fault) }
+        return .Ok(got.Clone())
+    }
+    return .Err(values.NewFault("GLib.IOError.INVALID_ARGUMENT", "syntax is latex, unicodemath or mathml"))
+}
+
+fn FormulaIntentsNormalized(latex String) String {
+    return values.Replaced(latex, " ", "")
+}
+
+fn formulaIntentsArguments(call sinty.AgentCall) jsondoc.Object {
+    const node = jsondoc.Parse(call.Arguments) else problem {
+        discard problem
+        return jsondoc.NewObject()
+    }
+    const found = node.GetObject()
+    if found.IsNull() return jsondoc.NewObject()
+    found
+}
+
+fn formulaIntentsFailure(fault values.Fault) sinty.IntentFailure {
+    if fault.Matches("GLib.IOError.NOT_FOUND") return .NotFound
+    if fault.Matches("GLib.IOError.INVALID_ARGUMENT") return .InvalidArgument
+    if fault.Matches("GLib.IOError.BUSY") return .Busy
+    if fault.Matches("GLib.IOError.NOT_SUPPORTED") return .NotSupported
+    .Failed
+}
+
+fn formulaIntentsAdd(app FormulaApp, name String, description String, schema String, $risk sinty.IntentRisk) void {
+    const owner = app.Clone()
+    const wanted = strings.Copy(name)
+    app.Host().AddIntent(name, description, schema, risk, fn(call sinty.AgentCall) void capture($owner, $wanted) {
+        match formulaIntentsHandle(owner, wanted, formulaIntentsArguments(call)) {
+            Ok(result): sinty.ReplyIntent(call, jsondoc.ToString(result, false))
+            Err(fault): sinty.FailIntent(call, formulaIntentsFailure(fault), fault.Message)
+        }
+    })
+}
+
+fn formulaIntentsHandle(app FormulaApp, name String, args jsondoc.Object) Result<jsondoc.Node, values.Fault> {
+    if name == "formula_read" return formulaIntentsRead(app, args)
+    if name == "formula_set" return formulaIntentsSet(app, args)
+    if name == "formula_insert" return formulaIntentsInsert(app, args)
+    if name == "formula_undo" return formulaIntentsUndo(app)
+    if name == "formula_redo" return formulaIntentsRedo(app)
+    if name == "formula_convert" return formulaIntentsConvert(args)
+    if name == "formula_open" return formulaIntentsOpen(app, args)
+    formulaIntentsSave(app, args)
+}
+
+fn formulaIntentsRead(app FormulaApp, args jsondoc.Object) Result<jsondoc.Node, values.Fault> {
+    const w = FormulaIntentsOpenWindow(app) else fault { return .Err(fault) }
+    const root = FormulaIntentsState(w, .None)
+    if args.HasMember("mathml") && args.GetBooleanMember("mathml") { root.GetObject().SetStringMember("mathml", w.Doc().ToMathml(true, false, .None, "application/x-tex")) }
+    .Ok(root)
+}
+
+fn formulaIntentsSet(app FormulaApp, args jsondoc.Object) Result<jsondoc.Node, values.Fault> {
+    const d = FormulaIntentsParse(FormulaIntentsText(args, "formula"), FormulaIntentsText(args, "syntax")) else fault { return .Err(fault) }
+    const w = FormulaIntentsWindow(app, true) else fault { return .Err(fault) }
+    w.Editor().ReplaceRoot(d.Root(), d.Tag(), true)
+    w.base().Present()
+    if FormulaIntentsNormalized(w.Doc().ToLatex()) != FormulaIntentsNormalized(d.ToLatex()) return .Err(values.NewFault("GLib.IOError.FAILED", "the formula in the window is not the one given"))
+    .Ok(FormulaIntentsState(w, .Some("formula_undo")))
+}
+
+fn formulaIntentsInsert(app FormulaApp, args jsondoc.Object) Result<jsondoc.Node, values.Fault> {
+    const t = FormulaIntentsText(args, "text")
+    if t == "" return .Err(values.NewFault("GLib.IOError.INVALID_ARGUMENT", "give what to insert"))
+    const w = FormulaIntentsWindow(app, true) else fault { return .Err(fault) }
+    const before = w.Doc().ToLatex()
+    if !w.Editor().InsertReplacement(t) return .Err(values.NewFault("GLib.IOError.INVALID_ARGUMENT", t + " could not be read as a formula"))
+    if w.Doc().ToLatex() == before return .Err(values.NewFault("GLib.IOError.FAILED", "nothing was inserted"))
+    w.base().Present()
+    .Ok(FormulaIntentsState(w, .Some("formula_undo")))
+}
+
+fn formulaIntentsUndo(app FormulaApp) Result<jsondoc.Node, values.Fault> {
+    const w = FormulaIntentsOpenWindow(app) else fault { return .Err(fault) }
+    if !w.Editor().CanUndo() return .Err(values.NewFault("GLib.IOError.NOT_FOUND", "there is nothing to undo"))
+    w.Editor().Undo()
+    .Ok(FormulaIntentsState(w, .Some("formula_redo")))
+}
+
+fn formulaIntentsRedo(app FormulaApp) Result<jsondoc.Node, values.Fault> {
+    const w = FormulaIntentsOpenWindow(app) else fault { return .Err(fault) }
+    if !w.Editor().CanRedo() return .Err(values.NewFault("GLib.IOError.NOT_FOUND", "there is nothing to redo"))
+    w.Editor().Redo()
+    .Ok(FormulaIntentsState(w, .Some("formula_undo")))
+}
+
+fn formulaIntentsConvert(args jsondoc.Object) Result<jsondoc.Node, values.Fault> {
+    const d = FormulaIntentsParse(FormulaIntentsText(args, "formula"), FormulaIntentsText(args, "syntax")) else fault { return .Err(fault) }
+    const b = jsondoc.NewBuilder()
+    b.BeginObject()
+    b.SetMemberName("latex")
+    b.AddStringValue(d.ToLatex())
+    b.SetMemberName("unicodemath")
+    b.AddStringValue(d.ToUnicodemath())
+    b.SetMemberName("mathml")
+    b.AddStringValue(d.ToMathml(false, false, .None, "application/x-tex"))
+    b.EndObject()
+    .Ok(b.GetRoot())
+}
+
+fn formulaIntentsOpen(app FormulaApp, args jsondoc.Object) Result<jsondoc.Node, values.Fault> {
+    const path = FormulaIntentsPathArg(args) else fault { return .Err(fault) }
+    const w = FormulaIntentsWindow(app, false) else fault { return .Err(fault) }
+    if !w.Doc().IsNull() && w.Doc().Modified() && !w.Doc().IsEmpty() return .Err(values.NewFault("GLib.IOError.BUSY", "the open formula has unsaved changes; save it with formula_save first"))
+    const before Option<String> = w.Doc().Path() if !w.Doc().IsNull() else .None
+    const d = FormatsLoad(path) else fault { return .Err(fault) }
+    w.LoadDocument(d)
+    w.base().Present()
+    if !w.Doc().Same(d) return .Err(values.NewFault("GLib.IOError.FAILED", path + " was not opened"))
+    const undo = "formula_open with path " + cells.OrEmpty(before) if before.IsSome() else "nothing to undo; the previous formula was empty or saved"
+    .Ok(FormulaIntentsState(w, .Some(undo)))
+}
+
+fn formulaIntentsSave(app FormulaApp, args jsondoc.Object) Result<jsondoc.Node, values.Fault> {
+    const w = FormulaIntentsOpenWindow(app) else fault { return .Err(fault) }
+    const path = FormulaIntentsPathArg(args) else fault { return .Err(fault) }
+    const kind = FileKindForPath(path)
+    const editable = kind == FileKind.Mathml || kind == FileKind.Odf || kind == FileKind.Latex || kind == FileKind.Unicodemath || kind == FileKind.Docx
+    const existed = values.FileExists(path)
+    discard values.MakeDirectories(values.DirectoryName(path))
+    const written = w.WriteTo(path) else fault { return .Err(fault) }
+    discard written
+    if !values.FileExists(path) return .Err(values.NewFault("GLib.IOError.FAILED", path + " was not written"))
+    if editable {
+        const again = FormatsLoad(path) else fault { return .Err(fault) }
+        if FormulaIntentsNormalized(again.ToLatex()) != FormulaIntentsNormalized(w.Doc().ToLatex()) return .Err(values.NewFault("GLib.IOError.FAILED", path + " does not read back as the same formula"))
+        w.AdoptPath(path)
+    }
+    const saved = values.ReadFile(path) else fault { return .Err(fault) }
+    const b = jsondoc.NewBuilder()
+    b.BeginObject()
+    b.SetMemberName("saved")
+    b.AddStringValue(path)
+    b.SetMemberName("format")
+    b.AddStringValue(kind.Extension())
+    b.SetMemberName("replaced_existing")
+    b.AddBooleanValue(existed)
+    b.SetMemberName("bytes")
+    b.AddIntValue(i64.From(saved.Size()))
+    b.EndObject()
+    .Ok(b.GetRoot())
+}
+
+fn FormulaIntentsInstall(app FormulaApp) void {
+    formulaIntentsAdd(app, "formula_read", "The formula open in Formula, as LaTeX and UnicodeMath, and whether it has unsaved changes. Add mathml true for the MathML too.", "{\"type\":\"object\",\"properties\":{\"mathml\":{\"type\":\"boolean\"}}}", sinty.IntentRisk.Read)
+    formulaIntentsAdd(app, "formula_set", "Replace the whole formula in the Formula window with a new one, written in LaTeX, UnicodeMath or MathML. Undo with formula_undo or Ctrl+Z.", "{\"type\":\"object\",\"properties\":{\"formula\":{\"type\":\"string\"},\"syntax\":{\"type\":\"string\",\"enum\":[\"latex\",\"unicodemath\",\"mathml\"]}},\"required\":[\"formula\"]}", sinty.IntentRisk.Undoable)
+    formulaIntentsAdd(app, "formula_insert", "Insert a piece of formula (UnicodeMath or a symbol) where the cursor is in the Formula window.", "{\"type\":\"object\",\"properties\":{\"text\":{\"type\":\"string\"}},\"required\":[\"text\"]}", sinty.IntentRisk.Undoable)
+    formulaIntentsAdd(app, "formula_undo", "Undo the last change to the formula.", "{\"type\":\"object\",\"properties\":{}}", sinty.IntentRisk.Undoable)
+    formulaIntentsAdd(app, "formula_redo", "Redo the change that was just undone.", "{\"type\":\"object\",\"properties\":{}}", sinty.IntentRisk.Undoable)
+    formulaIntentsAdd(app, "formula_convert", "Convert a formula between LaTeX, UnicodeMath and MathML without touching the open one.", "{\"type\":\"object\",\"properties\":{\"formula\":{\"type\":\"string\"},\"syntax\":{\"type\":\"string\",\"enum\":[\"latex\",\"unicodemath\",\"mathml\"]}},\"required\":[\"formula\"]}", sinty.IntentRisk.Read)
+    formulaIntentsAdd(app, "formula_open", "Open a formula file (MathML, OpenDocument Formula, LaTeX, UnicodeMath text or the first equation of a Word document) in Formula.", "{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"}},\"required\":[\"path\"]}", sinty.IntentRisk.Undoable)
+    formulaIntentsAdd(app, "formula_save", "Save the formula to a file. The extension picks the format: .mml, .odf, .tex, .txt (UnicodeMath) or .docx keep it editable; .svg, .png and .pdf export a picture. An existing file is replaced.", "{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"}},\"required\":[\"path\"]}", sinty.IntentRisk.Irreversible)
+}

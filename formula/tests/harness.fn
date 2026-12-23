@@ -1,0 +1,187 @@
+package formula
+
+import sinty.cells
+import sinty.numeric
+import sinty.values
+import std.format
+
+@threadlocal
+var failuresKept i32 = 0
+
+fn Failures() i32 { failuresKept.With(fn(value i32) i32 { value }) }
+
+fn SetFailures(fresh i32) void {
+    failuresKept.Edit(fn(&value i32) void capture(fresh) { value = fresh })
+}
+
+@threadlocal
+var passedKept i32 = 0
+
+fn Passed() i32 { passedKept.With(fn(value i32) i32 { value }) }
+
+fn SetPassed(fresh i32) void {
+    passedKept.Edit(fn(&value i32) void capture(fresh) { value = fresh })
+}
+
+fn Check(ok bool, what String) void {
+    if ok {
+        SetPassed(Passed() + 1)
+    } else {
+        SetFailures(Failures() + 1)
+        values.PrintError("FAIL: " + what + "
+")
+    }
+}
+
+fn CheckEq(got String, want String, what String) void {
+    if got == want {
+        SetPassed(Passed() + 1)
+    } else {
+        SetFailures(Failures() + 1)
+        values.PrintError("FAIL: " + what + "
+  got:  " + got + "
+  want: " + want + "
+")
+    }
+}
+
+fn CheckNear(got f64, want f64, tol f64, what String) void {
+    if numeric.Abs(got - want) <= tol {
+        SetPassed(Passed() + 1)
+    } else {
+        SetFailures(Failures() + 1)
+        values.PrintError("FAIL: " + what + "
+  got:  " + format.F64(got) + "
+  want: " + format.F64(want) + " (tolerance " + format.F64(tol) + ")
+")
+    }
+}
+
+fn Finish(suite String) i32 {
+    values.Print(suite + ": " + format.I32(Passed()) + " passed, " + format.I32(Failures()) + " failed\n")
+    return 0 if Failures() == 0 else 1
+}
+
+fn Latex(s String) Row {
+    var failure Option<values.Fault> = .None
+    while true {
+        const got = LatexParserParse(s) else fault {
+            failure = .Some(fault)
+            break
+        }
+        return got.Root()
+    }
+    match failure {
+        Some(raised): {
+            if raised.Matches("Singularity.Apps.Formula.ParseError") {
+                const e = raised.Clone()
+                SetFailures(Failures() + 1)
+                values.PrintError("FAIL: parse error for " + s + ": " + e.Message + "
+")
+                return NewRow()
+            } else {
+            }
+        }
+        None: {}
+    }
+    panic("not reached")
+}
+
+fn Dump(n FormulaNode) String {
+    const sb = cells.NewWriter()
+    DumpInto(sb, n)
+    return sb.Text()
+}
+
+fn DumpInto(sb cells.Writer, n FormulaNode) void {
+    if n.IsRow() {
+        sb.Append("[")
+        const r = n.AsRow()
+        for i in range(0, r.Size(), 1) {
+            if i > 0 {
+                sb.Append(" ")
+            }
+            DumpInto(sb, r.Get(i))
+        }
+        sb.Append("]")
+        return
+    }
+    if n.IsToken() {
+        const t = n.AsToken()
+        const k = "i" if t.Kind() == TokenKind.Ident else ("n" if t.Kind() == TokenKind.Number else ("o" if t.Kind() == TokenKind.Operator else "t"))
+        sb.Append(k)
+        sb.Append(":")
+        sb.Append(t.Text())
+        if t.Variant() != MathVariant.Default {
+            sb.Append("/")
+            sb.Append(t.Variant().ToMathml())
+        }
+        return
+    }
+    if n.IsSpace() {
+        sb.Append("sp(")
+        sb.Append(FormatNum(n.AsSpace().Width() * 18.0))
+        sb.Append(")")
+        return
+    }
+    const name = dumpName(n)
+    sb.Append(name)
+    if n.IsFenced() {
+        sb.Append("(")
+        sb.Append(n.AsFenced().Open())
+        sb.Append(n.AsFenced().Close())
+        sb.Append(")")
+    }
+    if n.IsAccent() {
+        sb.Append("(")
+        sb.Append(n.AsAccent().Mark())
+        sb.Append(")")
+    }
+    if n.IsTable() {
+        sb.Append("(")
+        sb.Append(n.AsTable().Kind().EnvName())
+        sb.Append(")")
+    }
+    if n.IsScripts() {
+        const s = n.AsScripts()
+        sb.Append("{")
+        if !s.Sub().IsNull() {
+            sb.Append("_")
+            DumpInto(sb, s.Sub().base)
+        }
+        if !s.Sup().IsNull() {
+            sb.Append("^")
+            DumpInto(sb, s.Sup().base)
+        }
+        sb.Append("}")
+        return
+    }
+    sb.Append("{")
+    const slots = n.Slots()
+    for i in range(0, slots.Size(), 1) {
+        if i > 0 {
+            sb.Append(",")
+        }
+        DumpInto(sb, slots.At(i).base)
+    }
+    sb.Append("}")
+}
+
+fn dumpName(n FormulaNode) String {
+    if n.IsRow() return "row"
+    if n.IsToken() return "token"
+    if n.IsSpace() return "space"
+    if n.IsFrac() return "frac"
+    if n.IsRadical() return "radical"
+    if n.IsScripts() return "scripts"
+    if n.IsUnderOver() return "underover"
+    if n.IsAccent() return "accent"
+    if n.IsFenced() return "fenced"
+    if n.IsTable() return "table"
+    if n.IsStyle() return "style"
+    if n.IsEnclose() return "enclose"
+    if n.IsPhantom() return "phantom"
+    if n.IsRef() return "ref"
+    if n.IsGroup() return "group"
+    "node"
+}

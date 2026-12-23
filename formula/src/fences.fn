@@ -1,0 +1,147 @@
+package formula
+
+import sinty.cells
+import std.text as strings
+
+struct fencesData {
+    made bool
+}
+
+struct Fences implements cells.Handle<Fences> {
+    cell cells.Cell<fencesData>
+
+    fn Clone(self) Fences { Fences { cell = self.cell.Clone() } }
+
+    fn Same(self, other Fences) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoFences() Fences { Fences { cell = cells.NullCell<fencesData>() } }
+
+fn fencesFields() fencesData {
+
+    fencesData {
+        made = true
+    }
+}
+
+fn freshFences() Fences {
+
+    Fences { cell = cells.NewCell(fencesFields()) }
+}
+
+fn NewFences() Fences {
+    const made = freshFences()
+    made
+}
+
+fn FencesPlain(d String) bool {
+    return d == "(" || d == ")" || d == "[" || d == "]" || d == "|" || d == "{" || d == "}" || d == "‖" || d == "⟨" || d == "⟩" || d == "⌊" || d == "⌋" || d == "⌈" || d == "⌉"
+}
+
+fn FencesSimpleContent(body Row) bool {
+    for n in body.Items().Items() {
+        if n.IsToken() {
+            const t = n.AsToken()
+            if t.FenceMiddle() || t.MinSize() > 0.0 return false
+            if SymbolsIsLargeOp(t.Text()) return false
+            continue
+        }
+        if n.IsSpace() continue
+        if n.IsScripts() {
+            for slot in n.Slots().Items() {
+                if !FencesFlat(slot) return false
+            }
+            continue
+        }
+        if n.IsFenced() {
+            const f = n.AsFenced()
+            if !FencesPlain(f.Open()) || !FencesPlain(f.Close()) || f.Open() == "" || f.Close() == "" return false
+            if !FencesSimpleContent(f.Body()) return false
+            continue
+        }
+        if n.IsGroup() || n.IsAccent() && !n.AsAccent().IsBrace() {
+            if !FencesFlat(n.Slots().At(0)) return false
+            continue
+        }
+        return false
+    }
+    return true
+}
+
+fn FencesFlat(r Row) bool {
+    for n in r.Items().Items() {
+        if n.IsToken() || n.IsSpace() continue
+        if n.IsGroup() && FencesFlat(n.AsGroup().Body()) continue
+        return false
+    }
+    return true
+}
+
+fn FencesCandidate(n FormulaNode, &text String) bool {
+    text = ""
+    const t = n.AsToken()
+    if t.IsNull() || t.Kind() != TokenKind.Operator || t.MinSize() > 0.0 || t.FenceMiddle() || t.Fixed() return false
+    if !FencesPlain(t.Text()) return false
+    text = t.Text()
+    if t.ForcedClass() != AtomClass.None && t.ForcedClass() != AtomClass.Open && t.ForcedClass() != AtomClass.Close return false
+    return true
+}
+
+fn FencesRebuildMathml(row Row) void {
+    FencesRebuild(row, true)
+}
+
+fn FencesRebuild(row Row, anyContent bool) void {
+    var changed = true
+    while changed {
+        changed = false
+        const stack = cells.Ints()
+        var i = 0
+        while i < row.Size() {
+            var text Option<String> = .None
+            var result String = ""
+            const outcome = FencesCandidate(row.Get(i), &result)
+            text = .Some(strings.Copy(result))
+            if !outcome {
+                i += 1
+                continue
+            }
+            const tok = row.Get(i).AsToken()
+            const canOpen = !SymbolsMatchingClose(cells.OrEmpty(text)).IsNone() && tok.ForcedClass() != AtomClass.Close
+            const canClose = !SymbolsMatchingOpen(cells.OrEmpty(text)).IsNone() && tok.ForcedClass() != AtomClass.Open
+            if canClose && stack.Size() > 0 {
+                const s = stack.At(stack.Size() - 1)
+                const open = row.Get(s).AsToken().Text()
+                if cells.SameOption(SymbolsMatchingClose(open), text) {
+                    discard stack.RemoveAt(stack.Size() - 1)
+                    const body = NewRow()
+                    for k in range(s + 1, i, 1) {
+                        body.Append(row.Get(k).Copy())
+                    }
+                    if !anyContent && !FencesSimpleContent(body) || cells.IsText(text, "|") && body.Size() == 0 {
+                        i += 1
+                        continue
+                    }
+                    for k in range(i, s - 1, -1) {
+                        discard row.RemoveAt(k)
+                    }
+                    row.Insert(s, NewFenced(open, cells.OrEmpty(text), body).base)
+                    changed = true
+                    break
+                }
+                if !canOpen {
+                    i += 1
+                    continue
+                }
+            }
+            if canOpen {
+                stack.Add(i)
+            }
+            i += 1
+        }
+    }
+}

@@ -1,0 +1,5 @@
+package main
+
+import formula
+
+fn main(args [String]) i32 { formula.RunFormula(args) }

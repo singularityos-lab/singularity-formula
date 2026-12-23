@@ -1,0 +1,154 @@
+package formula
+
+import sinty.cells
+import sinty.i18n
+import std.text as strings
+
+struct galleryItemData {
+    title String
+    category String
+    latex String
+    featured bool
+}
+
+struct GalleryItem implements cells.Handle<GalleryItem> {
+    cell cells.Cell<galleryItemData>
+
+    fn Clone(self) GalleryItem { GalleryItem { cell = self.cell.Clone() } }
+
+    fn Same(self, other GalleryItem) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Title(self) String { cells.Read(self.cell, fn(data galleryItemData) String { strings.Copy(data.title) }) }
+
+    fn SetTitle(self, value String) void { self.cell.Edit(fn(&data galleryItemData) void capture(value) { data.title = strings.Copy(value) }) }
+
+    fn Category(self) String { cells.Read(self.cell, fn(data galleryItemData) String { strings.Copy(data.category) }) }
+
+    fn SetCategory(self, value String) void { self.cell.Edit(fn(&data galleryItemData) void capture(value) { data.category = strings.Copy(value) }) }
+
+    fn Latex(self) String { cells.Read(self.cell, fn(data galleryItemData) String { strings.Copy(data.latex) }) }
+
+    fn SetLatex(self, value String) void { self.cell.Edit(fn(&data galleryItemData) void capture(value) { data.latex = strings.Copy(value) }) }
+
+    fn Featured(self) bool { cells.Read(self.cell, fn(data galleryItemData) bool { data.featured }) }
+
+    fn SetFeatured(self, value bool) void { self.cell.Edit(fn(&data galleryItemData) void capture(value) { data.featured = value }) }
+}
+
+fn NoGalleryItem() GalleryItem { GalleryItem { cell = cells.NullCell<galleryItemData>() } }
+
+fn galleryItemFields() galleryItemData {
+
+    galleryItemData {
+        title = ""
+        category = ""
+        latex = ""
+        featured = false
+    }
+}
+
+fn freshGalleryItem() GalleryItem {
+
+    GalleryItem { cell = cells.NewCell(galleryItemFields()) }
+}
+
+fn NewGalleryItem(title String, category String, latex String, featured bool) GalleryItem {
+    const made = freshGalleryItem()
+    made.SetTitle(strings.Copy(title))
+    made.SetCategory(strings.Copy(category))
+    made.SetLatex(strings.Copy(latex))
+    made.SetFeatured(featured)
+    made
+}
+
+struct galleryData {
+    made bool
+}
+
+struct Gallery implements cells.Handle<Gallery> {
+    cell cells.Cell<galleryData>
+
+    fn Clone(self) Gallery { Gallery { cell = self.cell.Clone() } }
+
+    fn Same(self, other Gallery) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoGallery() Gallery { Gallery { cell = cells.NullCell<galleryData>() } }
+
+fn galleryFields() galleryData {
+
+    galleryData {
+        made = true
+    }
+}
+
+fn freshGallery() Gallery {
+
+    Gallery { cell = cells.NewCell(galleryFields()) }
+}
+
+fn NewGallery() Gallery {
+    const made = freshGallery()
+    made
+}
+
+@threadlocal
+var galleryItemsKept cells.List<GalleryItem> = cells.NullList<GalleryItem>()
+
+fn GalleryItems() cells.List<GalleryItem> { galleryItemsKept.With(fn(value cells.List<GalleryItem>) cells.List<GalleryItem> { value.Clone() }) }
+
+fn SetGalleryItems(fresh cells.List<GalleryItem>) void {
+    galleryItemsKept.Edit(fn(&value cells.List<GalleryItem>) void capture(fresh) { value = fresh.Clone() })
+}
+
+fn GalleryAll() cells.List<GalleryItem> {
+    if !GalleryItems().IsNull() return GalleryItems()
+    SetGalleryItems(cells.Handles<GalleryItem>())
+    GalleryAdd(i18n.Tr("Quadratic Formula"), i18n.Tr("Algebra"), "x=\\frac{-b\\pm\\sqrt{b^2-4ac}}{2a}", true)
+    GalleryAdd(i18n.Tr("Binomial Theorem"), i18n.Tr("Algebra"), "(x+y)^n=\\sum_{k=0}^{n}\\binom{n}{k}x^{n-k}y^k", true)
+    GalleryAdd(i18n.Tr("Geometric Series"), i18n.Tr("Algebra"), "\\sum_{k=0}^{\\infty}ar^k=\\frac{a}{1-r},\\quad |r|<1", false)
+    GalleryAdd(i18n.Tr("Arithmetic Sum"), i18n.Tr("Algebra"), "\\sum_{i=1}^{n}i=\\frac{n(n+1)}{2}", false)
+    GalleryAdd(i18n.Tr("Absolute Value"), i18n.Tr("Algebra"), "|x|=\\begin{cases} x & x\\geq 0 \\\\ -x & x<0 \\end{cases}", true)
+    GalleryAdd(i18n.Tr("Pythagorean Theorem"), i18n.Tr("Geometry"), "a^2+b^2=c^2", true)
+    GalleryAdd(i18n.Tr("Law of Cosines"), i18n.Tr("Geometry"), "c^2=a^2+b^2-2ab\\cos\\gamma", false)
+    GalleryAdd(i18n.Tr("Area of a Circle"), i18n.Tr("Geometry"), "A=\\pi r^2", false)
+    GalleryAdd(i18n.Tr("Trigonometric Identity"), i18n.Tr("Geometry"), "\\sin^2\\theta+\\cos^2\\theta=1", false)
+    GalleryAdd(i18n.Tr("Euler's Identity"), i18n.Tr("Analysis"), "e^{i\\pi}+1=0", true)
+    GalleryAdd(i18n.Tr("Euler's Formula"), i18n.Tr("Analysis"), "e^{i\\varphi}=\\cos\\varphi+i\\sin\\varphi", false)
+    GalleryAdd(i18n.Tr("Definition of the Derivative"), i18n.Tr("Analysis"), "f'(x)=\\lim_{h\\to 0}\\frac{f(x+h)-f(x)}{h}", true)
+    GalleryAdd(i18n.Tr("Fundamental Theorem of Calculus"), i18n.Tr("Analysis"), "\\int_{a}^{b}f(x)\\,dx=F(b)-F(a)", false)
+    GalleryAdd(i18n.Tr("Taylor Series"), i18n.Tr("Analysis"), "f(x)=\\sum_{n=0}^{\\infty}\\frac{f^{(n)}(a)}{n!}(x-a)^n", true)
+    GalleryAdd(i18n.Tr("Gaussian Integral"), i18n.Tr("Analysis"), "\\int_{-\\infty}^{\\infty}e^{-x^2}\\,dx=\\sqrt{\\pi}", true)
+    GalleryAdd(i18n.Tr("Integration by Parts"), i18n.Tr("Analysis"), "\\int u\\,dv=uv-\\int v\\,du", false)
+    GalleryAdd(i18n.Tr("Fourier Transform"), i18n.Tr("Analysis"), "\\hat{f}(\\xi)=\\int_{-\\infty}^{\\infty}f(x)e^{-2\\pi ix\\xi}\\,dx", false)
+    GalleryAdd(i18n.Tr("Matrix"), i18n.Tr("Linear Algebra"), "A=\\begin{pmatrix} a_{11} & a_{12} \\\\ a_{21} & a_{22} \\end{pmatrix}", true)
+    GalleryAdd(i18n.Tr("Determinant"), i18n.Tr("Linear Algebra"), "\\det A=\\begin{vmatrix} a & b \\\\ c & d \\end{vmatrix}=ad-bc", false)
+    GalleryAdd(i18n.Tr("Eigenvalues"), i18n.Tr("Linear Algebra"), "A\\mathbf{v}=\\lambda\\mathbf{v}", false)
+    GalleryAdd(i18n.Tr("Matrix Product"), i18n.Tr("Linear Algebra"), "(AB)_{ij}=\\sum_{k=1}^{n}a_{ik}b_{kj}", false)
+    GalleryAdd(i18n.Tr("Bayes' Theorem"), i18n.Tr("Probability"), "P(A\\mid B)=\\frac{P(B\\mid A)\\,P(A)}{P(B)}", true)
+    GalleryAdd(i18n.Tr("Normal Distribution"), i18n.Tr("Probability"), "f(x)=\\frac{1}{\\sigma\\sqrt{2\\pi}}e^{-\\frac{1}{2}\\left(\\frac{x-\\mu}{\\sigma}\\right)^2}", true)
+    GalleryAdd(i18n.Tr("Expected Value"), i18n.Tr("Probability"), "E[X]=\\sum_{i}x_i\\,p_i", false)
+    GalleryAdd(i18n.Tr("Variance"), i18n.Tr("Probability"), "\\operatorname{Var}(X)=E\\left[(X-\\mu)^2\\right]", false)
+    GalleryAdd(i18n.Tr("Newton's Second Law"), i18n.Tr("Physics"), "\\mathbf{F}=m\\mathbf{a}", false)
+    GalleryAdd(i18n.Tr("Mass and Energy"), i18n.Tr("Physics"), "E=mc^2", true)
+    GalleryAdd(i18n.Tr("Schrödinger Equation"), i18n.Tr("Physics"), "i\\hbar\\frac{\\partial}{\\partial t}\\Psi=\\hat{H}\\Psi", false)
+    GalleryAdd(i18n.Tr("Maxwell's Equations"), i18n.Tr("Physics"), "\\begin{aligned} \\nabla\\cdot\\mathbf{E} & =\\frac{\\rho}{\\varepsilon_0} \\\\ \\nabla\\cdot\\mathbf{B} & =0 \\\\ \\nabla\\times\\mathbf{E} & =-\\frac{\\partial\\mathbf{B}}{\\partial t} \\\\ \\nabla\\times\\mathbf{B} & =\\mu_0\\mathbf{J}+\\mu_0\\varepsilon_0\\frac{\\partial\\mathbf{E}}{\\partial t} \\end{aligned}", false)
+    GalleryAdd(i18n.Tr("Wave Equation"), i18n.Tr("Physics"), "\\frac{\\partial^2u}{\\partial t^2}=c^2\\nabla^2u", false)
+    GalleryAdd(i18n.Tr("Ideal Gas Law"), i18n.Tr("Chemistry"), "pV=nRT", false)
+    GalleryAdd(i18n.Tr("Reaction Rate"), i18n.Tr("Chemistry"), "k=Ae^{-\\frac{E_a}{RT}}", false)
+    GalleryAdd(i18n.Tr("Fermat's Little Theorem"), i18n.Tr("Number Theory"), "a^{p}\\equiv a\\pmod{p}", false)
+    GalleryAdd(i18n.Tr("Euler Product"), i18n.Tr("Number Theory"), "\\zeta(s)=\\sum_{n=1}^{\\infty}\\frac{1}{n^s}=\\prod_{p}\\frac{1}{1-p^{-s}}", false)
+    return GalleryItems()
+}
+
+fn GalleryAdd(title String, category String, latex String, featured bool) void {
+    GalleryItems().Add(NewGalleryItem(title, category, latex, featured))
+}

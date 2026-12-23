@@ -1,0 +1,2325 @@
+package formula
+
+import sinty.cells
+import sinty.numeric
+import std.text as strings
+
+enum TokenKind {
+    Ident
+    Number
+    Operator
+    Text
+}
+
+methods TokenKind {
+    fn Value(self) i32 {
+        match self {
+            Ident: 0
+            Number: 1
+            Operator: 2
+            Text: 3
+        }
+    }
+}
+
+/// Returns the value with a number, or the first one.
+fn TokenKindOf(value i32) TokenKind {
+    if value == 1 return TokenKind.Number
+    if value == 2 return TokenKind.Operator
+    if value == 3 return TokenKind.Text
+    TokenKind.Ident
+}
+
+enum AtomClass {
+    None
+    Ord
+    Op
+    Bin
+    Rel
+    Open
+    Close
+    Punct
+    Inner
+}
+
+methods AtomClass {
+    fn Value(self) i32 {
+        match self {
+            None: 0
+            Ord: 1
+            Op: 2
+            Bin: 3
+            Rel: 4
+            Open: 5
+            Close: 6
+            Punct: 7
+            Inner: 8
+        }
+    }
+}
+
+/// Returns the value with a number, or the first one.
+fn AtomClassOf(value i32) AtomClass {
+    if value == 1 return AtomClass.Ord
+    if value == 2 return AtomClass.Op
+    if value == 3 return AtomClass.Bin
+    if value == 4 return AtomClass.Rel
+    if value == 5 return AtomClass.Open
+    if value == 6 return AtomClass.Close
+    if value == 7 return AtomClass.Punct
+    if value == 8 return AtomClass.Inner
+    AtomClass.None
+}
+
+enum MathVariant {
+    Default
+    Normal
+    Bold
+    Italic
+    BoldItalic
+    DoubleStruck
+    Script
+    BoldScript
+    Fraktur
+    BoldFraktur
+    SansSerif
+    BoldSansSerif
+    SansSerifItalic
+    SansSerifBoldItalic
+    Monospace
+}
+
+methods MathVariant {
+    fn Value(self) i32 {
+        match self {
+            Default: 0
+            Normal: 1
+            Bold: 2
+            Italic: 3
+            BoldItalic: 4
+            DoubleStruck: 5
+            Script: 6
+            BoldScript: 7
+            Fraktur: 8
+            BoldFraktur: 9
+            SansSerif: 10
+            BoldSansSerif: 11
+            SansSerifItalic: 12
+            SansSerifBoldItalic: 13
+            Monospace: 14
+        }
+    }
+
+    fn ToMathml(self) String {
+        match self {
+            Normal: {
+                return "normal"
+            }
+            Bold: {
+                return "bold"
+            }
+            Italic: {
+                return "italic"
+            }
+            BoldItalic: {
+                return "bold-italic"
+            }
+            DoubleStruck: {
+                return "double-struck"
+            }
+            Script: {
+                return "script"
+            }
+            BoldScript: {
+                return "bold-script"
+            }
+            Fraktur: {
+                return "fraktur"
+            }
+            BoldFraktur: {
+                return "bold-fraktur"
+            }
+            SansSerif: {
+                return "sans-serif"
+            }
+            BoldSansSerif: {
+                return "bold-sans-serif"
+            }
+            SansSerifItalic: {
+                return "sans-serif-italic"
+            }
+            SansSerifBoldItalic: {
+                return "sans-serif-bold-italic"
+            }
+            Monospace: {
+                return "monospace"
+            }
+            _: {
+                return ""
+            }
+        }
+    }
+}
+
+/// Returns the value with a number, or the first one.
+fn MathVariantOf(value i32) MathVariant {
+    if value == 1 return MathVariant.Normal
+    if value == 2 return MathVariant.Bold
+    if value == 3 return MathVariant.Italic
+    if value == 4 return MathVariant.BoldItalic
+    if value == 5 return MathVariant.DoubleStruck
+    if value == 6 return MathVariant.Script
+    if value == 7 return MathVariant.BoldScript
+    if value == 8 return MathVariant.Fraktur
+    if value == 9 return MathVariant.BoldFraktur
+    if value == 10 return MathVariant.SansSerif
+    if value == 11 return MathVariant.BoldSansSerif
+    if value == 12 return MathVariant.SansSerifItalic
+    if value == 13 return MathVariant.SansSerifBoldItalic
+    if value == 14 return MathVariant.Monospace
+    MathVariant.Default
+}
+
+fn MathVariantFromMathml(name String) MathVariant {
+    if name == "normal" return MathVariant.Normal
+    if name == "bold" return MathVariant.Bold
+    if name == "italic" return MathVariant.Italic
+    if name == "bold-italic" return MathVariant.BoldItalic
+    if name == "double-struck" return MathVariant.DoubleStruck
+    if name == "script" return MathVariant.Script
+    if name == "bold-script" return MathVariant.BoldScript
+    if name == "fraktur" return MathVariant.Fraktur
+    if name == "bold-fraktur" return MathVariant.BoldFraktur
+    if name == "sans-serif" return MathVariant.SansSerif
+    if name == "bold-sans-serif" return MathVariant.BoldSansSerif
+    if name == "sans-serif-italic" return MathVariant.SansSerifItalic
+    if name == "sans-serif-bold-italic" return MathVariant.SansSerifBoldItalic
+    if name == "monospace" return MathVariant.Monospace
+    return MathVariant.Default
+}
+
+enum TableKind {
+    Matrix
+    Pmatrix
+    Bmatrix
+    BraceMatrix
+    Vmatrix
+    DoubleVmatrix
+    SmallMatrix
+    Cases
+    Align
+    Gather
+    Array
+}
+
+methods TableKind {
+    fn Value(self) i32 {
+        match self {
+            Matrix: 0
+            Pmatrix: 1
+            Bmatrix: 2
+            BraceMatrix: 3
+            Vmatrix: 4
+            DoubleVmatrix: 5
+            SmallMatrix: 6
+            Cases: 7
+            Align: 8
+            Gather: 9
+            Array: 10
+        }
+    }
+
+    fn OpenDelim(self) String {
+        match self {
+            Pmatrix: {
+                return "("
+            }
+            Bmatrix: {
+                return "["
+            }
+            BraceMatrix: {
+                return "{"
+            }
+            Vmatrix: {
+                return "|"
+            }
+            DoubleVmatrix: {
+                return "‖"
+            }
+            Cases: {
+                return "{"
+            }
+            _: {
+                return ""
+            }
+        }
+    }
+
+    fn CloseDelim(self) String {
+        match self {
+            Pmatrix: {
+                return ")"
+            }
+            Bmatrix: {
+                return "]"
+            }
+            BraceMatrix: {
+                return "}"
+            }
+            Vmatrix: {
+                return "|"
+            }
+            DoubleVmatrix: {
+                return "‖"
+            }
+            _: {
+                return ""
+            }
+        }
+    }
+
+    fn IsMatrix(self) bool {
+        match self {
+            Matrix: true
+            Pmatrix: true
+            Bmatrix: true
+            BraceMatrix: true
+            Vmatrix: true
+            DoubleVmatrix: true
+            SmallMatrix: true
+            _: false
+        }
+    }
+
+    fn EnvName(self) String {
+        match self {
+            Matrix: {
+                return "matrix"
+            }
+            Pmatrix: {
+                return "pmatrix"
+            }
+            Bmatrix: {
+                return "bmatrix"
+            }
+            BraceMatrix: {
+                return "Bmatrix"
+            }
+            Vmatrix: {
+                return "vmatrix"
+            }
+            DoubleVmatrix: {
+                return "Vmatrix"
+            }
+            SmallMatrix: {
+                return "smallmatrix"
+            }
+            Cases: {
+                return "cases"
+            }
+            Align: {
+                return "aligned"
+            }
+            Gather: {
+                return "gathered"
+            }
+            _: {
+                return "array"
+            }
+        }
+    }
+}
+
+/// Returns the value with a number, or the first one.
+fn TableKindOf(value i32) TableKind {
+    if value == 1 return TableKind.Pmatrix
+    if value == 2 return TableKind.Bmatrix
+    if value == 3 return TableKind.BraceMatrix
+    if value == 4 return TableKind.Vmatrix
+    if value == 5 return TableKind.DoubleVmatrix
+    if value == 6 return TableKind.SmallMatrix
+    if value == 7 return TableKind.Cases
+    if value == 8 return TableKind.Align
+    if value == 9 return TableKind.Gather
+    if value == 10 return TableKind.Array
+    TableKind.Matrix
+}
+
+struct weakFormulaNode {
+    cell cells.Weak<formulaNodeData>
+    sort weakFormulaNodeSort
+
+    fn Clone(self) weakFormulaNode { weakFormulaNode { cell = self.cell.Clone() sort = self.sort.Clone() } }
+
+    fn Get(self) FormulaNode { FormulaNode { cell = self.cell.Get() sort = self.sort.Get() } }
+}
+
+enum weakFormulaNodeSort {
+    Plain
+    Row(cells.Weak<rowData>)
+    Token(cells.Weak<tokenData>)
+    Space(cells.Weak<spaceData>)
+    Frac(cells.Weak<fracData>)
+    Radical(cells.Weak<radicalData>)
+    Scripts(cells.Weak<scriptsData>)
+    UnderOver(cells.Weak<underOverData>)
+    Accent(cells.Weak<accentData>)
+    Fenced(cells.Weak<fencedData>)
+    Table(cells.Weak<tableData>)
+    Style(cells.Weak<styleData>)
+    Enclose(cells.Weak<encloseData>)
+    Phantom(cells.Weak<phantomData>)
+    Ref(cells.Weak<refData>)
+    Group(cells.Weak<groupData>)
+}
+
+methods weakFormulaNodeSort {
+    fn Clone(self) weakFormulaNodeSort {
+        match self {
+            Plain: .Plain
+            Row(held): .Row(held.Clone())
+            Token(held): .Token(held.Clone())
+            Space(held): .Space(held.Clone())
+            Frac(held): .Frac(held.Clone())
+            Radical(held): .Radical(held.Clone())
+            Scripts(held): .Scripts(held.Clone())
+            UnderOver(held): .UnderOver(held.Clone())
+            Accent(held): .Accent(held.Clone())
+            Fenced(held): .Fenced(held.Clone())
+            Table(held): .Table(held.Clone())
+            Style(held): .Style(held.Clone())
+            Enclose(held): .Enclose(held.Clone())
+            Phantom(held): .Phantom(held.Clone())
+            Ref(held): .Ref(held.Clone())
+            Group(held): .Group(held.Clone())
+        }
+    }
+
+    fn Get(self) formulaNodeSort {
+        match self {
+            Plain: .Plain
+            Row(held): .Row(held.Get())
+            Token(held): .Token(held.Get())
+            Space(held): .Space(held.Get())
+            Frac(held): .Frac(held.Get())
+            Radical(held): .Radical(held.Get())
+            Scripts(held): .Scripts(held.Get())
+            UnderOver(held): .UnderOver(held.Get())
+            Accent(held): .Accent(held.Get())
+            Fenced(held): .Fenced(held.Get())
+            Table(held): .Table(held.Get())
+            Style(held): .Style(held.Get())
+            Enclose(held): .Enclose(held.Get())
+            Phantom(held): .Phantom(held.Get())
+            Ref(held): .Ref(held.Get())
+            Group(held): .Group(held.Get())
+        }
+    }
+}
+
+fn weakenFormulaNodeSort(sort formulaNodeSort) weakFormulaNodeSort {
+    match sort {
+        Plain: .Plain
+        Row(held): .Row(held.Weak())
+        Token(held): .Token(held.Weak())
+        Space(held): .Space(held.Weak())
+        Frac(held): .Frac(held.Weak())
+        Radical(held): .Radical(held.Weak())
+        Scripts(held): .Scripts(held.Weak())
+        UnderOver(held): .UnderOver(held.Weak())
+        Accent(held): .Accent(held.Weak())
+        Fenced(held): .Fenced(held.Weak())
+        Table(held): .Table(held.Weak())
+        Style(held): .Style(held.Weak())
+        Enclose(held): .Enclose(held.Weak())
+        Phantom(held): .Phantom(held.Weak())
+        Ref(held): .Ref(held.Weak())
+        Group(held): .Group(held.Weak())
+    }
+}
+
+struct formulaNodeData {
+    parent weakFormulaNode
+}
+
+enum formulaNodeSort {
+    Plain
+    Row(cells.Cell<rowData>)
+    Token(cells.Cell<tokenData>)
+    Space(cells.Cell<spaceData>)
+    Frac(cells.Cell<fracData>)
+    Radical(cells.Cell<radicalData>)
+    Scripts(cells.Cell<scriptsData>)
+    UnderOver(cells.Cell<underOverData>)
+    Accent(cells.Cell<accentData>)
+    Fenced(cells.Cell<fencedData>)
+    Table(cells.Cell<tableData>)
+    Style(cells.Cell<styleData>)
+    Enclose(cells.Cell<encloseData>)
+    Phantom(cells.Cell<phantomData>)
+    Ref(cells.Cell<refData>)
+    Group(cells.Cell<groupData>)
+}
+
+methods formulaNodeSort {
+    fn kind(self) i32 {
+        match self {
+            Plain: 0
+            Row(_held): 1
+            Token(_held): 2
+            Space(_held): 3
+            Frac(_held): 4
+            Radical(_held): 5
+            Scripts(_held): 6
+            UnderOver(_held): 7
+            Accent(_held): 8
+            Fenced(_held): 9
+            Table(_held): 10
+            Style(_held): 11
+            Enclose(_held): 12
+            Phantom(_held): 13
+            Ref(_held): 14
+            Group(_held): 15
+        }
+    }
+
+    fn Clone(self) formulaNodeSort {
+        match self {
+            Plain: .Plain
+            Row(held): .Row(held.Clone())
+            Token(held): .Token(held.Clone())
+            Space(held): .Space(held.Clone())
+            Frac(held): .Frac(held.Clone())
+            Radical(held): .Radical(held.Clone())
+            Scripts(held): .Scripts(held.Clone())
+            UnderOver(held): .UnderOver(held.Clone())
+            Accent(held): .Accent(held.Clone())
+            Fenced(held): .Fenced(held.Clone())
+            Table(held): .Table(held.Clone())
+            Style(held): .Style(held.Clone())
+            Enclose(held): .Enclose(held.Clone())
+            Phantom(held): .Phantom(held.Clone())
+            Ref(held): .Ref(held.Clone())
+            Group(held): .Group(held.Clone())
+        }
+    }
+
+    fn asRow(self, node FormulaNode) Row {
+        match self {
+            Row(held): Row { base = node.Clone() cell = held.Clone() }
+            _: NoRow()
+        }
+    }
+
+    fn isRow(self) bool {
+        match self {
+            Row(_held): true
+            _: false
+        }
+    }
+
+    fn asToken(self, node FormulaNode) Token {
+        match self {
+            Token(held): Token { base = node.Clone() cell = held.Clone() }
+            _: NoToken()
+        }
+    }
+
+    fn isToken(self) bool {
+        match self {
+            Token(_held): true
+            _: false
+        }
+    }
+
+    fn asSpace(self, node FormulaNode) Space {
+        match self {
+            Space(held): Space { base = node.Clone() cell = held.Clone() }
+            _: NoSpace()
+        }
+    }
+
+    fn isSpace(self) bool {
+        match self {
+            Space(_held): true
+            _: false
+        }
+    }
+
+    fn asFrac(self, node FormulaNode) Frac {
+        match self {
+            Frac(held): Frac { base = node.Clone() cell = held.Clone() }
+            _: NoFrac()
+        }
+    }
+
+    fn isFrac(self) bool {
+        match self {
+            Frac(_held): true
+            _: false
+        }
+    }
+
+    fn asRadical(self, node FormulaNode) Radical {
+        match self {
+            Radical(held): Radical { base = node.Clone() cell = held.Clone() }
+            _: NoRadical()
+        }
+    }
+
+    fn isRadical(self) bool {
+        match self {
+            Radical(_held): true
+            _: false
+        }
+    }
+
+    fn asScripts(self, node FormulaNode) Scripts {
+        match self {
+            Scripts(held): Scripts { base = node.Clone() cell = held.Clone() }
+            _: NoScripts()
+        }
+    }
+
+    fn isScripts(self) bool {
+        match self {
+            Scripts(_held): true
+            _: false
+        }
+    }
+
+    fn asUnderOver(self, node FormulaNode) UnderOver {
+        match self {
+            UnderOver(held): UnderOver { base = node.Clone() cell = held.Clone() }
+            _: NoUnderOver()
+        }
+    }
+
+    fn isUnderOver(self) bool {
+        match self {
+            UnderOver(_held): true
+            _: false
+        }
+    }
+
+    fn asAccent(self, node FormulaNode) Accent {
+        match self {
+            Accent(held): Accent { base = node.Clone() cell = held.Clone() }
+            _: NoAccent()
+        }
+    }
+
+    fn isAccent(self) bool {
+        match self {
+            Accent(_held): true
+            _: false
+        }
+    }
+
+    fn asFenced(self, node FormulaNode) Fenced {
+        match self {
+            Fenced(held): Fenced { base = node.Clone() cell = held.Clone() }
+            _: NoFenced()
+        }
+    }
+
+    fn isFenced(self) bool {
+        match self {
+            Fenced(_held): true
+            _: false
+        }
+    }
+
+    fn asTable(self, node FormulaNode) Table {
+        match self {
+            Table(held): Table { base = node.Clone() cell = held.Clone() }
+            _: NoTable()
+        }
+    }
+
+    fn isTable(self) bool {
+        match self {
+            Table(_held): true
+            _: false
+        }
+    }
+
+    fn asStyle(self, node FormulaNode) Style {
+        match self {
+            Style(held): Style { base = node.Clone() cell = held.Clone() }
+            _: NoStyle()
+        }
+    }
+
+    fn isStyle(self) bool {
+        match self {
+            Style(_held): true
+            _: false
+        }
+    }
+
+    fn asEnclose(self, node FormulaNode) Enclose {
+        match self {
+            Enclose(held): Enclose { base = node.Clone() cell = held.Clone() }
+            _: NoEnclose()
+        }
+    }
+
+    fn isEnclose(self) bool {
+        match self {
+            Enclose(_held): true
+            _: false
+        }
+    }
+
+    fn asPhantom(self, node FormulaNode) Phantom {
+        match self {
+            Phantom(held): Phantom { base = node.Clone() cell = held.Clone() }
+            _: NoPhantom()
+        }
+    }
+
+    fn isPhantom(self) bool {
+        match self {
+            Phantom(_held): true
+            _: false
+        }
+    }
+
+    fn asRef(self, node FormulaNode) Ref {
+        match self {
+            Ref(held): Ref { base = node.Clone() cell = held.Clone() }
+            _: NoRef()
+        }
+    }
+
+    fn isRef(self) bool {
+        match self {
+            Ref(_held): true
+            _: false
+        }
+    }
+
+    fn asGroup(self, node FormulaNode) Group {
+        match self {
+            Group(held): Group { base = node.Clone() cell = held.Clone() }
+            _: NoGroup()
+        }
+    }
+
+    fn isGroup(self) bool {
+        match self {
+            Group(_held): true
+            _: false
+        }
+    }
+}
+
+struct FormulaNode implements cells.Handle<FormulaNode> {
+    cell cells.Cell<formulaNodeData>
+    sort formulaNodeSort
+
+    fn Clone(self) FormulaNode { FormulaNode { cell = self.cell.Clone() sort = self.sort.Clone() } }
+
+    fn Same(self, other FormulaNode) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Weak(self) weakFormulaNode { weakFormulaNode { cell = self.cell.Weak() sort = weakenFormulaNodeSort(self.sort) } }
+
+    fn Parent(self) FormulaNode { cells.Read(self.cell, fn(data formulaNodeData) FormulaNode { data.parent.Get() }) }
+
+    fn SetParent(self, value FormulaNode) void { self.cell.Edit(fn(&data formulaNodeData) void capture(value) { data.parent = value.Weak() }) }
+
+    fn ParentRow(self) Row {
+        return self.Parent().AsRow()
+    }
+
+    fn Copy(self) FormulaNode {
+        if self.IsGroup() return self.AsGroup().Copy()
+        if self.IsRef() return self.AsRef().Copy()
+        if self.IsPhantom() return self.AsPhantom().Copy()
+        if self.IsEnclose() return self.AsEnclose().Copy()
+        if self.IsStyle() return self.AsStyle().Copy()
+        if self.IsTable() return self.AsTable().Copy()
+        if self.IsFenced() return self.AsFenced().Copy()
+        if self.IsAccent() return self.AsAccent().Copy()
+        if self.IsUnderOver() return self.AsUnderOver().Copy()
+        if self.IsScripts() return self.AsScripts().Copy()
+        if self.IsRadical() return self.AsRadical().Copy()
+        if self.IsFrac() return self.AsFrac().Copy()
+        if self.IsSpace() return self.AsSpace().Copy()
+        if self.IsToken() return self.AsToken().Copy()
+        if self.IsRow() return self.AsRow().Copy()
+        panic("abstract")
+    }
+
+    fn Slots(self) cells.List<Row> {
+        if self.IsGroup() return self.AsGroup().Slots()
+        if self.IsPhantom() return self.AsPhantom().Slots()
+        if self.IsEnclose() return self.AsEnclose().Slots()
+        if self.IsStyle() return self.AsStyle().Slots()
+        if self.IsTable() return self.AsTable().Slots()
+        if self.IsFenced() return self.AsFenced().Slots()
+        if self.IsAccent() return self.AsAccent().Slots()
+        if self.IsUnderOver() return self.AsUnderOver().Slots()
+        if self.IsScripts() return self.AsScripts().Slots()
+        if self.IsRadical() return self.AsRadical().Slots()
+        if self.IsFrac() return self.AsFrac().Slots()
+        self.ownSlots()
+    }
+
+    fn ownSlots(self) cells.List<Row> {
+        return cells.Handles<Row>()
+    }
+
+    fn Equals(self, other FormulaNode) bool {
+        if self.IsRef() return self.AsRef().Equals(other)
+        if self.IsPhantom() return self.AsPhantom().Equals(other)
+        if self.IsEnclose() return self.AsEnclose().Equals(other)
+        if self.IsStyle() return self.AsStyle().Equals(other)
+        if self.IsTable() return self.AsTable().Equals(other)
+        if self.IsFenced() return self.AsFenced().Equals(other)
+        if self.IsAccent() return self.AsAccent().Equals(other)
+        if self.IsUnderOver() return self.AsUnderOver().Equals(other)
+        if self.IsScripts() return self.AsScripts().Equals(other)
+        if self.IsFrac() return self.AsFrac().Equals(other)
+        if self.IsSpace() return self.AsSpace().Equals(other)
+        if self.IsToken() return self.AsToken().Equals(other)
+        if self.IsRow() return self.AsRow().Equals(other)
+        self.ownEquals(other)
+    }
+
+    fn ownEquals(self, other FormulaNode) bool {
+        if self.sort.kind() != other.sort.kind() return false
+        const a = self.Slots()
+        const b = other.Slots()
+        if a.Size() != b.Size() return false
+        for i in range(0, a.Size(), 1) {
+            if a.At(i).IsNull() != b.At(i).IsNull() return false
+            if !a.At(i).IsNull() && !a.At(i).Equals(b.At(i).base) return false
+        }
+        return true
+    }
+
+    fn Adopt(self, row Row) Row {
+        if !row.IsNull() {
+            row.base.SetParent(self.Clone())
+        }
+        return row.Clone()
+    }
+
+    fn AsRow(self) Row { self.sort.asRow(self) }
+
+    fn IsRow(self) bool { self.sort.isRow() }
+
+    fn AsToken(self) Token { self.sort.asToken(self) }
+
+    fn IsToken(self) bool { self.sort.isToken() }
+
+    fn AsSpace(self) Space { self.sort.asSpace(self) }
+
+    fn IsSpace(self) bool { self.sort.isSpace() }
+
+    fn AsFrac(self) Frac { self.sort.asFrac(self) }
+
+    fn IsFrac(self) bool { self.sort.isFrac() }
+
+    fn AsRadical(self) Radical { self.sort.asRadical(self) }
+
+    fn IsRadical(self) bool { self.sort.isRadical() }
+
+    fn AsScripts(self) Scripts { self.sort.asScripts(self) }
+
+    fn IsScripts(self) bool { self.sort.isScripts() }
+
+    fn AsUnderOver(self) UnderOver { self.sort.asUnderOver(self) }
+
+    fn IsUnderOver(self) bool { self.sort.isUnderOver() }
+
+    fn AsAccent(self) Accent { self.sort.asAccent(self) }
+
+    fn IsAccent(self) bool { self.sort.isAccent() }
+
+    fn AsFenced(self) Fenced { self.sort.asFenced(self) }
+
+    fn IsFenced(self) bool { self.sort.isFenced() }
+
+    fn AsTable(self) Table { self.sort.asTable(self) }
+
+    fn IsTable(self) bool { self.sort.isTable() }
+
+    fn AsStyle(self) Style { self.sort.asStyle(self) }
+
+    fn IsStyle(self) bool { self.sort.isStyle() }
+
+    fn AsEnclose(self) Enclose { self.sort.asEnclose(self) }
+
+    fn IsEnclose(self) bool { self.sort.isEnclose() }
+
+    fn AsPhantom(self) Phantom { self.sort.asPhantom(self) }
+
+    fn IsPhantom(self) bool { self.sort.isPhantom() }
+
+    fn AsRef(self) Ref { self.sort.asRef(self) }
+
+    fn IsRef(self) bool { self.sort.isRef() }
+
+    fn AsGroup(self) Group { self.sort.asGroup(self) }
+
+    fn IsGroup(self) bool { self.sort.isGroup() }
+}
+
+fn NoFormulaNode() FormulaNode { FormulaNode { cell = cells.NullCell<formulaNodeData>() sort = .Plain } }
+
+fn formulaNodeFields() formulaNodeData {
+
+    formulaNodeData {
+        parent = NoFormulaNode().Weak()
+    }
+}
+
+struct rowData {
+    items cells.List<FormulaNode>
+}
+
+struct Row implements cells.Handle<Row> {
+    base FormulaNode
+    cell cells.Cell<rowData>
+
+    fn Clone(self) Row { Row { base = self.base.Clone() cell = self.cell.Clone() } }
+
+    fn Same(self, other Row) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Items(self) cells.List<FormulaNode> { cells.Read(self.cell, fn(data rowData) cells.List<FormulaNode> { data.items.Clone() }) }
+
+    fn SetItems(self, value cells.List<FormulaNode>) void { self.cell.Edit(fn(&data rowData) void capture(value) { data.items = value.Clone() }) }
+
+    fn Size(self) i32 {
+        return self.Items().Size()
+    }
+
+    fn Owner(self) FormulaNode {
+        return self.base.Parent()
+    }
+
+    fn IsEmpty(self) bool {
+        return self.Items().Size() == 0
+    }
+
+    fn Get(self, i i32) FormulaNode {
+        return self.Items().At(i)
+    }
+
+    fn Append(self, n FormulaNode) void {
+        n.SetParent(self.base.Clone())
+        self.Items().Add(n.Clone())
+    }
+
+    fn Insert(self, i i32, n FormulaNode) void {
+        n.SetParent(self.base.Clone())
+        self.Items().Insert(i, n.Clone())
+    }
+
+    fn RemoveAt(self, i i32) FormulaNode {
+        const n = self.Items().RemoveAt(i)
+        n.SetParent(NoFormulaNode())
+        return n
+    }
+
+    fn Replace(self, i i32, n FormulaNode) void {
+        self.Items().At(i).SetParent(NoFormulaNode())
+        n.SetParent(self.base.Clone())
+        self.Items().Set(i, n.Clone())
+    }
+
+    fn AppendAll(self, other Row) void {
+        for n in other.Items().Items() {
+            self.Append(n.Copy())
+        }
+    }
+
+    fn MoveFrom(self, other Row) void {
+        const list = cells.Handles<FormulaNode>()
+        list.AddAll(other.Items())
+        other.Items().Clear()
+        for n in list.Items() {
+            self.Append(n)
+        }
+    }
+
+    fn Slice(self, from i32, to i32) Row {
+        const r = NewRow()
+        for i in range(from, to, 1) {
+            r.Append(self.Items().At(i).Copy())
+        }
+        return r
+    }
+
+    fn Clear(self) void {
+        for n in self.Items().Items() {
+            n.SetParent(NoFormulaNode())
+        }
+        self.Items().Clear()
+    }
+
+    fn IndexOf(self, n FormulaNode) i32 {
+        for i in range(0, self.Items().Size(), 1) {
+            if self.Items().At(i).Same(n) return i
+        }
+        return -1
+    }
+
+    fn Copy(self) FormulaNode {
+        const r = NewRow()
+        for n in self.Items().Items() {
+            r.Append(n.Copy())
+        }
+        return r.base.Clone()
+    }
+
+    fn CopyRow(self) Row {
+        return self.Copy().AsRow()
+    }
+
+    fn Equals(self, other FormulaNode) bool {
+        const o = other.AsRow()
+        if o.IsNull() || o.Items().Size() != self.Items().Size() return false
+        var i = 0
+        while i < self.Items().Size() {
+            if !self.Items().At(i).Equals(o.Items().At(i)) return false
+            i += 1
+        }
+        return true
+    }
+}
+
+fn NoRow() Row { Row { base = NoFormulaNode() cell = cells.NullCell<rowData>() } }
+
+fn rowFields() rowData {
+
+    rowData {
+        items = cells.Handles<FormulaNode>()
+    }
+}
+
+fn freshRow() Row {
+    const cell0 = cells.NewCell(rowFields())
+    Row { base = FormulaNode { cell = cells.NewCell(formulaNodeFields()) sort = .Row(cell0.Clone()) } cell = cell0 }
+}
+
+fn NewRow() Row {
+    const made = freshRow()
+    made
+}
+
+fn NewRowWith(nodes cells.List<FormulaNode>) Row {
+    const made = freshRow()
+    for n in nodes.Items() {
+        made.Append(n)
+    }
+    made
+}
+
+struct tokenData {
+    kind TokenKind
+    text String
+    variant MathVariant
+    forcedClass AtomClass
+    limits i32
+    minSize f64
+    fenceMiddle bool
+    error bool
+    prime bool
+    fixed bool
+    linear bool
+}
+
+struct Token implements cells.Handle<Token> {
+    base FormulaNode
+    cell cells.Cell<tokenData>
+
+    fn Clone(self) Token { Token { base = self.base.Clone() cell = self.cell.Clone() } }
+
+    fn Same(self, other Token) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Kind(self) TokenKind { cells.Read(self.cell, fn(data tokenData) TokenKind { data.kind }) }
+
+    fn SetKind(self, value TokenKind) void { self.cell.Edit(fn(&data tokenData) void capture(value) { data.kind = value }) }
+
+    fn Text(self) String { cells.Read(self.cell, fn(data tokenData) String { strings.Copy(data.text) }) }
+
+    fn SetText(self, value String) void { self.cell.Edit(fn(&data tokenData) void capture(value) { data.text = strings.Copy(value) }) }
+
+    fn Variant(self) MathVariant { cells.Read(self.cell, fn(data tokenData) MathVariant { data.variant }) }
+
+    fn SetVariant(self, value MathVariant) void { self.cell.Edit(fn(&data tokenData) void capture(value) { data.variant = value }) }
+
+    fn ForcedClass(self) AtomClass { cells.Read(self.cell, fn(data tokenData) AtomClass { data.forcedClass }) }
+
+    fn SetForcedClass(self, value AtomClass) void { self.cell.Edit(fn(&data tokenData) void capture(value) { data.forcedClass = value }) }
+
+    fn Limits(self) i32 { cells.Read(self.cell, fn(data tokenData) i32 { data.limits }) }
+
+    fn SetLimits(self, value i32) void { self.cell.Edit(fn(&data tokenData) void capture(value) { data.limits = value }) }
+
+    fn MinSize(self) f64 { cells.Read(self.cell, fn(data tokenData) f64 { data.minSize }) }
+
+    fn SetMinSize(self, value f64) void { self.cell.Edit(fn(&data tokenData) void capture(value) { data.minSize = value }) }
+
+    fn FenceMiddle(self) bool { cells.Read(self.cell, fn(data tokenData) bool { data.fenceMiddle }) }
+
+    fn SetFenceMiddle(self, value bool) void { self.cell.Edit(fn(&data tokenData) void capture(value) { data.fenceMiddle = value }) }
+
+    fn Error(self) bool { cells.Read(self.cell, fn(data tokenData) bool { data.error }) }
+
+    fn SetError(self, value bool) void { self.cell.Edit(fn(&data tokenData) void capture(value) { data.error = value }) }
+
+    fn Prime(self) bool { cells.Read(self.cell, fn(data tokenData) bool { data.prime }) }
+
+    fn SetPrime(self, value bool) void { self.cell.Edit(fn(&data tokenData) void capture(value) { data.prime = value }) }
+
+    fn Fixed(self) bool { cells.Read(self.cell, fn(data tokenData) bool { data.fixed }) }
+
+    fn SetFixed(self, value bool) void { self.cell.Edit(fn(&data tokenData) void capture(value) { data.fixed = value }) }
+
+    fn Linear(self) bool { cells.Read(self.cell, fn(data tokenData) bool { data.linear }) }
+
+    fn SetLinear(self, value bool) void { self.cell.Edit(fn(&data tokenData) void capture(value) { data.linear = value }) }
+
+    fn IsFunction(self) bool {
+        return self.Kind() == TokenKind.Ident && cells.CharCount(self.Text()) > 1
+    }
+
+    fn Copy(self) FormulaNode {
+        const t = NewToken(self.Kind(), self.Text())
+        t.SetVariant(self.Variant())
+        t.SetForcedClass(self.ForcedClass())
+        t.SetLimits(self.Limits())
+        t.SetMinSize(self.MinSize())
+        t.SetFenceMiddle(self.FenceMiddle())
+        t.SetError(self.Error())
+        t.SetPrime(self.Prime())
+        t.SetFixed(self.Fixed())
+        t.SetLinear(self.Linear())
+        return t.base.Clone()
+    }
+
+    fn Equals(self, other FormulaNode) bool {
+        const o = other.AsToken()
+        return !o.IsNull() && o.Kind() == self.Kind() && o.Text() == self.Text() && o.Variant() == self.Variant() && o.ForcedClass() == self.ForcedClass() && o.Limits() == self.Limits() && numeric.Abs(o.MinSize() - self.MinSize()) < 1e-6 && o.FenceMiddle() == self.FenceMiddle()
+    }
+}
+
+fn NoToken() Token { Token { base = NoFormulaNode() cell = cells.NullCell<tokenData>() } }
+
+fn tokenFields() tokenData {
+
+    tokenData {
+        kind = TokenKind.Ident
+        text = ""
+        variant = MathVariant.Default
+        forcedClass = AtomClass.None
+        limits = -1
+        minSize = 0.0
+        fenceMiddle = false
+        error = false
+        prime = false
+        fixed = false
+        linear = false
+    }
+}
+
+fn freshToken() Token {
+    const cell0 = cells.NewCell(tokenFields())
+    Token { base = FormulaNode { cell = cells.NewCell(formulaNodeFields()) sort = .Token(cell0.Clone()) } cell = cell0 }
+}
+
+fn NewToken(kind TokenKind, text String) Token {
+    const made = freshToken()
+    made.SetKind(kind)
+    made.SetText(strings.Copy(text))
+    made
+}
+
+fn NewTokenIdent(text String) Token {
+    const made = freshToken()
+    const kind = TokenKind.Ident
+    const text2 = strings.Copy(text)
+    made.SetKind(kind)
+    made.SetText(strings.Copy(text2))
+    made
+}
+
+fn NewTokenNumber(text String) Token {
+    const made = freshToken()
+    const kind = TokenKind.Number
+    const text2 = strings.Copy(text)
+    made.SetKind(kind)
+    made.SetText(strings.Copy(text2))
+    made
+}
+
+fn NewTokenOp(text String) Token {
+    const made = freshToken()
+    const kind = TokenKind.Operator
+    const text2 = strings.Copy(text)
+    made.SetKind(kind)
+    made.SetText(strings.Copy(text2))
+    made
+}
+
+fn NewTokenPlain(text String) Token {
+    const made = freshToken()
+    const kind = TokenKind.Text
+    const text2 = strings.Copy(text)
+    made.SetKind(kind)
+    made.SetText(strings.Copy(text2))
+    made
+}
+
+struct spaceData {
+    width f64
+}
+
+struct Space implements cells.Handle<Space> {
+    base FormulaNode
+    cell cells.Cell<spaceData>
+
+    fn Clone(self) Space { Space { base = self.base.Clone() cell = self.cell.Clone() } }
+
+    fn Same(self, other Space) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Width(self) f64 { cells.Read(self.cell, fn(data spaceData) f64 { data.width }) }
+
+    fn SetWidth(self, value f64) void { self.cell.Edit(fn(&data spaceData) void capture(value) { data.width = value }) }
+
+    fn Copy(self) FormulaNode {
+        return NewSpace(self.Width()).base.Clone()
+    }
+
+    fn Equals(self, other FormulaNode) bool {
+        const o = other.AsSpace()
+        return !o.IsNull() && numeric.Abs(o.Width() - self.Width()) < 1e-6
+    }
+}
+
+fn NoSpace() Space { Space { base = NoFormulaNode() cell = cells.NullCell<spaceData>() } }
+
+fn spaceFields() spaceData {
+
+    spaceData {
+        width = 0.0
+    }
+}
+
+fn freshSpace() Space {
+    const cell0 = cells.NewCell(spaceFields())
+    Space { base = FormulaNode { cell = cells.NewCell(formulaNodeFields()) sort = .Space(cell0.Clone()) } cell = cell0 }
+}
+
+fn NewSpace(widthEm f64) Space {
+    const made = freshSpace()
+    made.SetWidth(widthEm)
+    made
+}
+
+struct fracData {
+    num Row
+    den Row
+    line bool
+    thickness f64
+    display i32
+    bevelled bool
+    continued bool
+}
+
+struct Frac implements cells.Handle<Frac> {
+    base FormulaNode
+    cell cells.Cell<fracData>
+
+    fn Clone(self) Frac { Frac { base = self.base.Clone() cell = self.cell.Clone() } }
+
+    fn Same(self, other Frac) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Num(self) Row { cells.Read(self.cell, fn(data fracData) Row { data.num.Clone() }) }
+
+    fn SetNum(self, value Row) void { self.cell.Edit(fn(&data fracData) void capture(value) { data.num = value.Clone() }) }
+
+    fn Den(self) Row { cells.Read(self.cell, fn(data fracData) Row { data.den.Clone() }) }
+
+    fn SetDen(self, value Row) void { self.cell.Edit(fn(&data fracData) void capture(value) { data.den = value.Clone() }) }
+
+    fn Line(self) bool { cells.Read(self.cell, fn(data fracData) bool { data.line }) }
+
+    fn SetLine(self, value bool) void { self.cell.Edit(fn(&data fracData) void capture(value) { data.line = value }) }
+
+    fn Thickness(self) f64 { cells.Read(self.cell, fn(data fracData) f64 { data.thickness }) }
+
+    fn SetThickness(self, value f64) void { self.cell.Edit(fn(&data fracData) void capture(value) { data.thickness = value }) }
+
+    fn Display(self) i32 { cells.Read(self.cell, fn(data fracData) i32 { data.display }) }
+
+    fn SetDisplay(self, value i32) void { self.cell.Edit(fn(&data fracData) void capture(value) { data.display = value }) }
+
+    fn Bevelled(self) bool { cells.Read(self.cell, fn(data fracData) bool { data.bevelled }) }
+
+    fn SetBevelled(self, value bool) void { self.cell.Edit(fn(&data fracData) void capture(value) { data.bevelled = value }) }
+
+    fn Continued(self) bool { cells.Read(self.cell, fn(data fracData) bool { data.continued }) }
+
+    fn SetContinued(self, value bool) void { self.cell.Edit(fn(&data fracData) void capture(value) { data.continued = value }) }
+
+    fn Slots(self) cells.List<Row> {
+        const items = cells.Handles<Row>()
+        items.Add(self.Num())
+        items.Add(self.Den())
+        return items.Clone()
+    }
+
+    fn Copy(self) FormulaNode {
+        const f = NewFrac(self.Num().CopyRow(), self.Den().CopyRow())
+        f.SetLine(self.Line())
+        f.SetThickness(self.Thickness())
+        f.SetDisplay(self.Display())
+        f.SetBevelled(self.Bevelled())
+        f.SetContinued(self.Continued())
+        return f.base.Clone()
+    }
+
+    fn Equals(self, other FormulaNode) bool {
+        const o = other.AsFrac()
+        return !o.IsNull() && o.Line() == self.Line() && o.Display() == self.Display() && o.Bevelled() == self.Bevelled() && o.Continued() == self.Continued() && self.base.ownEquals(other)
+    }
+}
+
+fn NoFrac() Frac { Frac { base = NoFormulaNode() cell = cells.NullCell<fracData>() } }
+
+fn fracFields() fracData {
+
+    fracData {
+        num = NoRow()
+        den = NoRow()
+        line = true
+        thickness = -1.0
+        display = -1
+        bevelled = false
+        continued = false
+    }
+}
+
+fn freshFrac() Frac {
+    const cell0 = cells.NewCell(fracFields())
+    Frac { base = FormulaNode { cell = cells.NewCell(formulaNodeFields()) sort = .Frac(cell0.Clone()) } cell = cell0 }
+}
+
+fn NewFrac(num Row, den Row) Frac {
+    const made = freshFrac()
+    const found = num.Clone()
+    made.SetNum(made.base.Adopt(found.Clone() if !found.IsNull() else NewRow()))
+    const found2 = den.Clone()
+    made.SetDen(made.base.Adopt(found2.Clone() if !found2.IsNull() else NewRow()))
+    made
+}
+
+struct radicalData {
+    body Row
+    index Row
+}
+
+struct Radical implements cells.Handle<Radical> {
+    base FormulaNode
+    cell cells.Cell<radicalData>
+
+    fn Clone(self) Radical { Radical { base = self.base.Clone() cell = self.cell.Clone() } }
+
+    fn Same(self, other Radical) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Body(self) Row { cells.Read(self.cell, fn(data radicalData) Row { data.body.Clone() }) }
+
+    fn SetBody(self, value Row) void { self.cell.Edit(fn(&data radicalData) void capture(value) { data.body = value.Clone() }) }
+
+    fn Index(self) Row { cells.Read(self.cell, fn(data radicalData) Row { data.index.Clone() }) }
+
+    fn SetIndex(self, value Row) void { self.cell.Edit(fn(&data radicalData) void capture(value) { data.index = value.Clone() }) }
+
+    fn Slots(self) cells.List<Row> {
+        if !self.Index().IsNull() {
+            const items = cells.Handles<Row>()
+            items.Add(self.Index())
+            items.Add(self.Body())
+            return items.Clone()
+        }
+        const items = cells.Handles<Row>()
+        items.Add(self.Body())
+        return items.Clone()
+    }
+
+    fn ApplyIndex(self, r Row) void {
+        self.SetIndex(self.base.Adopt(r))
+    }
+
+    fn Copy(self) FormulaNode {
+        return NewRadical(self.Body().CopyRow(), self.Index().CopyRow() if !self.Index().IsNull() else NoRow()).base.Clone()
+    }
+}
+
+fn NoRadical() Radical { Radical { base = NoFormulaNode() cell = cells.NullCell<radicalData>() } }
+
+fn radicalFields() radicalData {
+
+    radicalData {
+        body = NoRow()
+        index = NoRow()
+    }
+}
+
+fn freshRadical() Radical {
+    const cell0 = cells.NewCell(radicalFields())
+    Radical { base = FormulaNode { cell = cells.NewCell(formulaNodeFields()) sort = .Radical(cell0.Clone()) } cell = cell0 }
+}
+
+fn NewRadical(body Row, index Row) Radical {
+    const made = freshRadical()
+    const found = body.Clone()
+    made.SetBody(made.base.Adopt(found.Clone() if !found.IsNull() else NewRow()))
+    made.SetIndex(made.base.Adopt(index))
+    made
+}
+
+struct scriptsData {
+    sub Row
+    sup Row
+    pre bool
+}
+
+struct Scripts implements cells.Handle<Scripts> {
+    base FormulaNode
+    cell cells.Cell<scriptsData>
+
+    fn Clone(self) Scripts { Scripts { base = self.base.Clone() cell = self.cell.Clone() } }
+
+    fn Same(self, other Scripts) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Sub(self) Row { cells.Read(self.cell, fn(data scriptsData) Row { data.sub.Clone() }) }
+
+    fn SetSub(self, value Row) void { self.cell.Edit(fn(&data scriptsData) void capture(value) { data.sub = value.Clone() }) }
+
+    fn Sup(self) Row { cells.Read(self.cell, fn(data scriptsData) Row { data.sup.Clone() }) }
+
+    fn SetSup(self, value Row) void { self.cell.Edit(fn(&data scriptsData) void capture(value) { data.sup = value.Clone() }) }
+
+    fn Pre(self) bool { cells.Read(self.cell, fn(data scriptsData) bool { data.pre }) }
+
+    fn SetPre(self, value bool) void { self.cell.Edit(fn(&data scriptsData) void capture(value) { data.pre = value }) }
+
+    fn Slots(self) cells.List<Row> {
+        var r = cells.Handles<Row>()
+        if !self.Sub().IsNull() {
+            r.Add(self.Sub())
+        }
+        if !self.Sup().IsNull() {
+            r.Add(self.Sup())
+        }
+        return r.Copy()
+    }
+
+    fn ApplySub(self, r Row) void {
+        self.SetSub(self.base.Adopt(r))
+    }
+
+    fn ApplySup(self, r Row) void {
+        self.SetSup(self.base.Adopt(r))
+    }
+
+    fn Copy(self) FormulaNode {
+        const s = NewScripts(self.Sub().CopyRow() if !self.Sub().IsNull() else NoRow(), self.Sup().CopyRow() if !self.Sup().IsNull() else NoRow())
+        s.SetPre(self.Pre())
+        return s.base.Clone()
+    }
+
+    fn Equals(self, other FormulaNode) bool {
+        const o = other.AsScripts()
+        if o.IsNull() || o.Pre() != self.Pre() return false
+        if o.Sub().IsNull() != self.Sub().IsNull() || o.Sup().IsNull() != self.Sup().IsNull() return false
+        return self.base.ownEquals(other)
+    }
+}
+
+fn NoScripts() Scripts { Scripts { base = NoFormulaNode() cell = cells.NullCell<scriptsData>() } }
+
+fn scriptsFields() scriptsData {
+
+    scriptsData {
+        sub = NoRow()
+        sup = NoRow()
+        pre = false
+    }
+}
+
+fn freshScripts() Scripts {
+    const cell0 = cells.NewCell(scriptsFields())
+    Scripts { base = FormulaNode { cell = cells.NewCell(formulaNodeFields()) sort = .Scripts(cell0.Clone()) } cell = cell0 }
+}
+
+fn NewScripts(sub Row, sup Row) Scripts {
+    const made = freshScripts()
+    made.SetSub(made.base.Adopt(sub))
+    made.SetSup(made.base.Adopt(sup))
+    made
+}
+
+struct underOverData {
+    body Row
+    under Row
+    over Row
+    accentUnder bool
+    accentOver bool
+}
+
+struct UnderOver implements cells.Handle<UnderOver> {
+    base FormulaNode
+    cell cells.Cell<underOverData>
+
+    fn Clone(self) UnderOver { UnderOver { base = self.base.Clone() cell = self.cell.Clone() } }
+
+    fn Same(self, other UnderOver) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Body(self) Row { cells.Read(self.cell, fn(data underOverData) Row { data.body.Clone() }) }
+
+    fn SetBody(self, value Row) void { self.cell.Edit(fn(&data underOverData) void capture(value) { data.body = value.Clone() }) }
+
+    fn Under(self) Row { cells.Read(self.cell, fn(data underOverData) Row { data.under.Clone() }) }
+
+    fn SetUnder(self, value Row) void { self.cell.Edit(fn(&data underOverData) void capture(value) { data.under = value.Clone() }) }
+
+    fn Over(self) Row { cells.Read(self.cell, fn(data underOverData) Row { data.over.Clone() }) }
+
+    fn SetOver(self, value Row) void { self.cell.Edit(fn(&data underOverData) void capture(value) { data.over = value.Clone() }) }
+
+    fn AccentUnder(self) bool { cells.Read(self.cell, fn(data underOverData) bool { data.accentUnder }) }
+
+    fn SetAccentUnder(self, value bool) void { self.cell.Edit(fn(&data underOverData) void capture(value) { data.accentUnder = value }) }
+
+    fn AccentOver(self) bool { cells.Read(self.cell, fn(data underOverData) bool { data.accentOver }) }
+
+    fn SetAccentOver(self, value bool) void { self.cell.Edit(fn(&data underOverData) void capture(value) { data.accentOver = value }) }
+
+    fn Slots(self) cells.List<Row> {
+        var r = cells.Handles<Row>()
+        if !self.Over().IsNull() {
+            r.Add(self.Over())
+        }
+        r.Add(self.Body())
+        if !self.Under().IsNull() {
+            r.Add(self.Under())
+        }
+        return r.Copy()
+    }
+
+    fn Copy(self) FormulaNode {
+        const u = NewUnderOver(self.Body().CopyRow(), self.Under().CopyRow() if !self.Under().IsNull() else NoRow(), self.Over().CopyRow() if !self.Over().IsNull() else NoRow())
+        u.SetAccentUnder(self.AccentUnder())
+        u.SetAccentOver(self.AccentOver())
+        return u.base.Clone()
+    }
+
+    fn Equals(self, other FormulaNode) bool {
+        const o = other.AsUnderOver()
+        if o.IsNull() || o.Under().IsNull() != self.Under().IsNull() || o.Over().IsNull() != self.Over().IsNull() return false
+        return self.base.ownEquals(other)
+    }
+}
+
+fn NoUnderOver() UnderOver { UnderOver { base = NoFormulaNode() cell = cells.NullCell<underOverData>() } }
+
+fn underOverFields() underOverData {
+
+    underOverData {
+        body = NoRow()
+        under = NoRow()
+        over = NoRow()
+        accentUnder = false
+        accentOver = false
+    }
+}
+
+fn freshUnderOver() UnderOver {
+    const cell0 = cells.NewCell(underOverFields())
+    UnderOver { base = FormulaNode { cell = cells.NewCell(formulaNodeFields()) sort = .UnderOver(cell0.Clone()) } cell = cell0 }
+}
+
+fn NewUnderOver(body Row, under Row, over Row) UnderOver {
+    const made = freshUnderOver()
+    const found = body.Clone()
+    made.SetBody(made.base.Adopt(found.Clone() if !found.IsNull() else NewRow()))
+    made.SetUnder(made.base.Adopt(under))
+    made.SetOver(made.base.Adopt(over))
+    made
+}
+
+struct accentData {
+    body Row
+    mark String
+    under bool
+    stretchy bool
+}
+
+struct Accent implements cells.Handle<Accent> {
+    base FormulaNode
+    cell cells.Cell<accentData>
+
+    fn Clone(self) Accent { Accent { base = self.base.Clone() cell = self.cell.Clone() } }
+
+    fn Same(self, other Accent) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Body(self) Row { cells.Read(self.cell, fn(data accentData) Row { data.body.Clone() }) }
+
+    fn SetBody(self, value Row) void { self.cell.Edit(fn(&data accentData) void capture(value) { data.body = value.Clone() }) }
+
+    fn Mark(self) String { cells.Read(self.cell, fn(data accentData) String { strings.Copy(data.mark) }) }
+
+    fn SetMark(self, value String) void { self.cell.Edit(fn(&data accentData) void capture(value) { data.mark = strings.Copy(value) }) }
+
+    fn Under(self) bool { cells.Read(self.cell, fn(data accentData) bool { data.under }) }
+
+    fn SetUnder(self, value bool) void { self.cell.Edit(fn(&data accentData) void capture(value) { data.under = value }) }
+
+    fn Stretchy(self) bool { cells.Read(self.cell, fn(data accentData) bool { data.stretchy }) }
+
+    fn SetStretchy(self, value bool) void { self.cell.Edit(fn(&data accentData) void capture(value) { data.stretchy = value }) }
+
+    fn Slots(self) cells.List<Row> {
+        const items = cells.Handles<Row>()
+        items.Add(self.Body())
+        return items.Clone()
+    }
+
+    fn IsBrace(self) bool {
+        return self.Mark() == "⏞" || self.Mark() == "⏟" || self.Mark() == "⏜" || self.Mark() == "⏝" || self.Mark() == "⎴" || self.Mark() == "⎵"
+    }
+
+    fn IsLine(self) bool {
+        return self.Mark() == "‾" || self.Mark() == "¯" || self.Mark() == "_" || self.Mark() == "̲"
+    }
+
+    fn Copy(self) FormulaNode {
+        return NewAccent(self.Mark(), self.Body().CopyRow(), self.Stretchy(), self.Under()).base.Clone()
+    }
+
+    fn Equals(self, other FormulaNode) bool {
+        const o = other.AsAccent()
+        return !o.IsNull() && o.Mark() == self.Mark() && o.Under() == self.Under() && o.Stretchy() == self.Stretchy() && self.base.ownEquals(other)
+    }
+}
+
+fn NoAccent() Accent { Accent { base = NoFormulaNode() cell = cells.NullCell<accentData>() } }
+
+fn accentFields() accentData {
+
+    accentData {
+        body = NoRow()
+        mark = ""
+        under = false
+        stretchy = false
+    }
+}
+
+fn freshAccent() Accent {
+    const cell0 = cells.NewCell(accentFields())
+    Accent { base = FormulaNode { cell = cells.NewCell(formulaNodeFields()) sort = .Accent(cell0.Clone()) } cell = cell0 }
+}
+
+fn NewAccent(mark String, body Row, stretchy bool, under bool) Accent {
+    const made = freshAccent()
+    made.SetMark(strings.Copy(mark))
+    const found = body.Clone()
+    made.SetBody(made.base.Adopt(found.Clone() if !found.IsNull() else NewRow()))
+    made.SetStretchy(stretchy)
+    made.SetUnder(under)
+    made
+}
+
+struct fencedData {
+    open String
+    close String
+    body Row
+}
+
+struct Fenced implements cells.Handle<Fenced> {
+    base FormulaNode
+    cell cells.Cell<fencedData>
+
+    fn Clone(self) Fenced { Fenced { base = self.base.Clone() cell = self.cell.Clone() } }
+
+    fn Same(self, other Fenced) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Open(self) String { cells.Read(self.cell, fn(data fencedData) String { strings.Copy(data.open) }) }
+
+    fn SetOpen(self, value String) void { self.cell.Edit(fn(&data fencedData) void capture(value) { data.open = strings.Copy(value) }) }
+
+    fn Close(self) String { cells.Read(self.cell, fn(data fencedData) String { strings.Copy(data.close) }) }
+
+    fn SetClose(self, value String) void { self.cell.Edit(fn(&data fencedData) void capture(value) { data.close = strings.Copy(value) }) }
+
+    fn Body(self) Row { cells.Read(self.cell, fn(data fencedData) Row { data.body.Clone() }) }
+
+    fn SetBody(self, value Row) void { self.cell.Edit(fn(&data fencedData) void capture(value) { data.body = value.Clone() }) }
+
+    fn Slots(self) cells.List<Row> {
+        const items = cells.Handles<Row>()
+        items.Add(self.Body())
+        return items.Clone()
+    }
+
+    fn Copy(self) FormulaNode {
+        return NewFenced(self.Open(), self.Close(), self.Body().CopyRow()).base.Clone()
+    }
+
+    fn Equals(self, other FormulaNode) bool {
+        const o = other.AsFenced()
+        return !o.IsNull() && o.Open() == self.Open() && o.Close() == self.Close() && self.base.ownEquals(other)
+    }
+}
+
+fn NoFenced() Fenced { Fenced { base = NoFormulaNode() cell = cells.NullCell<fencedData>() } }
+
+fn fencedFields() fencedData {
+
+    fencedData {
+        open = ""
+        close = ""
+        body = NoRow()
+    }
+}
+
+fn freshFenced() Fenced {
+    const cell0 = cells.NewCell(fencedFields())
+    Fenced { base = FormulaNode { cell = cells.NewCell(formulaNodeFields()) sort = .Fenced(cell0.Clone()) } cell = cell0 }
+}
+
+fn NewFenced(open String, close String, body Row) Fenced {
+    const made = freshFenced()
+    made.SetOpen(strings.Copy(open))
+    made.SetClose(strings.Copy(close))
+    const found = body.Clone()
+    made.SetBody(made.base.Adopt(found.Clone() if !found.IsNull() else NewRow()))
+    made
+}
+
+struct tableData {
+    kind TableKind
+    rows cells.List<cells.List<Row>>
+    columns String
+    columnLines String
+    tags cells.List<Option<String>>
+    notag cells.List<bool>
+    names cells.List<Option<String>>
+    columnGap f64
+    rowGap f64
+}
+
+struct Table implements cells.Handle<Table> {
+    base FormulaNode
+    cell cells.Cell<tableData>
+
+    fn Clone(self) Table { Table { base = self.base.Clone() cell = self.cell.Clone() } }
+
+    fn Same(self, other Table) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Kind(self) TableKind { cells.Read(self.cell, fn(data tableData) TableKind { data.kind }) }
+
+    fn SetKind(self, value TableKind) void { self.cell.Edit(fn(&data tableData) void capture(value) { data.kind = value }) }
+
+    fn Rows(self) cells.List<cells.List<Row>> { cells.Read(self.cell, fn(data tableData) cells.List<cells.List<Row>> { data.rows.Clone() }) }
+
+    fn SetRows(self, value cells.List<cells.List<Row>>) void { self.cell.Edit(fn(&data tableData) void capture(value) { data.rows = value.Clone() }) }
+
+    fn Columns(self) String { cells.Read(self.cell, fn(data tableData) String { strings.Copy(data.columns) }) }
+
+    fn SetColumns(self, value String) void { self.cell.Edit(fn(&data tableData) void capture(value) { data.columns = strings.Copy(value) }) }
+
+    fn ColumnLines(self) String { cells.Read(self.cell, fn(data tableData) String { strings.Copy(data.columnLines) }) }
+
+    fn SetColumnLines(self, value String) void { self.cell.Edit(fn(&data tableData) void capture(value) { data.columnLines = strings.Copy(value) }) }
+
+    fn Tags(self) cells.List<Option<String>> { cells.Read(self.cell, fn(data tableData) cells.List<Option<String>> { data.tags.Clone() }) }
+
+    fn SetTags(self, value cells.List<Option<String>>) void { self.cell.Edit(fn(&data tableData) void capture(value) { data.tags = value.Clone() }) }
+
+    fn Notag(self) cells.List<bool> { cells.Read(self.cell, fn(data tableData) cells.List<bool> { data.notag.Clone() }) }
+
+    fn SetNotag(self, value cells.List<bool>) void { self.cell.Edit(fn(&data tableData) void capture(value) { data.notag = value.Clone() }) }
+
+    fn Names(self) cells.List<Option<String>> { cells.Read(self.cell, fn(data tableData) cells.List<Option<String>> { data.names.Clone() }) }
+
+    fn SetNames(self, value cells.List<Option<String>>) void { self.cell.Edit(fn(&data tableData) void capture(value) { data.names = value.Clone() }) }
+
+    fn ColumnGap(self) f64 { cells.Read(self.cell, fn(data tableData) f64 { data.columnGap }) }
+
+    fn SetColumnGap(self, value f64) void { self.cell.Edit(fn(&data tableData) void capture(value) { data.columnGap = value }) }
+
+    fn RowGap(self) f64 { cells.Read(self.cell, fn(data tableData) f64 { data.rowGap }) }
+
+    fn SetRowGap(self, value f64) void { self.cell.Edit(fn(&data tableData) void capture(value) { data.rowGap = value }) }
+
+    fn RowCount(self) i32 {
+        return self.Rows().Size()
+    }
+
+    fn ColumnCount(self) i32 {
+        var n = 0
+        for r in self.Rows().Items() {
+            n = numeric.MaxInt(n, r.Size())
+        }
+        return n
+    }
+
+    fn AddRowCells(self, cellsValue cells.List<Row>, tag Option<String>, noTag bool, name Option<String>) void {
+        for c in cellsValue.Items() {
+            c.base.SetParent(self.base.Clone())
+        }
+        self.Rows().Add(cellsValue.Clone())
+        self.Tags().Add(cells.CopyOption(tag))
+        self.Notag().Add(noTag)
+        self.Names().Add(cells.CopyOption(name))
+    }
+
+    fn InsertRow(self, at i32, ncols i32) void {
+        const row = cells.Handles<Row>()
+        for c in range(0, ncols, 1) {
+            row.Add(self.base.Adopt(NewRow()))
+        }
+        self.Rows().Insert(at, row.Clone())
+        self.Tags().Insert(at, .None)
+        self.Notag().Insert(at, false)
+        self.Names().Insert(at, .None)
+    }
+
+    fn RemoveRow(self, at i32) void {
+        discard self.Rows().RemoveAt(at)
+        discard self.Tags().RemoveAt(at)
+        discard self.Notag().RemoveAt(at)
+        discard self.Names().RemoveAt(at)
+    }
+
+    fn InsertColumn(self, at i32) void {
+        for row in self.Rows().Items() {
+            row.Insert(numeric.MinInt(at, row.Size()), self.base.Adopt(NewRow()))
+        }
+    }
+
+    fn RemoveColumn(self, at i32) void {
+        for row in self.Rows().Items() {
+            if at < row.Size() {
+                discard row.RemoveAt(at)
+            }
+        }
+    }
+
+    fn Normalize(self) void {
+        const n = self.ColumnCount()
+        for row in self.Rows().Items() {
+            while row.Size() < n {
+                row.Add(self.base.Adopt(NewRow()))
+            }
+        }
+    }
+
+    fn Cell(self, r i32, c i32) Row {
+        if r < 0 || r >= self.Rows().Size() || c < 0 || c >= self.Rows().At(r).Size() return NoRow()
+        return self.Rows().At(r).At(c)
+    }
+
+    fn Locate(self, cell Row, &r i32, &c i32) bool {
+        r = 0
+        while r < self.Rows().Size() {
+            c = 0
+            while c < self.Rows().At(r).Size() {
+                if self.Rows().At(r).At(c).Same(cell) return true
+                c += 1
+            }
+            r += 1
+        }
+        r = -1
+        c = -1
+        return false
+    }
+
+    fn ColumnAlign(self, c i32) u8 {
+        if self.Kind() == TableKind.Align {
+            return 114 if c % 2 == 0 else 108
+        }
+        if self.Kind() == TableKind.Cases return 108
+        if cells.Length(self.Columns()) > 0 {
+            if c < cells.Length(self.Columns()) return cells.ByteAt(self.Columns(), c)
+            return cells.ByteAt(self.Columns(), cells.Length(self.Columns()) - 1)
+        }
+        return 99
+    }
+
+    fn Slots(self) cells.List<Row> {
+        var r = cells.Handles<Row>()
+        for row in self.Rows().Items() {
+            for c in row.Items() {
+                r.Add(c.Clone())
+            }
+        }
+        return r.Copy()
+    }
+
+    fn Copy(self) FormulaNode {
+        const t = NewTable(self.Kind())
+        t.SetColumns(self.Columns())
+        t.SetColumnLines(self.ColumnLines())
+        t.SetColumnGap(self.ColumnGap())
+        t.SetRowGap(self.RowGap())
+        var i = 0
+        while i < self.Rows().Size() {
+            const row = cells.Handles<Row>()
+            for c in self.Rows().At(i).Items() {
+                row.Add(c.CopyRow())
+            }
+            t.AddRowCells(row, self.Tags().At(i), self.Notag().At(i), self.Names().At(i))
+            i += 1
+        }
+        return t.base.Clone()
+    }
+
+    fn Equals(self, other FormulaNode) bool {
+        const o = other.AsTable()
+        if o.IsNull() || o.Kind() != self.Kind() || o.Rows().Size() != self.Rows().Size() || o.Columns() != self.Columns() return false
+        var i = 0
+        while i < self.Rows().Size() {
+            if o.Rows().At(i).Size() != self.Rows().At(i).Size() || !cells.SameOption(o.Tags().At(i), self.Tags().At(i)) || o.Notag().At(i) != self.Notag().At(i) return false
+            var c = 0
+            while c < self.Rows().At(i).Size() {
+                if !self.Rows().At(i).At(c).Equals(o.Rows().At(i).At(c).base) return false
+                c += 1
+            }
+            i += 1
+        }
+        return true
+    }
+}
+
+fn NoTable() Table { Table { base = NoFormulaNode() cell = cells.NullCell<tableData>() } }
+
+fn tableFields() tableData {
+
+    tableData {
+        kind = TableKind.Matrix
+        rows = cells.Handles<cells.List<Row>>()
+        columns = ""
+        columnLines = ""
+        tags = cells.NewList<Option<String>>(fn(value Option<String>) Option<String> { cells.CopyOption(value) }, cells.SameOption)
+        notag = cells.Flags()
+        names = cells.NewList<Option<String>>(fn(value Option<String>) Option<String> { cells.CopyOption(value) }, cells.SameOption)
+        columnGap = -1.0
+        rowGap = -1.0
+    }
+}
+
+fn freshTable() Table {
+    const cell0 = cells.NewCell(tableFields())
+    Table { base = FormulaNode { cell = cells.NewCell(formulaNodeFields()) sort = .Table(cell0.Clone()) } cell = cell0 }
+}
+
+fn NewTable(kind TableKind) Table {
+    const made = freshTable()
+    made.SetKind(kind)
+    made
+}
+
+fn NewTableSized(kind TableKind, nrows i32, ncols i32) Table {
+    const made = freshTable()
+    made.SetKind(kind)
+    for r in range(0, nrows, 1) {
+        const row = cells.Handles<Row>()
+        for c in range(0, ncols, 1) {
+            row.Add(made.base.Adopt(NewRow()))
+        }
+        made.AddRowCells(row, .None, false, .None)
+    }
+    made
+}
+
+struct styleData {
+    body Row
+    display i32
+    scriptLevel i32
+    color Option<String>
+    background Option<String>
+    scale f64
+}
+
+struct Style implements cells.Handle<Style> {
+    base FormulaNode
+    cell cells.Cell<styleData>
+
+    fn Clone(self) Style { Style { base = self.base.Clone() cell = self.cell.Clone() } }
+
+    fn Same(self, other Style) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Body(self) Row { cells.Read(self.cell, fn(data styleData) Row { data.body.Clone() }) }
+
+    fn SetBody(self, value Row) void { self.cell.Edit(fn(&data styleData) void capture(value) { data.body = value.Clone() }) }
+
+    fn Display(self) i32 { cells.Read(self.cell, fn(data styleData) i32 { data.display }) }
+
+    fn SetDisplay(self, value i32) void { self.cell.Edit(fn(&data styleData) void capture(value) { data.display = value }) }
+
+    fn ScriptLevel(self) i32 { cells.Read(self.cell, fn(data styleData) i32 { data.scriptLevel }) }
+
+    fn SetScriptLevel(self, value i32) void { self.cell.Edit(fn(&data styleData) void capture(value) { data.scriptLevel = value }) }
+
+    fn Color(self) Option<String> { cells.Read(self.cell, fn(data styleData) Option<String> { cells.CopyOption(data.color) }) }
+
+    fn SetColor(self, value Option<String>) void { self.cell.Edit(fn(&data styleData) void capture(value) { data.color = cells.CopyOption(value) }) }
+
+    fn Background(self) Option<String> { cells.Read(self.cell, fn(data styleData) Option<String> { cells.CopyOption(data.background) }) }
+
+    fn SetBackground(self, value Option<String>) void { self.cell.Edit(fn(&data styleData) void capture(value) { data.background = cells.CopyOption(value) }) }
+
+    fn Scale(self) f64 { cells.Read(self.cell, fn(data styleData) f64 { data.scale }) }
+
+    fn SetScale(self, value f64) void { self.cell.Edit(fn(&data styleData) void capture(value) { data.scale = value }) }
+
+    fn Slots(self) cells.List<Row> {
+        const items = cells.Handles<Row>()
+        items.Add(self.Body())
+        return items.Clone()
+    }
+
+    fn Copy(self) FormulaNode {
+        const s = NewStyle(self.Body().CopyRow())
+        s.SetDisplay(self.Display())
+        s.SetScriptLevel(self.ScriptLevel())
+        s.SetColor(self.Color())
+        s.SetBackground(self.Background())
+        s.SetScale(self.Scale())
+        return s.base.Clone()
+    }
+
+    fn Equals(self, other FormulaNode) bool {
+        const o = other.AsStyle()
+        return !o.IsNull() && o.Display() == self.Display() && o.ScriptLevel() == self.ScriptLevel() && cells.SameOption(o.Color(), self.Color()) && cells.SameOption(o.Background(), self.Background()) && numeric.Abs(o.Scale() - self.Scale()) < 1e-6 && self.base.ownEquals(other)
+    }
+}
+
+fn NoStyle() Style { Style { base = NoFormulaNode() cell = cells.NullCell<styleData>() } }
+
+fn styleFields() styleData {
+
+    styleData {
+        body = NoRow()
+        display = -1
+        scriptLevel = -1
+        color = .None
+        background = .None
+        scale = 1.0
+    }
+}
+
+fn freshStyle() Style {
+    const cell0 = cells.NewCell(styleFields())
+    Style { base = FormulaNode { cell = cells.NewCell(formulaNodeFields()) sort = .Style(cell0.Clone()) } cell = cell0 }
+}
+
+fn NewStyle(body Row) Style {
+    const made = freshStyle()
+    const found = body.Clone()
+    made.SetBody(made.base.Adopt(found.Clone() if !found.IsNull() else NewRow()))
+    made
+}
+
+struct encloseData {
+    body Row
+    notation String
+}
+
+struct Enclose implements cells.Handle<Enclose> {
+    base FormulaNode
+    cell cells.Cell<encloseData>
+
+    fn Clone(self) Enclose { Enclose { base = self.base.Clone() cell = self.cell.Clone() } }
+
+    fn Same(self, other Enclose) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Body(self) Row { cells.Read(self.cell, fn(data encloseData) Row { data.body.Clone() }) }
+
+    fn SetBody(self, value Row) void { self.cell.Edit(fn(&data encloseData) void capture(value) { data.body = value.Clone() }) }
+
+    fn Notation(self) String { cells.Read(self.cell, fn(data encloseData) String { strings.Copy(data.notation) }) }
+
+    fn SetNotation(self, value String) void { self.cell.Edit(fn(&data encloseData) void capture(value) { data.notation = strings.Copy(value) }) }
+
+    fn Slots(self) cells.List<Row> {
+        const items = cells.Handles<Row>()
+        items.Add(self.Body())
+        return items.Clone()
+    }
+
+    fn Copy(self) FormulaNode {
+        return NewEnclose(self.Notation(), self.Body().CopyRow()).base.Clone()
+    }
+
+    fn Equals(self, other FormulaNode) bool {
+        const o = other.AsEnclose()
+        return !o.IsNull() && o.Notation() == self.Notation() && self.base.ownEquals(other)
+    }
+}
+
+fn NoEnclose() Enclose { Enclose { base = NoFormulaNode() cell = cells.NullCell<encloseData>() } }
+
+fn encloseFields() encloseData {
+
+    encloseData {
+        body = NoRow()
+        notation = ""
+    }
+}
+
+fn freshEnclose() Enclose {
+    const cell0 = cells.NewCell(encloseFields())
+    Enclose { base = FormulaNode { cell = cells.NewCell(formulaNodeFields()) sort = .Enclose(cell0.Clone()) } cell = cell0 }
+}
+
+fn NewEnclose(notation String, body Row) Enclose {
+    const made = freshEnclose()
+    made.SetNotation(strings.Copy(notation))
+    const found = body.Clone()
+    made.SetBody(made.base.Adopt(found.Clone() if !found.IsNull() else NewRow()))
+    made
+}
+
+struct phantomData {
+    body Row
+    keepWidth bool
+    keepHeight bool
+}
+
+struct Phantom implements cells.Handle<Phantom> {
+    base FormulaNode
+    cell cells.Cell<phantomData>
+
+    fn Clone(self) Phantom { Phantom { base = self.base.Clone() cell = self.cell.Clone() } }
+
+    fn Same(self, other Phantom) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Body(self) Row { cells.Read(self.cell, fn(data phantomData) Row { data.body.Clone() }) }
+
+    fn SetBody(self, value Row) void { self.cell.Edit(fn(&data phantomData) void capture(value) { data.body = value.Clone() }) }
+
+    fn KeepWidth(self) bool { cells.Read(self.cell, fn(data phantomData) bool { data.keepWidth }) }
+
+    fn SetKeepWidth(self, value bool) void { self.cell.Edit(fn(&data phantomData) void capture(value) { data.keepWidth = value }) }
+
+    fn KeepHeight(self) bool { cells.Read(self.cell, fn(data phantomData) bool { data.keepHeight }) }
+
+    fn SetKeepHeight(self, value bool) void { self.cell.Edit(fn(&data phantomData) void capture(value) { data.keepHeight = value }) }
+
+    fn Slots(self) cells.List<Row> {
+        const items = cells.Handles<Row>()
+        items.Add(self.Body())
+        return items.Clone()
+    }
+
+    fn Copy(self) FormulaNode {
+        const p = NewPhantom(self.Body().CopyRow())
+        p.SetKeepWidth(self.KeepWidth())
+        p.SetKeepHeight(self.KeepHeight())
+        return p.base.Clone()
+    }
+
+    fn Equals(self, other FormulaNode) bool {
+        const o = other.AsPhantom()
+        return !o.IsNull() && o.KeepWidth() == self.KeepWidth() && o.KeepHeight() == self.KeepHeight() && self.base.ownEquals(other)
+    }
+}
+
+fn NoPhantom() Phantom { Phantom { base = NoFormulaNode() cell = cells.NullCell<phantomData>() } }
+
+fn phantomFields() phantomData {
+
+    phantomData {
+        body = NoRow()
+        keepWidth = true
+        keepHeight = true
+    }
+}
+
+fn freshPhantom() Phantom {
+    const cell0 = cells.NewCell(phantomFields())
+    Phantom { base = FormulaNode { cell = cells.NewCell(formulaNodeFields()) sort = .Phantom(cell0.Clone()) } cell = cell0 }
+}
+
+fn NewPhantom(body Row) Phantom {
+    const made = freshPhantom()
+    const found = body.Clone()
+    made.SetBody(made.base.Adopt(found.Clone() if !found.IsNull() else NewRow()))
+    made
+}
+
+struct refData {
+    name String
+    paren bool
+}
+
+struct Ref implements cells.Handle<Ref> {
+    base FormulaNode
+    cell cells.Cell<refData>
+
+    fn Clone(self) Ref { Ref { base = self.base.Clone() cell = self.cell.Clone() } }
+
+    fn Same(self, other Ref) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Name(self) String { cells.Read(self.cell, fn(data refData) String { strings.Copy(data.name) }) }
+
+    fn SetName(self, value String) void { self.cell.Edit(fn(&data refData) void capture(value) { data.name = strings.Copy(value) }) }
+
+    fn Paren(self) bool { cells.Read(self.cell, fn(data refData) bool { data.paren }) }
+
+    fn SetParen(self, value bool) void { self.cell.Edit(fn(&data refData) void capture(value) { data.paren = value }) }
+
+    fn Copy(self) FormulaNode {
+        return NewRef(self.Name(), self.Paren()).base.Clone()
+    }
+
+    fn Equals(self, other FormulaNode) bool {
+        const o = other.AsRef()
+        return !o.IsNull() && o.Name() == self.Name() && o.Paren() == self.Paren()
+    }
+}
+
+fn NoRef() Ref { Ref { base = NoFormulaNode() cell = cells.NullCell<refData>() } }
+
+fn refFields() refData {
+
+    refData {
+        name = ""
+        paren = false
+    }
+}
+
+fn freshRef() Ref {
+    const cell0 = cells.NewCell(refFields())
+    Ref { base = FormulaNode { cell = cells.NewCell(formulaNodeFields()) sort = .Ref(cell0.Clone()) } cell = cell0 }
+}
+
+fn NewRef(name String, paren bool) Ref {
+    const made = freshRef()
+    made.SetName(strings.Copy(name))
+    made.SetParen(paren)
+    made
+}
+
+struct groupData {
+    body Row
+}
+
+struct Group implements cells.Handle<Group> {
+    base FormulaNode
+    cell cells.Cell<groupData>
+
+    fn Clone(self) Group { Group { base = self.base.Clone() cell = self.cell.Clone() } }
+
+    fn Same(self, other Group) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Body(self) Row { cells.Read(self.cell, fn(data groupData) Row { data.body.Clone() }) }
+
+    fn SetBody(self, value Row) void { self.cell.Edit(fn(&data groupData) void capture(value) { data.body = value.Clone() }) }
+
+    fn Slots(self) cells.List<Row> {
+        const items = cells.Handles<Row>()
+        items.Add(self.Body())
+        return items.Clone()
+    }
+
+    fn Copy(self) FormulaNode {
+        return NewGroup(self.Body().CopyRow()).base.Clone()
+    }
+}
+
+fn NoGroup() Group { Group { base = NoFormulaNode() cell = cells.NullCell<groupData>() } }
+
+fn groupFields() groupData {
+
+    groupData {
+        body = NoRow()
+    }
+}
+
+fn freshGroup() Group {
+    const cell0 = cells.NewCell(groupFields())
+    Group { base = FormulaNode { cell = cells.NewCell(formulaNodeFields()) sort = .Group(cell0.Clone()) } cell = cell0 }
+}
+
+fn NewGroup(body Row) Group {
+    const made = freshGroup()
+    const found = body.Clone()
+    made.SetBody(made.base.Adopt(found.Clone() if !found.IsNull() else NewRow()))
+    made
+}

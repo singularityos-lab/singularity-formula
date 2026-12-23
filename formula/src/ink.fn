@@ -1,0 +1,284 @@
+package formula
+
+import sinty.cells
+import sinty.numeric
+
+struct InkPoint {
+    X f64
+    Y f64
+
+}
+
+fn ZeroInkPoint() InkPoint {
+    InkPoint { X = 0.0 Y = 0.0 }
+}
+
+fn valueInkPoint(from Option<InkPoint>) InkPoint {
+    match from {
+        Some(held): held
+        None: panic("no value")
+    }
+}
+
+fn NewInkPoint(x f64, y f64) InkPoint {
+    var made = ZeroInkPoint()
+    made.X = x
+    made.Y = y
+    made
+}
+
+struct inkStrokeData {
+    points cells.List<InkPoint>
+}
+
+struct InkStroke implements cells.Handle<InkStroke> {
+    cell cells.Cell<inkStrokeData>
+
+    fn Clone(self) InkStroke { InkStroke { cell = self.cell.Clone() } }
+
+    fn Same(self, other InkStroke) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Points(self) cells.List<InkPoint> { cells.Read(self.cell, fn(data inkStrokeData) cells.List<InkPoint> { data.points.Clone() }) }
+
+    fn SetPoints(self, value cells.List<InkPoint>) void { self.cell.Edit(fn(&data inkStrokeData) void capture(value) { data.points = value.Clone() }) }
+
+    fn Add(self, x f64, y f64) void {
+        self.Points().Add(NewInkPoint(x, y))
+    }
+
+    fn Bounds(self, &x0 f64, &y0 f64, &x1 f64, &y1 f64) void {
+        x0 = numeric.MaxReal()
+        y0 = numeric.MaxReal()
+        x1 = -numeric.MaxReal()
+        y1 = -numeric.MaxReal()
+        for p in self.Points().Items() {
+            x0 = numeric.Min(x0, p.X)
+            y0 = numeric.Min(y0, p.Y)
+            x1 = numeric.Max(x1, p.X)
+            y1 = numeric.Max(y1, p.Y)
+        }
+    }
+
+    fn Length(self) f64 {
+        var l = 0.0
+        for i in range(1, self.Points().Size(), 1) {
+            l += numeric.Hypot(self.Points().At(i).X - self.Points().At(i - 1).X, self.Points().At(i).Y - self.Points().At(i - 1).Y)
+        }
+        return l
+    }
+
+    fn Translated(self, dx f64, dy f64, scale f64) InkStroke {
+        const s = NewInkStroke()
+        for p in self.Points().Items() {
+            s.Add(p.X * scale + dx, p.Y * scale + dy)
+        }
+        return s
+    }
+}
+
+fn NoInkStroke() InkStroke { InkStroke { cell = cells.NullCell<inkStrokeData>() } }
+
+fn inkStrokeFields() inkStrokeData {
+
+    inkStrokeData {
+        points = cells.NewList<InkPoint>(fn(value InkPoint) InkPoint { value }, fn(left InkPoint, right InkPoint) bool { false })
+    }
+}
+
+fn freshInkStroke() InkStroke {
+
+    InkStroke { cell = cells.NewCell(inkStrokeFields()) }
+}
+
+fn NewInkStroke() InkStroke {
+    const made = freshInkStroke()
+    made
+}
+
+struct inkBoxData {
+    x0 f64
+    y0 f64
+    x1 f64
+    y1 f64
+}
+
+struct InkBox implements cells.Handle<InkBox> {
+    cell cells.Cell<inkBoxData>
+
+    fn Clone(self) InkBox { InkBox { cell = self.cell.Clone() } }
+
+    fn Same(self, other InkBox) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn X0(self) f64 { cells.Read(self.cell, fn(data inkBoxData) f64 { data.x0 }) }
+
+    fn SetX0(self, value f64) void { self.cell.Edit(fn(&data inkBoxData) void capture(value) { data.x0 = value }) }
+
+    fn Y0(self) f64 { cells.Read(self.cell, fn(data inkBoxData) f64 { data.y0 }) }
+
+    fn SetY0(self, value f64) void { self.cell.Edit(fn(&data inkBoxData) void capture(value) { data.y0 = value }) }
+
+    fn X1(self) f64 { cells.Read(self.cell, fn(data inkBoxData) f64 { data.x1 }) }
+
+    fn SetX1(self, value f64) void { self.cell.Edit(fn(&data inkBoxData) void capture(value) { data.x1 = value }) }
+
+    fn Y1(self) f64 { cells.Read(self.cell, fn(data inkBoxData) f64 { data.y1 }) }
+
+    fn SetY1(self, value f64) void { self.cell.Edit(fn(&data inkBoxData) void capture(value) { data.y1 = value }) }
+
+    fn Width(self) f64 {
+        return self.X1() - self.X0()
+    }
+
+    fn Height(self) f64 {
+        return self.Y1() - self.Y0()
+    }
+
+    fn Cx(self) f64 {
+        return (self.X0() + self.X1()) / 2.0
+    }
+
+    fn Cy(self) f64 {
+        return (self.Y0() + self.Y1()) / 2.0
+    }
+
+    fn Include(self, s InkStroke) void {
+        var a = 0.0
+        var b = 0.0
+        var c = 0.0
+        var d = 0.0
+        s.Bounds(&a, &b, &c, &d)
+        self.SetX0(numeric.Min(self.X0(), a))
+        self.SetY0(numeric.Min(self.Y0(), b))
+        self.SetX1(numeric.Max(self.X1(), c))
+        self.SetY1(numeric.Max(self.Y1(), d))
+    }
+
+    fn IncludeBox(self, o InkBox) void {
+        self.SetX0(numeric.Min(self.X0(), o.X0()))
+        self.SetY0(numeric.Min(self.Y0(), o.Y0()))
+        self.SetX1(numeric.Max(self.X1(), o.X1()))
+        self.SetY1(numeric.Max(self.Y1(), o.Y1()))
+    }
+
+    fn ContainsPoint(self, x f64, y f64, pad f64) bool {
+        return x >= self.X0() - pad && x <= self.X1() + pad && y >= self.Y0() - pad && y <= self.Y1() + pad
+    }
+}
+
+fn NoInkBox() InkBox { InkBox { cell = cells.NullCell<inkBoxData>() } }
+
+fn inkBoxFields() inkBoxData {
+
+    inkBoxData {
+        x0 = numeric.MaxReal()
+        y0 = numeric.MaxReal()
+        x1 = -numeric.MaxReal()
+        y1 = -numeric.MaxReal()
+    }
+}
+
+fn freshInkBox() InkBox {
+
+    InkBox { cell = cells.NewCell(inkBoxFields()) }
+}
+
+fn NewInkBox() InkBox {
+    const made = freshInkBox()
+    made
+}
+
+struct inkDrawingData {
+    strokes cells.List<InkStroke>
+    changedEvent cells.Signal<bool>
+}
+
+struct InkDrawing implements cells.Handle<InkDrawing> {
+    cell cells.Cell<inkDrawingData>
+
+    fn Clone(self) InkDrawing { InkDrawing { cell = self.cell.Clone() } }
+
+    fn Same(self, other InkDrawing) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Strokes(self) cells.List<InkStroke> { cells.Read(self.cell, fn(data inkDrawingData) cells.List<InkStroke> { data.strokes.Clone() }) }
+
+    fn SetStrokes(self, value cells.List<InkStroke>) void { self.cell.Edit(fn(&data inkDrawingData) void capture(value) { data.strokes = value.Clone() }) }
+
+    fn OnChanged(self, $handler fn() void) u64 { cells.Read(self.cell, fn(data inkDrawingData) cells.Signal<bool> { data.changedEvent.Clone() }).Connect(fn(_value bool) void capture($handler) { handler() }) }
+
+    fn EmitChanged(self) void { cells.Read(self.cell, fn(data inkDrawingData) cells.Signal<bool> { data.changedEvent.Clone() }).Emit(true) }
+
+    fn ForgetChanged(self, id u64) void { cells.Read(self.cell, fn(data inkDrawingData) cells.Signal<bool> { data.changedEvent.Clone() }).Disconnect(id) }
+
+    fn DisconnectHandler(self, id u64) void {
+        cells.Read(self.cell, fn(data inkDrawingData) cells.Signal<bool> { data.changedEvent.Clone() }).Disconnect(id)
+    }
+
+    fn IsEmpty(self) bool {
+        return self.Strokes().Size() == 0
+    }
+
+    fn Add(self, s InkStroke) void {
+        self.Strokes().Add(s.Clone())
+        self.EmitChanged()
+    }
+
+    fn Clear(self) void {
+        self.Strokes().Clear()
+        self.EmitChanged()
+    }
+
+    fn EraseAt(self, x f64, y f64, radius f64) bool {
+        var removed = false
+        for i in range(self.Strokes().Size() - 1, 0 - 1, -1) {
+            for p in self.Strokes().At(i).Points().Items() {
+                if numeric.Hypot(p.X - x, p.Y - y) <= radius {
+                    discard self.Strokes().RemoveAt(i)
+                    removed = true
+                    break
+                }
+            }
+        }
+        if removed {
+            self.EmitChanged()
+        }
+        return removed
+    }
+
+    fn Undo(self) void {
+        if self.Strokes().Size() == 0 return
+        discard self.Strokes().RemoveAt(self.Strokes().Size() - 1)
+        self.EmitChanged()
+    }
+}
+
+fn NoInkDrawing() InkDrawing { InkDrawing { cell = cells.NullCell<inkDrawingData>() } }
+
+fn inkDrawingFields() inkDrawingData {
+
+    inkDrawingData {
+        strokes = cells.Handles<InkStroke>()
+        changedEvent = cells.NewSignal<bool>()
+    }
+}
+
+fn freshInkDrawing() InkDrawing {
+
+    InkDrawing { cell = cells.NewCell(inkDrawingFields()) }
+}
+
+fn NewInkDrawing() InkDrawing {
+    const made = freshInkDrawing()
+    made
+}

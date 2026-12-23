@@ -1,0 +1,64 @@
+package formula
+
+import sinty.cells
+import sinty.values
+import sinty.zip as archive
+import std.text as strings
+
+/// Reads the entries of a zip file.
+struct ZipReader {
+    archive cells.Cell<archive.Reader>
+
+    fn Clone(self) ZipReader { ZipReader { archive = self.archive.Clone() } }
+
+    fn Has(self, name String) bool { cells.Read<archive.Reader, bool>(self.archive, fn(held archive.Reader) bool capture(name) { held.Has(name) }) }
+
+    /// Reads a text entry, whatever the case of its name; nothing when there is none.
+    fn ReadText(self, name String) Result<Option<String>, values.Fault> {
+        var found Option<String> = .None
+        var failure = ""
+        self.archive.With(fn(held archive.Reader) void capture(name, &found, &failure) {
+            match held.ReadText(name) {
+                Ok(value): { found = value }
+                Err(problem): { failure = strings.Copy(problem.Message) }
+            }
+        })
+        if failure != "" return .Err(zipFault(failure))
+        .Ok(found)
+    }
+}
+
+/// Writes a zip file with fixed dates.
+struct ZipWriter {
+    archive cells.Cell<archive.Writer>
+
+    fn AddText(self, name String, content String, compress bool) Result<bool, values.Fault> {
+        var failure = ""
+        self.archive.Edit(fn(&held archive.Writer) void capture(name, content, compress, &failure) {
+            match held.AddText(name, content, compress) {
+                Ok: {}
+                Err(problem): { failure = strings.Copy(problem.Message) }
+            }
+        })
+        if failure != "" return .Err(zipFault(failure))
+        .Ok(true)
+    }
+
+    fn Finish(self) values.Octets {
+        const made = values.NewOctets(0)
+        self.archive.Edit(fn(&held archive.Writer) void capture(made) {
+            const data = held.Finish().ToBytes() else { return }
+            made.AddAll(values.OctetsOfBytes(data))
+        })
+        made
+    }
+}
+
+fn zipFault(message String) values.Fault { values.NewFault("zip-error-quark.format", message) }
+
+fn NewZipReader(data values.Octets) Result<ZipReader, values.Fault> {
+    const held = archive.ReaderOf(data.ToBytes()) else problem { return .Err(zipFault(problem.Message)) }
+    .Ok(ZipReader { archive = cells.NewCell($held) })
+}
+
+fn NewZipWriter() ZipWriter { ZipWriter { archive = cells.NewCell(archive.NewWriter()) } }

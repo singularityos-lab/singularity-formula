@@ -1,0 +1,298 @@
+package formula
+
+import sinty.cells
+import sinty.equations
+import sinty.numeric
+import sinty.values
+import std.format
+import std.text as strings
+
+fn featuresDocOf(latex String) FormulaDoc {
+    var failure Option<values.Fault> = .None
+    while true {
+        const got = FormulaDocParseLinear(latex, LinearSyntax.Latex) else fault {
+            failure = .Some(fault)
+            break
+        }
+        return got.Clone()
+    }
+    match failure {
+        Some(raised): {
+            if raised.Matches("Singularity.Apps.Formula.ParseError") {
+                const e = raised.Clone()
+                Check(false, "parse " + latex + ": " + e.Message)
+                return NewFormulaDoc()
+            } else {
+            }
+        }
+        None: {}
+    }
+    panic("not reached")
+}
+
+fn featuresTestLeftScripts() void {
+    const d = featuresDocOf("{}_{6}^{14}C")
+    Check(d.Root().Size() == 2 && d.Root().Get(0).IsScripts() && d.Root().Get(0).AsScripts().Pre(), "empty group with scripts before a base is a left script")
+    CheckEq(d.ToLatex(), "{}_{6}^{14}C", "left scripts written back")
+    const p = featuresDocOf("\\prescript{14}{6}{C}")
+    Check(p.Root().Size() == 2 && p.Root().Get(0).AsScripts().Pre(), "prescript command")
+    CheckEq(p.ToLatex(), "{}_{6}^{14}C", "prescript normalized")
+    const um = d.ToUnicodemath()
+    var failure Option<values.Fault> = .None
+    while true {
+        const got = FormulaDocParseLinear(um, LinearSyntax.Unicodemath) else fault {
+            failure = .Some(fault)
+            break
+        }
+        const back = got.Clone()
+        Check(back.Root().Size() == 2 && back.Root().Get(0).IsScripts() && back.Root().Get(0).AsScripts().Pre(), "left scripts survive UnicodeMath: " + um)
+        break
+    }
+    match failure {
+        Some(raised): {
+            if raised.Matches("Singularity.Apps.Formula.ParseError") {
+                const e = raised.Clone()
+                Check(false, "UnicodeMath left scripts: " + e.Message)
+            } else {
+            }
+        }
+        None: {}
+    }
+    const mml = d.ToMathml(false, false, .None, "application/x-tex")
+    Check(strings.Contains(mml, "<mmultiscripts>") && strings.Contains(mml, "<mprescripts/>"), "left scripts in MathML")
+    const tail = featuresDocOf("x={}^{2}")
+    Check(!(tail.Root().Get(tail.Root().Size() - 1).IsScripts() && tail.Root().Get(tail.Root().Size() - 1).AsScripts().Pre()), "trailing empty base stays a normal script")
+    const ed = NewEditor(NewFormulaDoc())
+    ed.InsertPrescripts()
+    ed.TypeText("6")
+    Check(ed.Row().base.Parent().IsScripts() && ed.Row().base.Parent().AsScripts().Pre(), "editor inserts left scripts")
+}
+
+fn featuresTestEnclose() void {
+    const d = featuresDocOf("\\enclose{top,bottom,verticalstrike}{x}")
+    const e = d.Root().Get(0).AsEnclose()
+    Check(!e.IsNull() && e.Notation() == "top bottom verticalstrike", "enclose notation parsed")
+    const font = MathFontGetDefault(.None)
+    const engine = NewLayoutEngine(font, 20.0)
+    const box = engine.Layout(d.Root(), true)
+    var rules = 0
+    for c in box.Children().Items() {
+        for it in c.Box().Items().Items() {
+            if it.Kind() == ItemKind.Rule {
+                rules += 1
+            }
+        }
+    }
+    Check(rules == 3, "two borders and one vertical strike drawn, got " + format.I32(rules))
+    const ed = NewEditor(featuresDocOf("\\boxed{y}"))
+    const enc = ed.Doc().Root().Get(0).AsEnclose()
+    ed.SetCaret(enc.Body(), 1, false)
+    ed.ToggleEncloseNote("top")
+    CheckEq(ed.Doc().Root().Get(0).AsEnclose().Notation(), "bottom left right", "hiding the top border")
+    ed.ToggleEncloseNote("top")
+    CheckEq(ed.Doc().Root().Get(0).AsEnclose().Notation(), "box", "showing it again restores the box")
+    ed.ToggleEncloseNote("horizontalstrike")
+    Check(EditorHasNote(ed.Doc().Root().Get(0).AsEnclose(), "horizontalstrike"), "adding a strike")
+}
+
+fn featuresTestLineBreaking() void {
+    const d = featuresDocOf("a+b+c+d+e+f+g+h+i+j+k+l+m+n+o+p=q+r+s+t+u+v+w")
+    const font = MathFontGetDefault(.None)
+    const engine = NewLayoutEngine(font, 20.0)
+    const wide = DocLayoutBuild(d, engine)
+    Check(wide.Box().LineCount() == 1, "no breaking without a width")
+    const full = wide.Width()
+    d.SetLineWidth(full / 20.0 / 3.0)
+    const engine2 = NewLayoutEngine(font, 20.0)
+    const narrow = DocLayoutBuild(d, engine2)
+    Check(narrow.Box().LineCount() >= 3, "long equation broken into lines, got " + format.I32(narrow.Box().LineCount()))
+    Check(narrow.Width() <= full / 2.0, "broken equation is narrower")
+    Check(narrow.Ascent() + narrow.Descent() > wide.Ascent() + wide.Descent(), "broken equation is taller")
+    Check(narrow.Box().CaretYs().Size() == d.Root().Size() + 1, "every caret has a line")
+    d.SetWrapRight(true)
+    const engine3 = NewLayoutEngine(font, 20.0)
+    const right = DocLayoutBuild(d, engine3)
+    Check(right.Box().LineCount() >= 3, "right aligned wrapping")
+    d.SetJustification(equations.Justification.Left)
+    const mml = d.ToMathml(false, false, .None, "application/x-tex")
+    Check(strings.Contains(mml, "data-justification=\"left\""), "justification stored in MathML")
+    var failure Option<values.Fault> = .None
+    while true {
+        const got = FormulaDocParseAny(mml) else fault {
+            failure = .Some(fault)
+            break
+        }
+        const back = got.Clone()
+        Check(back.Justification() == equations.Justification.Left, "justification read back")
+        break
+    }
+    match failure {
+        Some(raised): {
+            if raised.Matches("Singularity.Apps.Formula.ParseError") {
+                const e = raised.Clone()
+                Check(false, e.Message)
+            } else {
+            }
+        }
+        None: {}
+    }
+}
+
+fn featuresTestNumbering() void {
+    const d = featuresDocOf("\\begin{aligned}a&=b\\label{first}\\\\c&=d\\label{second}\\\\e&=\\eqref{first}+\\ref{second}\\end{aligned}")
+    d.SetNumbered(true)
+    const t = d.LinesTable()
+    Check(!t.IsNull() && cells.IsText(t.Names().At(0), "first") && cells.IsText(t.Names().At(1), "second"), "labels stored on lines")
+    const refs = d.References()
+    CheckEq(cells.Or(refs.Get("first"), ""), "1", "first reference")
+    CheckEq(cells.Or(refs.Get("second"), ""), "2", "second reference")
+    Check(strings.Contains(d.ToLatex(), "\\label{first}") && strings.Contains(d.ToLatex(), "\\eqref{first}"), "labels and references in LaTeX: " + d.ToLatex())
+    d.SetNumberStyle(equations.NumberStyle.Brackets)
+    d.SetFirstNumber(5)
+    const mml = d.ToMathml(false, false, .None, "application/x-tex")
+    Check(strings.Contains(mml, "[5]") && strings.Contains(mml, "data-ref=\"first\"") && strings.Contains(mml, ">[5]</mtext>"), "numbers and references in MathML: " + mml)
+    var failure Option<values.Fault> = .None
+    while true {
+        const got = FormulaDocParseAny(mml) else fault {
+            failure = .Some(fault)
+            break
+        }
+        const back = got.Clone()
+        Check(back.Numbered() && back.FirstNumber() == 5 && back.NumberStyle() == equations.NumberStyle.Brackets, "numbering options read back")
+        const bt = back.LinesTable()
+        Check(!bt.IsNull() && cells.IsText(bt.Names().At(0), "first"), "line names read back")
+        const labs = back.Labels()
+        CheckEq(cells.Or(labs.At(1), ""), "6", "numbers continue from the first number")
+        break
+    }
+    match failure {
+        Some(raised): {
+            if raised.Matches("Singularity.Apps.Formula.ParseError") {
+                const e = raised.Clone()
+                Check(false, e.Message)
+            } else {
+            }
+        }
+        None: {}
+    }
+    const font = MathFontGetDefault(.None)
+    const dl = DocLayoutBuild(d, NewLayoutEngine(font, 20.0))
+    Check(dl.Labels().Size() == 3 && !dl.Labels().At(0).IsNull(), "numbers laid out")
+    CheckEq(d.UniqueLabel(), "eq1", "fresh label name")
+}
+
+fn featuresTestAutocorrect() void {
+    const path = values.JoinPath([values.TemporaryDirectory(), "formula-ac-" + format.U32(values.RandomUint()) + ".json"])
+    const ac = equations.NewAutoCorrect(path)
+    ac.SetEntry("\\RR", "ℝ")
+    ac.SetEntry("\\qf", "x=(-b±√(b^2-4ac))/2a")
+    ac.AddFunction("Tr")
+    SetSymbolsAutocorrect(ac.Clone())
+    const ed = NewEditor(NewFormulaDoc())
+    ed.TypeText("\\RR ")
+    Check(ed.Doc().Root().Size() == 1 && ed.Doc().Root().Get(0).AsToken().Text() == "ℝ", "custom autocorrect entry")
+    ed.TypeText("\\degree ")
+    Check(ed.Doc().Root().Size() == 2 && ed.Doc().Root().Get(1).AsToken().Text() == "°", "Word default entry without a built-in command")
+    const ed2 = NewEditor(NewFormulaDoc())
+    ed2.TypeText("a<=b")
+    CheckEq(ed2.Doc().ToLatex(), "a\\leq b", "operator autocorrect")
+    ac.RemoveEntry("<=")
+    const ed3 = NewEditor(NewFormulaDoc())
+    ed3.TypeText("a<=b")
+    CheckEq(ed3.Doc().ToLatex(), "a<=b", "removed operator entry is not applied")
+    const ed4 = NewEditor(NewFormulaDoc())
+    ed4.TypeText("\\qf ")
+    Check(strings.Contains(ed4.Doc().ToLatex(), "\\frac"), "multi-character replacement is parsed: " + ed4.Doc().ToLatex())
+    Check(SymbolsIsFunction("Tr") && SymbolsIsFunction("sin"), "user recognized function")
+    const ed5 = NewEditor(NewFormulaDoc())
+    ed5.TypeText("Tr")
+    Check(ed5.Doc().Root().Size() == 1 && ed5.Doc().Root().Get(0).AsToken().Text() == "Tr", "typed user function merges into one name")
+    ac.RemoveFunction("sin")
+    Check(!SymbolsIsFunction("sin"), "removed function is no longer recognized")
+    SetSymbolsAutocorrect(equations.AutoCorrect { Path = "" Enabled = false ReplaceOutsideMath = false })
+    discard values.RemoveFile(path)
+}
+
+fn featuresTestLinear() void {
+    const ed = NewEditor(featuresDocOf("\\frac{a}{b}+c"))
+    ed.SetCaret(ed.Doc().Root(), 0, false)
+    ed.SetAnchor(0)
+    ed.SetCaret(ed.Doc().Root(), 1, true)
+    ed.ToggleLinear(LinearSyntax.Unicodemath)
+    Check(ed.Doc().Root().Get(0).IsToken() && ed.Doc().Root().Get(0).AsToken().Linear(), "selection shown in linear form")
+    Check(!ed.Doc().Root().Get(ed.Doc().Root().Size() - 1).AsToken().Linear(), "the rest stays professional")
+    ed.ToggleLinear(LinearSyntax.Unicodemath)
+    Check(ed.Doc().Root().Get(0).IsFrac(), "back to professional: " + ed.Doc().ToLatex())
+    CheckEq(ed.Doc().ToLatex(), "\\frac{a}{b}+c", "round trip through linear form")
+    const all = NewEditor(featuresDocOf("\\sqrt{x}"))
+    all.ToggleLinear(LinearSyntax.Latex)
+    CheckEq(all.Doc().ToLatex(), "\\text{\\textbackslash{}sqrt\\{x\\}}", "whole equation to linear LaTeX")
+    all.ToggleLinear(LinearSyntax.Latex)
+    Check(all.Doc().Root().Get(0).IsRadical(), "whole equation back to professional")
+}
+
+fn featuresTestMatrixAlignment() void {
+    const ed = NewEditor(featuresDocOf("\\begin{pmatrix}a&b\\\\c&d\\end{pmatrix}"))
+    const t = ed.Doc().Root().Get(0).AsTable()
+    ed.SetCaret(t.Cell(0, 1), 1, false)
+    Check(ed.TableAlignColumn(114), "column alignment changed")
+    CheckEq(t.Columns(), "cr", "second column right aligned")
+    ed.TableSetSpacing(2.0, 0.5)
+    const latex = ed.Doc().ToLatex()
+    Check(strings.StartsWith(latex, "\\left( \\begin{array}{cr}"), "aligned matrix written as an array: " + latex)
+    const mml = ed.Doc().ToMathml(false, false, .None, "application/x-tex")
+    Check(strings.Contains(mml, "columnalign=\"center right\"") && strings.Contains(mml, "columnspacing=\"2em\"") && strings.Contains(mml, "rowspacing=\"0.5em\""), "alignment and spacing in MathML: " + mml)
+    var failure Option<values.Fault> = .None
+    while true {
+        const got = FormulaDocParseAny(mml) else fault {
+            failure = .Some(fault)
+            break
+        }
+        const back = got.Clone()
+        const bt = back.Root().Get(0).AsTable()
+        Check(!bt.IsNull() && bt.ColumnGap() == 2.0 && bt.RowGap() == 0.5 && bt.Columns() == "cr", "alignment and spacing read back")
+        const omml = WordFormatOmmlOf(back, false)
+        Check(strings.Contains(omml, "<m:cGp m:val=\"440\"/>") && strings.Contains(omml, "<m:mcJc m:val=\"right\"/>"), "alignment and spacing in OMML: " + omml)
+        const got2 = WordFormatDocFromOmml(omml) else fault {
+            failure = .Some(fault)
+            break
+        }
+        const ob = got2.Clone()
+        var otb = ob.Root().Get(0).AsTable()
+        if otb.IsNull() && ob.Root().Get(0).IsFenced() {
+            otb = ob.Root().Get(0).AsFenced().Body().Get(0).AsTable()
+        }
+        Check(!otb.IsNull() && numeric.Abs(otb.ColumnGap() - 2.0) < 0.01, "spacing survives OMML")
+        break
+    }
+    match failure {
+        Some(e): {
+            Check(false, e.Message)
+        }
+        None: {}
+    }
+}
+
+fn featuresTestSpeech() void {
+    const d = featuresDocOf("x^{2}+\\frac{1}{2}")
+    const s = equations.DescribeMath(d.ToMathml(false, false, .None, "application/x-tex"))
+    CheckEq(s, "x squared plus 1 over 2", "spoken formula")
+}
+
+fn featuresMain() i32 {
+    SetFailures(0)
+    SetPassed(0)
+    featuresTestLeftScripts()
+    featuresTestEnclose()
+    featuresTestLineBreaking()
+    featuresTestNumbering()
+    featuresTestAutocorrect()
+    featuresTestLinear()
+    featuresTestMatrixAlignment()
+    featuresTestSpeech()
+    return Finish("features")
+}
+
+test "features" {
+    if featuresMain() != 0 { panic("failed checks") }
+}

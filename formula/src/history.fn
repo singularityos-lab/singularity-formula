@@ -1,0 +1,103 @@
+package formula
+
+import sinty.appcore
+import sinty.cells
+import std.text as strings
+
+struct historyData {
+    settings appcore.Settings
+    list cells.List<String>
+    changedEvent cells.Signal<bool>
+}
+
+struct History implements cells.Handle<History> {
+    cell cells.Cell<historyData>
+
+    fn Clone(self) History { History { cell = self.cell.Clone() } }
+
+    fn Same(self, other History) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Settings(self) appcore.Settings { cells.Read(self.cell, fn(data historyData) appcore.Settings { data.settings.Clone() }) }
+
+    fn SetSettings(self, value appcore.Settings) void { self.cell.Edit(fn(&data historyData) void capture(value) { data.settings = value.Clone() }) }
+
+    fn List(self) cells.List<String> { cells.Read(self.cell, fn(data historyData) cells.List<String> { data.list.Clone() }) }
+
+    fn SetList(self, value cells.List<String>) void { self.cell.Edit(fn(&data historyData) void capture(value) { data.list = value.Clone() }) }
+
+    fn OnChanged(self, $handler fn() void) u64 { cells.Read(self.cell, fn(data historyData) cells.Signal<bool> { data.changedEvent.Clone() }).Connect(fn(_value bool) void capture($handler) { handler() }) }
+
+    fn EmitChanged(self) void { cells.Read(self.cell, fn(data historyData) cells.Signal<bool> { data.changedEvent.Clone() }).Emit(true) }
+
+    fn ForgetChanged(self, id u64) void { cells.Read(self.cell, fn(data historyData) cells.Signal<bool> { data.changedEvent.Clone() }).Disconnect(id) }
+
+    fn DisconnectHandler(self, id u64) void {
+        cells.Read(self.cell, fn(data historyData) cells.Signal<bool> { data.changedEvent.Clone() }).Disconnect(id)
+    }
+
+    fn Items(self) cells.List<String> {
+        return self.List()
+    }
+
+    fn Add(self, latex String) void {
+        const t = cells.Strip(latex)
+        if t == "" return
+        discard self.List().Remove(t)
+        self.List().Insert(0, strings.Copy(t))
+        while self.List().Size() > HistoryLimit() {
+            discard self.List().RemoveAt(self.List().Size() - 1)
+        }
+        self.Store()
+    }
+
+    fn Remove(self, latex String) void {
+        if self.List().Remove(latex) {
+            self.Store()
+        }
+    }
+
+    fn Clear(self) void {
+        self.List().Clear()
+        self.Store()
+    }
+
+    fn Store(self) void {
+        if !self.Settings().IsNull() {
+            discard self.Settings().SetStrv("history", self.List().Copy())
+        }
+        self.EmitChanged()
+    }
+}
+
+fn NoHistory() History { History { cell = cells.NullCell<historyData>() } }
+
+fn historyFields() historyData {
+
+    historyData {
+        settings = appcore.NoSettings()
+        list = cells.Texts()
+        changedEvent = cells.NewSignal<bool>()
+    }
+}
+
+fn freshHistory() History {
+
+    History { cell = cells.NewCell(historyFields()) }
+}
+
+fn NewHistory(settings appcore.Settings) History {
+    const made = freshHistory()
+    made.SetSettings(settings.Clone())
+    if !settings.IsNull() {
+        for s in settings.GetStrv("history").Items() {
+            made.List().Add(strings.Copy(s))
+        }
+    }
+    made
+}
+
+fn HistoryLimit() i32 { 40 }

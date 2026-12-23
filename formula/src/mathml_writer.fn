@@ -1,0 +1,748 @@
+package formula
+
+import sinty.cells
+import sinty.equations
+import sinty.numeric
+import sinty.values
+import std.format
+import std.text as strings
+
+struct mathmlWriterData {
+    sb cells.Writer
+    pretty bool
+    level i32
+    prefix String
+}
+
+struct MathmlWriter implements cells.Handle<MathmlWriter> {
+    cell cells.Cell<mathmlWriterData>
+
+    fn Clone(self) MathmlWriter { MathmlWriter { cell = self.cell.Clone() } }
+
+    fn Same(self, other MathmlWriter) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Sb(self) cells.Writer { cells.Read(self.cell, fn(data mathmlWriterData) cells.Writer { data.sb.Clone() }) }
+
+    fn SetSb(self, value cells.Writer) void { self.cell.Edit(fn(&data mathmlWriterData) void capture(value) { data.sb = value.Clone() }) }
+
+    fn Pretty(self) bool { cells.Read(self.cell, fn(data mathmlWriterData) bool { data.pretty }) }
+
+    fn SetPretty(self, value bool) void { self.cell.Edit(fn(&data mathmlWriterData) void capture(value) { data.pretty = value }) }
+
+    fn Level(self) i32 { cells.Read(self.cell, fn(data mathmlWriterData) i32 { data.level }) }
+
+    fn SetLevel(self, value i32) void { self.cell.Edit(fn(&data mathmlWriterData) void capture(value) { data.level = value }) }
+
+    fn Prefix(self) String { cells.Read(self.cell, fn(data mathmlWriterData) String { strings.Copy(data.prefix) }) }
+
+    fn SetPrefix(self, value String) void { self.cell.Edit(fn(&data mathmlWriterData) void capture(value) { data.prefix = strings.Copy(value) }) }
+
+    fn Tagname(self, name String) String {
+        return self.Prefix() + ":" + name if self.Prefix() != "" else strings.Copy(name)
+    }
+
+    fn Indent(self) void {
+        if !self.Pretty() return
+        var i = 0
+        while i < self.Level() {
+            self.Sb().Append("  ")
+            i += 1
+        }
+    }
+
+    fn Nl(self) void {
+        if self.Pretty() {
+            self.Sb().AppendChar(10)
+        }
+    }
+
+    fn Open(self, name String, attrs String) void {
+        self.Indent()
+        self.Sb().Append("<")
+        self.Sb().Append(self.Tagname(name))
+        self.Sb().Append(attrs)
+        self.Sb().Append(">")
+        self.Nl()
+        self.SetLevel(self.Level() + 1)
+    }
+
+    fn Close(self, name String) void {
+        self.SetLevel(self.Level() - 1)
+        self.Indent()
+        self.Sb().Append("</")
+        self.Sb().Append(self.Tagname(name))
+        self.Sb().Append(">")
+        self.Nl()
+    }
+
+    fn Leaf(self, name String, attrs String, text String) void {
+        self.Indent()
+        self.Sb().Append("<")
+        self.Sb().Append(self.Tagname(name))
+        self.Sb().Append(attrs)
+        self.Sb().Append(">")
+        self.Sb().Append(MathmlWriterEscape(text))
+        self.Sb().Append("</")
+        self.Sb().Append(self.Tagname(name))
+        self.Sb().Append(">")
+        self.Nl()
+    }
+
+    fn Empty(self, name String, attrs String) void {
+        self.Indent()
+        self.Sb().Append("<")
+        self.Sb().Append(self.Tagname(name))
+        self.Sb().Append(attrs)
+        self.Sb().Append("/>")
+        self.Nl()
+    }
+
+    fn RowElement(self, r Row, force bool) void {
+        const count = self.Units(r)
+        if count == 1 && !force {
+            self.Items(r)
+            return
+        }
+        if count == 0 {
+            self.Empty("mrow", "")
+            return
+        }
+        self.Open("mrow", "")
+        self.Items(r)
+        self.Close("mrow")
+    }
+
+    fn Units(self, r Row) i32 {
+        var n = 0
+        var i = 0
+        while i < r.Size() {
+            var next = self.RunEnd(r, i)
+            if next == i {
+                next = i + 1
+            }
+            if next < r.Size() && r.Get(next).IsScripts() && !r.Get(next).AsScripts().Pre() {
+                next += 1
+            }
+            if r.Get(i).IsScripts() && r.Get(i).AsScripts().Pre() && next < r.Size() {
+                next += 1
+            }
+            n += 1
+            i = next
+        }
+        return n
+    }
+
+    fn RunEnd(self, r Row, i i32) i32 {
+        const t = r.Get(i).AsToken()
+        if t.IsNull() || t.Kind() != TokenKind.Number && t.Kind() != TokenKind.Text return i + 1
+        var j = i + 1
+        while j < r.Size() && r.Get(j).IsToken() && MathmlWriterMergeable(t, r.Get(j).AsToken()) {
+            j += 1
+        }
+        return j
+    }
+
+    fn Items(self, r Row) void {
+        var i = 0
+        while i < r.Size() {
+            const n = r.Get(i)
+            if n.IsScripts() && n.AsScripts().Pre() {
+                const s = n.AsScripts()
+                self.Open("mmultiscripts", "")
+                var end = i + 1
+                if end < r.Size() {
+                    const e2 = self.RunEnd(r, end)
+                    self.Unit(r, end, e2)
+                    end = e2
+                } else {
+                    self.Empty("mrow", "")
+                }
+                self.Empty("mprescripts", "")
+                self.ScriptSlot(s.Sub())
+                self.ScriptSlot(s.Sup())
+                self.Close("mmultiscripts")
+                i = end
+                continue
+            }
+            const end = self.RunEnd(r, i)
+            if end < r.Size() && r.Get(end).IsScripts() && !r.Get(end).AsScripts().Pre() {
+                self.Scripted(r, i, end, r.Get(end).AsScripts())
+                i = end + 1
+                continue
+            }
+            if n.IsScripts() {
+                self.Scripted(r, i, i, n.AsScripts())
+                i += 1
+                continue
+            }
+            self.Unit(r, i, end)
+            if n.IsToken() && n.AsToken().Kind() == TokenKind.Ident && cells.CharCount(n.AsToken().Text()) > 1 && n.AsToken().ForcedClass() == AtomClass.Op && end < r.Size() && !r.Get(end).IsSpace() {
+                self.Leaf("mo", "", "⁡")
+            }
+            i = end
+        }
+    }
+
+    fn ScriptSlot(self, r Row) void {
+        if r.IsNull() {
+            self.Empty("none", "")
+        } else {
+            self.RowElement(r, false)
+        }
+    }
+
+    fn LimitsBase(self, r Row, from i32, to i32) bool {
+        if to - from != 1 return false
+        const t = r.Get(from).AsToken()
+        if !t.IsNull() {
+            if t.Limits() == 1 return true
+            if t.Limits() == 0 return false
+            if SymbolsHasLimits(t.Text()) return true
+            if t.Kind() == TokenKind.Ident && SymbolsFunctionHasLimits(values.Replaced(t.Text(), " ", "")) return true
+            return false
+        }
+        const a = r.Get(from).AsAccent()
+        return !a.IsNull() && a.IsBrace()
+    }
+
+    fn Scripted(self, r Row, from i32, to i32, s Scripts) void {
+        const lim = self.LimitsBase(r, from, to)
+        var name Option<String> = .None
+        if lim {
+            name = .Some("munderover") if !s.Sub().IsNull() && !s.Sup().IsNull() else .Some("munder" if !s.Sub().IsNull() else "mover")
+        } else {
+            name = .Some("msubsup") if !s.Sub().IsNull() && !s.Sup().IsNull() else .Some("msub" if !s.Sub().IsNull() else "msup")
+        }
+        var attrs = ""
+        const t = r.Get(from).AsToken() if to > from else NoToken()
+        if lim && !t.IsNull() && t.Limits() == 1 && !SymbolsHasLimits(t.Text()) && !SymbolsFunctionHasLimits(values.Replaced(t.Text(), " ", "")) {
+            attrs = ""
+        }
+        self.Open(cells.OrEmpty(name), attrs)
+        if to > from {
+            if to - from == 1 && !t.IsNull() && t.Limits() == 1 && !SymbolsHasLimits(t.Text()) && t.Kind() == TokenKind.Operator {
+                self.Leaf("mo", " movablelimits=\"false\"", t.Text())
+            } else {
+                self.Unit(r, from, to)
+            }
+        } else {
+            self.Empty("mrow", "")
+        }
+        if !s.Sub().IsNull() {
+            self.RowElement(s.Sub(), false)
+        }
+        if !s.Sup().IsNull() {
+            self.RowElement(s.Sup(), false)
+        }
+        self.Close(cells.OrEmpty(name))
+    }
+
+    fn Unit(self, r Row, from i32, to i32) void {
+        const n = r.Get(from)
+        if n.IsToken() && to - from > 1 {
+            const sb2 = cells.NewWriter()
+            for k in range(from, to, 1) {
+                sb2.Append(r.Get(k).AsToken().Text())
+            }
+            const t = n.AsToken()
+            var text = sb2.Text()
+            if t.Kind() == TokenKind.Text {
+                text = values.Replaced(text, " ", " ")
+            }
+            self.Leaf("mn" if t.Kind() == TokenKind.Number else "mtext", MathmlWriterVariantAttr(t), text)
+            return
+        }
+        self.Node(n)
+    }
+
+    fn Token(self, t Token) void {
+        const attrs = MathmlWriterVariantAttr(t)
+        const subject = t.Kind()
+        match subject {
+            Ident: {
+                if t.Error() {
+                    self.Open("merror", "")
+                    self.Leaf("mtext", "", t.Text())
+                    self.Close("merror")
+                    return
+                }
+                if t.ForcedClass() == AtomClass.Bin || t.ForcedClass() == AtomClass.Rel {
+                    self.Leaf("mo", attrs, t.Text())
+                    return
+                }
+                self.Leaf("mi", attrs, t.Text())
+                return
+            }
+            Number: {
+                self.Leaf("mn", attrs, t.Text())
+                return
+            }
+            Text: {
+                self.Leaf("mtext", attrs, values.Replaced(t.Text(), " ", " "))
+                return
+            }
+            _: {
+                const a = cells.NewWriterWith(attrs)
+                if t.MinSize() > 0.0 {
+                    a.Append(" minsize=\"")
+                    a.Append(MathmlWriterEm(t.MinSize()))
+                    a.Append("\" maxsize=\"")
+                    a.Append(MathmlWriterEm(t.MinSize()))
+                    a.Append("\"")
+                    if t.ForcedClass() == AtomClass.Open {
+                        a.Append(" form=\"prefix\"")
+                    } else {
+                        if t.ForcedClass() == AtomClass.Close {
+                            a.Append(" form=\"postfix\"")
+                        }
+                    }
+                } else {
+                    if t.FenceMiddle() {
+                        a.Append(" fence=\"true\" stretchy=\"true\" form=\"infix\"")
+                    } else {
+                        if SymbolsIsFence(t.Text()) {
+                            a.Append(" stretchy=\"false\"")
+                        }
+                    }
+                }
+                if t.Limits() == 0 && SymbolsHasLimits(t.Text()) {
+                    a.Append(" movablelimits=\"false\"")
+                }
+                if t.ForcedClass() == AtomClass.Ord && SymbolsCharClass(t.Text()) != AtomClass.Ord {
+                    a.Append(" lspace=\"0em\" rspace=\"0em\"")
+                }
+                if t.ForcedClass() == AtomClass.Bin && SymbolsCharClass(t.Text()) != AtomClass.Bin {
+                    a.Append(" lspace=\"0.2222em\" rspace=\"0.2222em\"")
+                }
+                if t.ForcedClass() == AtomClass.Rel && SymbolsCharClass(t.Text()) != AtomClass.Rel && t.MinSize() == 0.0 {
+                    a.Append(" lspace=\"0.2778em\" rspace=\"0.2778em\"")
+                }
+                self.Leaf("mo", a.Text(), t.Text())
+                return
+            }
+        }
+    }
+
+    fn Node(self, n FormulaNode) void {
+        if n.IsToken() {
+            self.Token(n.AsToken())
+            return
+        }
+        if n.IsSpace() {
+            self.Empty("mspace", " width=\"" + MathmlWriterEm(n.AsSpace().Width()) + "\"")
+            return
+        }
+        if n.IsFrac() {
+            const f = n.AsFrac()
+            const a = cells.NewWriter()
+            if !f.Line() {
+                a.Append(" linethickness=\"0\"")
+            }
+            if f.Bevelled() {
+                a.Append(" bevelled=\"true\"")
+            }
+            if f.Display() >= 0 {
+                self.Open("mstyle", " displaystyle=\"" + ("true" if f.Display() == 1 else "false") + "\"" + (" scriptlevel=\"0\"" if f.Display() == 0 else ""))
+            }
+            self.Open("mfrac", a.Text())
+            self.RowElement(f.Num(), false)
+            self.RowElement(f.Den(), false)
+            self.Close("mfrac")
+            if f.Display() >= 0 {
+                self.Close("mstyle")
+            }
+            return
+        }
+        if n.IsRadical() {
+            const r = n.AsRadical()
+            if r.Index().IsNull() {
+                self.Open("msqrt", "")
+                self.Items(r.Body())
+                self.Close("msqrt")
+            } else {
+                self.Open("mroot", "")
+                self.RowElement(r.Body(), false)
+                self.RowElement(r.Index(), false)
+                self.Close("mroot")
+            }
+            return
+        }
+        if n.IsScripts() {
+            const s = n.AsScripts()
+            const name = "msubsup" if !s.Sub().IsNull() && !s.Sup().IsNull() else ("msub" if !s.Sub().IsNull() else "msup")
+            self.Open(name, "")
+            self.Empty("mrow", "")
+            if !s.Sub().IsNull() {
+                self.RowElement(s.Sub(), false)
+            }
+            if !s.Sup().IsNull() {
+                self.RowElement(s.Sup(), false)
+            }
+            self.Close(name)
+            return
+        }
+        if n.IsUnderOver() {
+            const u = n.AsUnderOver()
+            const name = "munderover" if !u.Under().IsNull() && !u.Over().IsNull() else ("munder" if !u.Under().IsNull() else "mover")
+            const a = cells.NewWriter()
+            if u.AccentOver() {
+                a.Append(" accent=\"true\"")
+            }
+            if u.AccentUnder() {
+                a.Append(" accentunder=\"true\"")
+            }
+            self.Open(name, a.Text())
+            if u.Body().Size() == 1 && u.Body().Get(0).IsToken() && u.Body().Get(0).AsToken().Kind() == TokenKind.Operator && MathmlWriterIsArrow(u.Body().Get(0).AsToken().Text()) {
+                self.Leaf("mo", " stretchy=\"true\"", u.Body().Get(0).AsToken().Text())
+            } else {
+                self.RowElement(u.Body(), false)
+            }
+            if !u.Under().IsNull() {
+                self.RowElement(u.Under(), false)
+            }
+            if !u.Over().IsNull() {
+                self.RowElement(u.Over(), false)
+            }
+            self.Close(name)
+            return
+        }
+        if n.IsAccent() {
+            const a = n.AsAccent()
+            const name = "munder" if a.Under() else "mover"
+            const accent = !a.IsBrace()
+            self.Open(name, (" accentunder=\"true\"" if a.Under() else " accent=\"true\"") if accent else "")
+            self.RowElement(a.Body(), false)
+            const mark = ("_" if a.Under() else "‾") if a.IsLine() else SymbolsSpacingAccent(a.Mark())
+            self.Leaf("mo", " stretchy=\"true\"" if a.Stretchy() else " stretchy=\"false\"", mark)
+            self.Close(name)
+            return
+        }
+        if n.IsFenced() {
+            const f = n.AsFenced()
+            self.Open("mrow", "")
+            if f.Open() != "" {
+                self.Leaf("mo", " fence=\"true\" form=\"prefix\"", f.Open())
+            }
+            self.Items(f.Body())
+            if f.Close() != "" {
+                self.Leaf("mo", " fence=\"true\" form=\"postfix\"", f.Close())
+            }
+            self.Close("mrow")
+            return
+        }
+        if n.IsTable() {
+            const t = n.AsTable()
+            const o = t.Kind().OpenDelim()
+            const c = t.Kind().CloseDelim()
+            if o != "" || c != "" {
+                self.Open("mrow", "")
+                if o != "" {
+                    self.Leaf("mo", " fence=\"true\" form=\"prefix\"", o)
+                }
+                self.TableElement(t)
+                if c != "" {
+                    self.Leaf("mo", " fence=\"true\" form=\"postfix\"", c)
+                }
+                self.Close("mrow")
+            } else {
+                self.TableElement(t)
+            }
+            return
+        }
+        if n.IsStyle() {
+            const s = n.AsStyle()
+            const a = cells.NewWriter()
+            if s.Display() >= 0 {
+                a.Append(" displaystyle=\"")
+                a.Append("true" if s.Display() == 1 else "false")
+                a.Append("\"")
+            }
+            if s.ScriptLevel() >= 0 {
+                a.Append(" scriptlevel=\"")
+                a.Append(format.I32(s.ScriptLevel()))
+                a.Append("\"")
+            }
+            if !s.Color().IsNone() {
+                a.Append(" mathcolor=\"")
+                a.Append(MathmlWriterEscape(MathmlWriterCssColor(cells.OrEmpty(s.Color()))))
+                a.Append("\"")
+            }
+            if !s.Background().IsNone() {
+                a.Append(" mathbackground=\"")
+                a.Append(MathmlWriterEscape(MathmlWriterCssColor(cells.OrEmpty(s.Background()))))
+                a.Append("\"")
+            }
+            if numeric.Abs(s.Scale() - 1.0) > 1e-6 {
+                a.Append(" mathsize=\"")
+                a.Append(FormatNum(s.Scale() * 100.0))
+                a.Append("%\"")
+            }
+            self.Open("mstyle", a.Text())
+            self.Items(s.Body())
+            self.Close("mstyle")
+            return
+        }
+        if n.IsEnclose() {
+            const e = n.AsEnclose()
+            self.Open("menclose", " notation=\"" + MathmlWriterEscape(e.Notation()) + "\"")
+            self.Items(e.Body())
+            self.Close("menclose")
+            return
+        }
+        if n.IsPhantom() {
+            const p = n.AsPhantom()
+            if !p.KeepHeight() {
+                self.Open("mpadded", " height=\"0\" depth=\"0\"")
+            }
+            if !p.KeepWidth() {
+                self.Open("mpadded", " width=\"0\"")
+            }
+            self.Open("mphantom", "")
+            self.Items(p.Body())
+            self.Close("mphantom")
+            if !p.KeepWidth() {
+                self.Close("mpadded")
+            }
+            if !p.KeepHeight() {
+                self.Close("mpadded")
+            }
+            return
+        }
+        if n.IsGroup() {
+            self.Open("mrow", "")
+            self.Items(n.AsGroup().Body())
+            self.Close("mrow")
+            return
+        }
+        if n.IsRef() {
+            const rf = n.AsRef()
+            const num = MathmlWriterRefs().Get(rf.Name()) if !MathmlWriterRefs().IsNull() && MathmlWriterRefs().Has(rf.Name()) else .Some("?")
+            self.Leaf("mtext", " data-ref=\"" + MathmlWriterEscape(rf.Name()) + "\"" + (" data-paren=\"true\"" if rf.Paren() else ""), cells.OrEmpty(.Some(MathmlWriterWrapLabel(cells.OrEmpty(num))) if rf.Paren() else cells.CopyOption(num)))
+            return
+        }
+    }
+
+    fn TableElement(self, t Table) void {
+        const a = cells.NewWriter()
+        const n = t.ColumnCount()
+        if t.Kind() == TableKind.Align {
+            a.Append(" columnalign=\"")
+            for c in range(0, n, 1) {
+                a.Append(" " if c > 0 else "")
+                a.Append("right" if c % 2 == 0 else "left")
+            }
+            a.Append("\" columnspacing=\"")
+            for c in range(0, n - 1, 1) {
+                a.Append(" " if c > 0 else "")
+                a.Append("0em" if c % 2 == 0 else "2em")
+            }
+            if n <= 1 {
+                a.Append("0em")
+            }
+            a.Append("\" displaystyle=\"true\"")
+        } else {
+            if t.Kind() == TableKind.Gather {
+                a.Append(" displaystyle=\"true\"")
+            } else {
+                if t.Kind() == TableKind.Cases {
+                    a.Append(" columnalign=\"left left\"")
+                } else {
+                    if t.Columns() != "" {
+                        a.Append(" columnalign=\"")
+                        for c in range(0, n, 1) {
+                            const al = t.ColumnAlign(c)
+                            a.Append(" " if c > 0 else "")
+                            a.Append("left" if al == 108 else ("right" if al == 114 else "center"))
+                        }
+                        a.Append("\"")
+                    }
+                }
+            }
+        }
+        if t.Kind() == TableKind.Array && strings.Contains(t.ColumnLines(), "s") {
+            a.Append(" columnlines=\"")
+            for c in range(0, n - 1, 1) {
+                a.Append(" " if c > 0 else "")
+                a.Append("solid" if c < cells.Length(t.ColumnLines()) && cells.ByteAt(t.ColumnLines(), c) == 115 else "none")
+            }
+            a.Append("\"")
+        }
+        if t.Kind() == TableKind.SmallMatrix {
+            a.Append(" displaystyle=\"false\" scriptlevel=\"1\"")
+        }
+        if t.ColumnGap() >= 0.0 {
+            a.Append(" columnspacing=\"")
+            a.Append(MathmlWriterEm(t.ColumnGap()))
+            a.Append("\"")
+        }
+        if t.RowGap() >= 0.0 {
+            a.Append(" rowspacing=\"")
+            a.Append(MathmlWriterEm(t.RowGap()))
+            a.Append("\"")
+        }
+        self.Open("mtable", a.Text())
+        var r = 0
+        while r < t.Rows().Size() {
+            const labeled = !t.Tags().At(r).IsNone()
+            var id = " id=\"" + MathmlWriterEscape(cells.OrEmpty(t.Names().At(r))) + "\"" if !t.Names().At(r).IsNone() else ""
+            if labeled && (!MathmlWriterAutoRows().IsNull() && MathmlWriterAutoRows().Has(r) || MathmlWriterAutoSingle() && t.Rows().Size() == 1 && t.Kind() == TableKind.Gather) {
+                id += " data-auto=\"true\""
+            }
+            self.Open("mlabeledtr" if labeled else "mtr", id)
+            if labeled {
+                self.Open("mtd", "")
+                self.Leaf("mtext", "", MathmlWriterWrapLabel(cells.OrEmpty(t.Tags().At(r))))
+                self.Close("mtd")
+            }
+            for cell in t.Rows().At(r).Items() {
+                self.Open("mtd", "")
+                self.Items(cell)
+                self.Close("mtd")
+            }
+            self.Close("mlabeledtr" if labeled else "mtr")
+            r += 1
+        }
+        self.Close("mtable")
+    }
+}
+
+fn NoMathmlWriter() MathmlWriter { MathmlWriter { cell = cells.NullCell<mathmlWriterData>() } }
+
+fn mathmlWriterFields() mathmlWriterData {
+
+    mathmlWriterData {
+        sb = cells.NewWriter()
+        pretty = false
+        level = 0
+        prefix = ""
+    }
+}
+
+fn freshMathmlWriter() MathmlWriter {
+
+    MathmlWriter { cell = cells.NewCell(mathmlWriterFields()) }
+}
+
+fn NewMathmlWriter() MathmlWriter {
+    const made = freshMathmlWriter()
+    made
+}
+
+fn MathmlWriterNs() String { "http://www.w3.org/1998/Math/MathML" }
+
+@threadlocal
+var mathmlWriterRefsKept cells.Map<String, String> = cells.NullMap<String, String>()
+
+fn MathmlWriterRefs() cells.Map<String, String> { mathmlWriterRefsKept.With(fn(value cells.Map<String, String>) cells.Map<String, String> { value.Clone() }) }
+
+fn SetMathmlWriterRefs(fresh cells.Map<String, String>) void {
+    mathmlWriterRefsKept.Edit(fn(&value cells.Map<String, String>) void capture(fresh) { value = fresh.Clone() })
+}
+
+@threadlocal
+var mathmlWriterAutoRowsKept cells.Set<i32> = cells.NullSet<i32>()
+
+fn MathmlWriterAutoRows() cells.Set<i32> { mathmlWriterAutoRowsKept.With(fn(value cells.Set<i32>) cells.Set<i32> { value.Clone() }) }
+
+fn SetMathmlWriterAutoRows(fresh cells.Set<i32>) void {
+    mathmlWriterAutoRowsKept.Edit(fn(&value cells.Set<i32>) void capture(fresh) { value = fresh.Clone() })
+}
+
+@threadlocal
+var mathmlWriterAutoSingleKept bool = false
+
+fn MathmlWriterAutoSingle() bool { mathmlWriterAutoSingleKept.With(fn(value bool) bool { value }) }
+
+fn SetMathmlWriterAutoSingle(fresh bool) void {
+    mathmlWriterAutoSingleKept.Edit(fn(&value bool) void capture(fresh) { value = fresh })
+}
+
+@threadlocal
+var mathmlWriterNumberStyleKept equations.NumberStyle = equations.NumberStyle.Parens
+
+fn MathmlWriterNumberStyle() equations.NumberStyle { mathmlWriterNumberStyleKept.With(fn(value equations.NumberStyle) equations.NumberStyle { value }) }
+
+fn SetMathmlWriterNumberStyle(fresh equations.NumberStyle) void {
+    mathmlWriterNumberStyleKept.Edit(fn(&value equations.NumberStyle) void capture(fresh) { value = fresh })
+}
+
+fn MathmlWriterWrite(root Row, display bool, latex Option<String>, pretty bool, tag Option<String>, prefix String, encoding String) String {
+    const w = NewMathmlWriter()
+    w.SetPretty(pretty)
+    w.SetPrefix(strings.Copy(prefix))
+    const attrs = " xmlns" + (":" + prefix if prefix != "" else "") + "=\"" + MathmlWriterNs() + "\"" + (" display=\"block\"" if display else "")
+    w.Open("math", attrs)
+    if !latex.IsNone() {
+        w.Open("semantics", "")
+    }
+    if !tag.IsNone() {
+        const t = NewTable(TableKind.Gather)
+        const cellsValue = cells.Handles<Row>()
+        cellsValue.Add(root.Clone())
+        t.AddRowCells(cellsValue, tag, false, .None)
+        w.TableElement(t)
+        for c in cellsValue.Items() {
+            c.base.SetParent(NoFormulaNode())
+        }
+    } else {
+        w.RowElement(root, !latex.IsNone())
+    }
+    if !latex.IsNone() {
+        w.Leaf("annotation", " encoding=\"" + encoding + "\"", cells.OrEmpty(latex))
+        w.Close("semantics")
+    }
+    w.Close("math")
+    return w.Sb().Text()
+}
+
+fn MathmlWriterWrapLabel(label String) String {
+    const subject = MathmlWriterNumberStyle()
+    if subject == equations.NumberStyle.Brackets return "[" + label + "]"
+    if subject == equations.NumberStyle.Plain return strings.Copy(label)
+    return "(" + label + ")"
+}
+
+fn MathmlWriterEscape(s String) String {
+    return cells.EscapeMarkup(s)
+}
+
+fn MathmlWriterEm(v f64) String {
+    return FormatNum(v) + "em"
+}
+
+fn MathmlWriterMergeable(a Token, b Token) bool {
+    if a.Kind() != b.Kind() || a.Variant() != b.Variant() || a.Error() || b.Error() return false
+    return a.Kind() == TokenKind.Number || a.Kind() == TokenKind.Text
+}
+
+fn MathmlWriterVariantAttr(t Token) String {
+    if t.Variant() == MathVariant.Default return ""
+    if t.Kind() == TokenKind.Text && t.Variant() == MathVariant.Normal return ""
+    if t.Kind() == TokenKind.Number && t.Variant() == MathVariant.Normal return ""
+    if t.Kind() == TokenKind.Operator && t.Variant() == MathVariant.Normal return ""
+    if t.Kind() == TokenKind.Ident && cells.CharCount(t.Text()) > 1 && t.Variant() == MathVariant.Normal return ""
+    return " mathvariant=\"" + t.Variant().ToMathml() + "\""
+}
+
+fn MathmlWriterIsArrow(s String) bool {
+    const c = cells.CharAt(s, 0)
+    return c >= 0x2190 && c <= 0x21ff || c >= 0x27f0 && c <= 0x27ff
+}
+
+fn MathmlWriterCssColor(c String) String {
+    if strings.StartsWith(c, "#") return strings.Copy(c)
+    if cells.Length(c) == 6 {
+        var hex = true
+        for i in range(0, 6, 1) {
+            if !values.IsHexDigit(values.UintOfI8(values.SmallOfU8(cells.ByteAt(c, i)))) {
+                hex = false
+            }
+        }
+        if hex return "#" + c
+    }
+    return strings.Copy(c)
+}

@@ -1,0 +1,136 @@
+package formula
+
+import sinty.cells
+import sinty.numeric
+import sinty.values
+import sit
+
+struct formulaPreviewData {
+    doc FormulaDoc
+    size f64
+    placeholders bool
+    layout DocLayout
+    maxWidth f64
+}
+
+struct FormulaPreview implements cells.Handle<FormulaPreview> {
+    native Option<sit.DrawingArea>
+    cell cells.Cell<formulaPreviewData>
+
+    fn Clone(self) FormulaPreview { FormulaPreview { native = self.native cell = self.cell.Clone() } }
+
+    fn Same(self, other FormulaPreview) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn base(self) sit.DrawingArea { values.Must(self.native) }
+
+    fn Doc(self) FormulaDoc { cells.Read(self.cell, fn(data formulaPreviewData) FormulaDoc { data.doc.Clone() }) }
+
+    fn SetDoc(self, value FormulaDoc) void { self.cell.Edit(fn(&data formulaPreviewData) void capture(value) { data.doc = value.Clone() }) }
+
+    fn Size(self) f64 { cells.Read(self.cell, fn(data formulaPreviewData) f64 { data.size }) }
+
+    fn SetSize(self, value f64) void { self.cell.Edit(fn(&data formulaPreviewData) void capture(value) { data.size = value }) }
+
+    fn Placeholders(self) bool { cells.Read(self.cell, fn(data formulaPreviewData) bool { data.placeholders }) }
+
+    fn SetPlaceholders(self, value bool) void { self.cell.Edit(fn(&data formulaPreviewData) void capture(value) { data.placeholders = value }) }
+
+    fn Layout(self) DocLayout { cells.Read(self.cell, fn(data formulaPreviewData) DocLayout { data.layout.Clone() }) }
+
+    fn SetLayout(self, value DocLayout) void { self.cell.Edit(fn(&data formulaPreviewData) void capture(value) { data.layout = value.Clone() }) }
+
+    fn MaxWidth(self) f64 { cells.Read(self.cell, fn(data formulaPreviewData) f64 { data.maxWidth }) }
+
+    fn SetMaxWidth(self, value f64) void { self.cell.Edit(fn(&data formulaPreviewData) void capture(value) { data.maxWidth = value }) }
+
+    fn ApplyDoc(self, d FormulaDoc) void {
+        self.SetDoc(d.Clone())
+        self.Relayout()
+        self.base().QueueDraw()
+    }
+
+    fn ScaleFactor(self) f64 {
+        if self.Layout().IsNull() || self.MaxWidth() <= 0.0 || self.Layout().Width() <= self.MaxWidth() return 1.0
+        return self.MaxWidth() / self.Layout().Width()
+    }
+
+    fn Relayout(self) void {
+        const engine = NewLayoutEngine(FormulaAppMathFont(), self.Size())
+        engine.SetEditing(self.Placeholders())
+        self.SetLayout(DocLayoutBuild(self.Doc(), engine))
+        const s = self.ScaleFactor()
+        self.base().SetContentWidth(values.IntOfF64(numeric.Ceil(self.Layout().Width() * s)) + 4)
+        self.base().SetContentHeight(values.IntOfF64(numeric.Ceil((self.Layout().Ascent() + self.Layout().Descent()) * s)) + 4)
+    }
+
+    fn Draw(self, area sit.DrawingArea, cr sit.Canvas, w i32, h i32) void {
+        if self.Layout().IsNull() return
+        const fg = self.base().GetColor()
+        const r = NewRenderer()
+        r.SetForeground(NewRgba(fg.Red, fg.Green, fg.Blue, fg.Alpha))
+        const s = self.ScaleFactor()
+        const lw = self.Layout().Width() * s
+        const lh = (self.Layout().Ascent() + self.Layout().Descent()) * s
+        cr.Translate((f64.From(w) - lw) / 2.0, (f64.From(h) - lh) / 2.0)
+        cr.Scale(s, s)
+        self.Layout().Draw(cr, r, 0.0, self.Layout().Ascent(), -1.0)
+    }
+}
+
+fn NoFormulaPreview() FormulaPreview { FormulaPreview { native = .None cell = cells.NullCell<formulaPreviewData>() } }
+
+fn formulaPreviewFields() formulaPreviewData {
+
+    formulaPreviewData {
+        doc = NoFormulaDoc()
+        size = 0.0
+        placeholders = false
+        layout = NoDocLayout()
+        maxWidth = 0.0
+    }
+}
+
+fn freshFormulaPreview() FormulaPreview {
+    const base = sit.NewDrawingArea()
+    FormulaPreview { native = .Some(base) cell = cells.NewCell(formulaPreviewFields()) }
+}
+
+fn NewFormulaPreview(doc FormulaDoc, size f64, placeholders bool, maxWidth f64) FormulaPreview {
+    const made = freshFormulaPreview()
+    made.SetDoc(doc.Clone())
+    made.SetSize(size)
+    made.SetPlaceholders(placeholders)
+    made.SetMaxWidth(maxWidth)
+    made.Relayout()
+    const owner = made.Clone()
+    made.base().SetDrawFunc(fn(value1 sit.DrawingArea, value2 sit.Canvas, value3 i32, value4 i32) void capture($owner) { discard owner.Draw(value1, value2, value3, value4) })
+    made
+}
+
+fn NewFormulaPreviewLatex(latex String, size f64, placeholders bool, maxWidth f64) FormulaPreview {
+    var d = NoFormulaDoc()
+    var failure Option<values.Fault> = .None
+    while true {
+        const got = FormulaDocParseLinear(latex, LinearSyntax.Latex) else fault {
+            failure = .Some(fault)
+            break
+        }
+        d = got.Clone()
+        break
+    }
+    match failure {
+        Some(raised): {
+            if raised.Matches("Singularity.Apps.Formula.ParseError") {
+                const e = raised.Clone()
+                d = NewFormulaDoc()
+            } else {
+            }
+        }
+        None: {}
+    }
+    NewFormulaPreview(d, size, placeholders, maxWidth)
+}

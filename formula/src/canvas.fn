@@ -1,0 +1,698 @@
+package formula
+
+import sinty.cells
+import sinty.equations
+import sinty.i18n
+import sinty.numeric
+import sinty.values
+import sit
+import std.format
+import std.text as strings
+
+struct formulaCanvasContextMenu {
+    x f64
+    y f64
+}
+
+struct formulaCanvasData {
+    baseSize f64
+    engine LayoutEngine
+    layout DocLayout
+    geom Geometry
+    ox f64
+    oy f64
+    dirty bool
+    caretOn bool
+    blinkId u32
+    blinkSetting Option<sit.Subscription>
+    im Option<sit.InputMethodContext>
+    a11yId u32
+    lastRow Row
+    editor Editor
+    zoom f64
+    spoken String
+    contextMenuEvent cells.Signal<formulaCanvasContextMenu>
+    zoomChangedEvent cells.Signal<bool>
+}
+
+struct FormulaCanvas implements cells.Handle<FormulaCanvas> {
+    base sit.WidgetRef
+    cell cells.Cell<formulaCanvasData>
+
+    fn Clone(self) FormulaCanvas { FormulaCanvas { base = self.base cell = self.cell.Clone() } }
+
+    fn Same(self, other FormulaCanvas) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn BaseSize(self) f64 { cells.Read(self.cell, fn(data formulaCanvasData) f64 { data.baseSize }) }
+
+    fn SetBaseSize(self, value f64) void { self.cell.Edit(fn(&data formulaCanvasData) void capture(value) { data.baseSize = value }) }
+
+    fn Engine(self) LayoutEngine { cells.Read(self.cell, fn(data formulaCanvasData) LayoutEngine { data.engine.Clone() }) }
+
+    fn SetEngine(self, value LayoutEngine) void { self.cell.Edit(fn(&data formulaCanvasData) void capture(value) { data.engine = value.Clone() }) }
+
+    fn Layout(self) DocLayout { cells.Read(self.cell, fn(data formulaCanvasData) DocLayout { data.layout.Clone() }) }
+
+    fn SetLayout(self, value DocLayout) void { self.cell.Edit(fn(&data formulaCanvasData) void capture(value) { data.layout = value.Clone() }) }
+
+    fn Geom(self) Geometry { cells.Read(self.cell, fn(data formulaCanvasData) Geometry { data.geom.Clone() }) }
+
+    fn SetGeom(self, value Geometry) void { self.cell.Edit(fn(&data formulaCanvasData) void capture(value) { data.geom = value.Clone() }) }
+
+    fn Ox(self) f64 { cells.Read(self.cell, fn(data formulaCanvasData) f64 { data.ox }) }
+
+    fn SetOx(self, value f64) void { self.cell.Edit(fn(&data formulaCanvasData) void capture(value) { data.ox = value }) }
+
+    fn Oy(self) f64 { cells.Read(self.cell, fn(data formulaCanvasData) f64 { data.oy }) }
+
+    fn SetOy(self, value f64) void { self.cell.Edit(fn(&data formulaCanvasData) void capture(value) { data.oy = value }) }
+
+    fn Dirty(self) bool { cells.Read(self.cell, fn(data formulaCanvasData) bool { data.dirty }) }
+
+    fn SetDirty(self, value bool) void { self.cell.Edit(fn(&data formulaCanvasData) void capture(value) { data.dirty = value }) }
+
+    fn CaretOn(self) bool { cells.Read(self.cell, fn(data formulaCanvasData) bool { data.caretOn }) }
+
+    fn SetCaretOn(self, value bool) void { self.cell.Edit(fn(&data formulaCanvasData) void capture(value) { data.caretOn = value }) }
+
+    fn BlinkId(self) u32 { cells.Read(self.cell, fn(data formulaCanvasData) u32 { data.blinkId }) }
+
+    fn SetBlinkId(self, value u32) void { self.cell.Edit(fn(&data formulaCanvasData) void capture(value) { data.blinkId = value }) }
+
+    fn Im(self) sit.InputMethodContext { cells.Read(self.cell, fn(data formulaCanvasData) sit.InputMethodContext { values.Must(data.im) }) }
+
+    fn SetIm(self, value sit.InputMethodContext) void { self.cell.Edit(fn(&data formulaCanvasData) void capture(value) { data.im = .Some(value) }) }
+
+    fn A11yId(self) u32 { cells.Read(self.cell, fn(data formulaCanvasData) u32 { data.a11yId }) }
+
+    fn SetA11yId(self, value u32) void { self.cell.Edit(fn(&data formulaCanvasData) void capture(value) { data.a11yId = value }) }
+
+    fn LastRow(self) Row { cells.Read(self.cell, fn(data formulaCanvasData) Row { data.lastRow.Clone() }) }
+
+    fn SetLastRow(self, value Row) void { self.cell.Edit(fn(&data formulaCanvasData) void capture(value) { data.lastRow = value.Clone() }) }
+
+    fn Editor(self) Editor { cells.Read(self.cell, fn(data formulaCanvasData) Editor { data.editor.Clone() }) }
+
+    fn SetEditor(self, value Editor) void { self.cell.Edit(fn(&data formulaCanvasData) void capture(value) { data.editor = value.Clone() }) }
+
+    fn Zoom(self) f64 { cells.Read(self.cell, fn(data formulaCanvasData) f64 { data.zoom }) }
+
+    fn SetZoom(self, value f64) void { self.cell.Edit(fn(&data formulaCanvasData) void capture(value) { data.zoom = value }) }
+
+    fn Spoken(self) String { cells.Read(self.cell, fn(data formulaCanvasData) String { strings.Copy(data.spoken) }) }
+
+    fn SetSpoken(self, value String) void { self.cell.Edit(fn(&data formulaCanvasData) void capture(value) { data.spoken = strings.Copy(value) }) }
+
+    fn OnContextMenu(self, $handler fn(f64, f64) void) u64 { cells.Read(self.cell, fn(data formulaCanvasData) cells.Signal<formulaCanvasContextMenu> { data.contextMenuEvent.Clone() }).Connect(fn(value formulaCanvasContextMenu) void capture($handler) { handler(value.x, value.y) }) }
+
+    fn EmitContextMenu(self, x f64, y f64) void { cells.Read(self.cell, fn(data formulaCanvasData) cells.Signal<formulaCanvasContextMenu> { data.contextMenuEvent.Clone() }).Emit(formulaCanvasContextMenu { x = x y = y }) }
+
+    fn ForgetContextMenu(self, id u64) void { cells.Read(self.cell, fn(data formulaCanvasData) cells.Signal<formulaCanvasContextMenu> { data.contextMenuEvent.Clone() }).Disconnect(id) }
+
+    fn OnZoomChanged(self, $handler fn() void) u64 { cells.Read(self.cell, fn(data formulaCanvasData) cells.Signal<bool> { data.zoomChangedEvent.Clone() }).Connect(fn(_value bool) void capture($handler) { handler() }) }
+
+    fn EmitZoomChanged(self) void { cells.Read(self.cell, fn(data formulaCanvasData) cells.Signal<bool> { data.zoomChangedEvent.Clone() }).Emit(true) }
+
+    fn ForgetZoomChanged(self, id u64) void { cells.Read(self.cell, fn(data formulaCanvasData) cells.Signal<bool> { data.zoomChangedEvent.Clone() }).Disconnect(id) }
+
+    fn DisconnectHandler(self, id u64) void {
+        cells.Read(self.cell, fn(data formulaCanvasData) cells.Signal<formulaCanvasContextMenu> { data.contextMenuEvent.Clone() }).Disconnect(id)
+        cells.Read(self.cell, fn(data formulaCanvasData) cells.Signal<bool> { data.zoomChangedEvent.Clone() }).Disconnect(id)
+    }
+
+    fn ScheduleAccessible(self) void {
+        if self.A11yId() != 0 {
+            discard sit.RemoveSource(self.A11yId())
+        }
+        const owner = self.Clone()
+        self.SetA11yId(sit.AddTimeout(0, 350, fn() bool capture($owner) {
+            owner.SetA11yId(0)
+            owner.UpdateAccessible()
+            return false
+        }))
+    }
+
+    fn UpdateAccessible(self) void {
+        const mml = self.Editor().Doc().ToMathml(false, false, .None, "application/x-tex")
+        const s = equations.DescribeMath(mml)
+        self.SetSpoken(strings.Copy(s))
+        self.base.UpdateProperty(sit.AccessibleProperty.Description, sit.AccessibleString(strings.Copy(s) if s != "" else i18n.Tr("Empty equation")))
+        self.base.SetTooltipText(s)
+    }
+
+    fn AnnounceContext(self) void {
+        if !self.base.HasFocus() return
+        const where = FormulaCanvasContextName(self.Editor().Row())
+        var content = ""
+        if self.Editor().Row().Size() > 0 {
+            const d = NewFormulaDoc()
+            d.ApplyRoot(self.Editor().Row().CopyRow())
+            content = equations.DescribeMath(d.ToMathml(false, false, .None, "application/x-tex"))
+        }
+        self.base.Announce(where + ": " + content if content != "" else strings.Copy(where), sit.AccessibleAnnouncementPriority.Medium)
+    }
+
+    fn Dispose(self) void {
+        if self.A11yId() != 0 { discard sit.RemoveSource(self.A11yId()) }
+        self.SetA11yId(0)
+        if self.BlinkId() != 0 { discard sit.RemoveSource(self.BlinkId()) }
+        self.SetBlinkId(0)
+        const watch = self.cell.Edit(fn(&data formulaCanvasData) Option<sit.Subscription> { replace data.blinkSetting with .None })
+        match watch {
+            Some(found): { found.Disconnect() }
+            None: {}
+        }
+    }
+
+    fn ZoomTo(self, z f64) void {
+        self.SetZoom(numeric.Clamp(z, 0.3, 6.0))
+        self.Invalidate()
+        self.EmitZoomChanged()
+    }
+
+    fn SetFontSize(self, size f64) void {
+        self.SetBaseSize(size)
+        self.Invalidate()
+    }
+
+    fn ReloadFont(self) void {
+        self.SetEngine(NewLayoutEngine(FormulaAppMathFont(), self.BaseSize() * self.Zoom()))
+        self.Engine().SetEditing(true)
+        self.Invalidate()
+    }
+
+    fn Invalidate(self) void {
+        self.SetDirty(true)
+        self.base.QueueResize()
+        self.base.QueueDraw()
+    }
+
+    fn RestartBlink(self) void {
+        self.SetCaretOn(true)
+        if self.BlinkId() != 0 {
+            discard sit.RemoveSource(self.BlinkId())
+        }
+        self.SetBlinkId(0)
+        if !self.base.GetSettings().GetBool("sit-cursor-blink") return
+        const owner = self.Clone()
+        self.SetBlinkId(sit.AddTimeout(0, 530, fn() bool capture($owner) {
+            owner.SetCaretOn(!owner.CaretOn())
+            if owner.base.HasFocus() {
+                owner.base.QueueDraw()
+            }
+            return true
+        }))
+    }
+
+    fn EnsureLayout(self) void {
+        if !self.Dirty() && !self.Layout().IsNull() return
+        if !self.Engine().Font().Same(FormulaAppMathFont()) {
+            self.SetEngine(NewLayoutEngine(FormulaAppMathFont(), self.BaseSize() * self.Zoom()))
+        }
+        self.Engine().SetSize(self.BaseSize() * self.Zoom())
+        self.Engine().SetEditing(true)
+        self.Engine().SetPendingRow(self.Editor().Row() if !self.Editor().Pending().IsNone() else NoRow())
+        self.Engine().SetPendingIndex(self.Editor().Index())
+        self.Engine().SetPendingText(cells.Or(self.Editor().Pending(), ""))
+        self.SetLayout(DocLayoutBuild(self.Editor().Doc(), self.Engine()))
+        self.SetDirty(false)
+    }
+
+
+    fn Measure(self, orientation sit.Orientation) sit.CustomMeasure {
+        self.EnsureLayout()
+        var size = values.IntOfF64(numeric.Ceil(self.Layout().Ascent() + self.Layout().Descent() + 2.0 * FormulaCanvasMargin()))
+        if orientation == sit.Orientation.Horizontal { size = values.IntOfF64(numeric.Ceil(self.Layout().Width() + 2.0 * FormulaCanvasMargin())) }
+        sit.CustomMeasure { Minimum = size Natural = size MinimumBaseline = -1 NaturalBaseline = -1 }
+    }
+
+    fn ComputeOrigin(self) void {
+        const w = self.base.GetWidth()
+        const h = self.base.GetHeight()
+        const fw = self.Layout().Width()
+        const fh = self.Layout().Ascent() + self.Layout().Descent()
+        self.SetOx(numeric.Floor(numeric.Max(FormulaCanvasMargin(), (f64.From(w) - fw) / 2.0)))
+        if self.Layout().LabelWidth() > 0.0 {
+            self.SetOx(numeric.Floor(numeric.Max(FormulaCanvasMargin(), (f64.From(w) - self.Layout().Box().Width()) / 2.0)))
+        }
+        if self.Editor().Doc().Justification() == equations.Justification.Left {
+            self.SetOx(FormulaCanvasMargin())
+        } else {
+            if self.Editor().Doc().Justification() == equations.Justification.Right {
+                self.SetOx(numeric.Floor(numeric.Max(FormulaCanvasMargin(), f64.From(w) - FormulaCanvasMargin() - (self.Layout().Width() if self.Layout().LabelWidth() > 0.0 else fw))))
+            }
+        }
+        self.SetOy(numeric.Floor(numeric.Max(FormulaCanvasMargin(), (f64.From(h) - fh) / 2.0)) + self.Layout().Ascent())
+        self.SetGeom(GeometryCompute(self.Layout().Box(), self.Ox(), self.Oy()))
+    }
+
+    fn Accent(self) sit.Rgba {
+        match self.base.LookupColor("accent_color") {
+            Some(color): { return color }
+            None: {}
+        }
+        match self.base.LookupColor("accent_bg_color") {
+            Some(color): { return color }
+            None: {}
+        }
+        values.ValueOr<sit.Rgba>(sit.ParseRgba("#3584e4"), sit.Rgba { Red = 0.0 Green = 0.0 Blue = 0.0 Alpha = 0.0 })
+    }
+
+    fn Draw(self, cr sit.Canvas) void {
+        const w = self.base.GetWidth()
+        const h = self.base.GetHeight()
+        const fg = self.base.GetColor()
+        const ac = self.Accent()
+        const rg = values.ValueOr<RowGeom>(self.Geom().Rows().Get(self.Editor().Row()), NoRowGeom())
+        if !rg.IsNull() && self.Editor().HasSelection() {
+            cr.SetSourceRgba(ac.Red, ac.Green, ac.Blue, 0.28)
+            if rg.CaretYs().Size() == rg.Carets().Size() {
+                const em = self.BaseSize() * self.Zoom()
+                var i = self.Editor().SelStart()
+                while i < self.Editor().SelEnd() {
+                    const a = rg.Carets().At(i)
+                    const b = rg.Carets().At(i + 1) if rg.CaretYs().At(i + 1) == rg.CaretYs().At(i) else a + em * 0.5
+                    cr.Rectangle(a, rg.CaretYs().At(i) - em * 0.8, b - a, em * 1.1)
+                    i += 1
+                }
+                cr.Fill()
+            } else {
+                const x1 = rg.Carets().At(self.Editor().SelStart())
+                const x2 = rg.Carets().At(self.Editor().SelEnd())
+                RendererRounded(cr, x1 - 1.0, rg.Y() - rg.Ascent() - 2.0, x2 - x1 + 2.0, rg.Ascent() + rg.Descent() + 4.0, 3.0)
+                cr.Fill()
+            }
+        }
+        if self.base.HasFocus() && !rg.IsNull() && !self.Editor().Row().base.Parent().IsNull() {
+            cr.SetSourceRgba(ac.Red, ac.Green, ac.Blue, 0.08)
+            RendererRounded(cr, rg.X() - 2.0, rg.Y() - rg.Ascent() - 2.0, rg.Width() + 4.0, rg.Ascent() + rg.Descent() + 4.0, 3.0)
+            cr.Fill()
+        }
+        const r = NewRenderer()
+        r.SetForeground(NewRgba(fg.Red, fg.Green, fg.Blue, fg.Alpha))
+        self.Layout().Draw(cr, r, self.Ox(), self.Oy(), f64.From(w) - self.Ox() - FormulaCanvasMargin() * 0.5)
+        if self.Editor().Doc().IsEmpty() && self.Editor().Pending().IsNone() {
+            const pl = self.base.CreatePangoLayout(i18n.Tr("Type a formula, or pick symbols and structures from the side panel"))
+            var pw = 0
+            var ph = 0
+            const size = pl.PixelSize()
+            pw = size.Width
+            ph = size.Height
+            cr.SetSourceRgba(fg.Red, fg.Green, fg.Blue, fg.Alpha * 0.5)
+            cr.MoveTo(f64.From(w - pw) / 2.0, self.Oy() + self.Layout().Descent() + 24.0)
+            pl.Show(cr)
+        }
+        if self.base.HasFocus() && self.CaretOn() && !rg.IsNull() && !self.Editor().HasSelection() {
+            const idx = numeric.MinInt(self.Editor().Index(), rg.Carets().Size() - 1)
+            const cx = rg.Carets().At(idx)
+            var top = rg.Y() - numeric.Max(rg.Ascent(), self.BaseSize() * self.Zoom() * 0.7)
+            var bottom = rg.Y() + numeric.Max(rg.Descent(), self.BaseSize() * self.Zoom() * 0.2)
+            if rg.CaretYs().Size() == rg.Carets().Size() {
+                top = rg.CaretYs().At(idx) - self.BaseSize() * self.Zoom() * 0.8
+                bottom = rg.CaretYs().At(idx) + self.BaseSize() * self.Zoom() * 0.25
+            }
+            cr.SetSourceRgba(ac.Red, ac.Green, ac.Blue, 1.0)
+            cr.Rectangle(numeric.Round(cx) - 1.0, top, 2.0, bottom - top)
+            cr.Fill()
+            if self.Editor().TextMode() {
+                cr.Rectangle(numeric.Round(cx) - 4.0, bottom - 1.0, 8.0, 2.0)
+                cr.Fill()
+            }
+        }
+    }
+
+    fn Snapshot(self, snap sit.Snapshot, width i32, height i32) void {
+        self.EnsureLayout()
+        self.ComputeOrigin()
+        const owner = self.Clone()
+        snap.AppendCairo(0.0, 0.0, f64.From(width), f64.From(height), fn(cr sit.Canvas) void capture($owner) { owner.Draw(cr) })
+    }
+
+    fn PlaceCaret(self, x f64, y f64, extend bool) void {
+        if self.Geom().IsNull() return
+        const rg = self.Geom().RowAt(x, y)
+        if rg.IsNull() return
+        const i = GeometryNearestCaret(rg, x, y)
+        self.Editor().SetCaret(rg.Row(), i, extend && rg.Row().Same(self.Editor().Row()))
+    }
+
+    fn DragTo(self, x f64, y f64) void {
+        if self.Geom().IsNull() return
+        const rg = values.ValueOr<RowGeom>(self.Geom().Rows().Get(self.Editor().Row()), NoRowGeom())
+        if rg.IsNull() return
+        const i = GeometryNearestCaret(rg, x, y)
+        if self.Editor().Anchor() < 0 {
+            self.Editor().SetAnchor(self.Editor().Index())
+        }
+        self.Editor().SetCaret(self.Editor().Row(), i, true)
+    }
+
+    fn SelectWordAtCaret(self) void {
+        if self.Editor().Index() > 0 {
+            const n = self.Editor().Row().Get(self.Editor().Index() - 1)
+            self.Editor().SelectNode(n)
+        } else {
+            if self.Editor().Row().Size() > 0 {
+                self.Editor().SelectNode(self.Editor().Row().Get(0))
+            }
+        }
+    }
+
+    fn Vertical(self, up bool) void {
+        self.EnsureLayout()
+        if self.Geom().IsNull() {
+            self.ComputeOrigin()
+        }
+        const cur = values.ValueOr<RowGeom>(self.Geom().Rows().Get(self.Editor().Row()), NoRowGeom())
+        if cur.IsNull() return
+        const cx = cur.Carets().At(numeric.MinInt(self.Editor().Index(), cur.Carets().Size() - 1))
+        const cy = cur.Y()
+        if cur.CaretYs().Size() == cur.Carets().Size() {
+            const ly = cur.CaretYs().At(numeric.MinInt(self.Editor().Index(), cur.CaretYs().Size() - 1))
+            var target = -numeric.MaxReal() if up else numeric.MaxReal()
+            for y in cur.CaretYs().Items() {
+                if up && y < ly - 0.5 && y > target {
+                    target = y
+                }
+                if !up && y > ly + 0.5 && y < target {
+                    target = y
+                }
+            }
+            if target != numeric.MaxReal() && target != -numeric.MaxReal() {
+                self.Editor().SetCaret(self.Editor().Row(), GeometryNearestCaret(cur, cx, target), false)
+                return
+            }
+        }
+        var best = NoRowGeom()
+        var bestScore = numeric.MaxReal()
+        for rg in self.Geom().RowList().Items() {
+            if rg.Same(cur) continue
+            const dir = rg.Y() < cy - 0.5 if up else rg.Y() > cy + 0.5
+            if !dir continue
+            const dy = numeric.Abs(rg.Y() - cy)
+            const dx = rg.X() - cx if cx < rg.X() else (cx - rg.X() - rg.Width() if cx > rg.X() + rg.Width() else 0.0)
+            const score = dx * 4.0 + dy + rg.Width() * 0.001
+            if score < bestScore {
+                bestScore = score
+                best = rg.Clone()
+            }
+        }
+        if best.IsNull() {
+            if up {
+                self.Editor().Home(false)
+            } else {
+                self.Editor().End(false)
+            }
+            return
+        }
+        self.Editor().SetCaret(best.Row(), GeometryNearestCaret(best, cx, values.Gap()), false)
+    }
+
+    fn OnKey(self, keyval u32, keycode u32, stateValue u32) bool {
+        const shift = (stateValue & sit.ModifierTypeShiftMask()) != 0
+        const ctrl = (stateValue & sit.ModifierTypeControlMask()) != 0
+        self.RestartBlink()
+        if keyval == sit.KeyLeft() || keyval == sit.KeyKP_Left() {
+            self.Editor().MoveLeft(shift)
+            return true
+        }
+        if keyval == sit.KeyRight() || keyval == sit.KeyKP_Right() {
+            self.Editor().MoveRight(shift)
+            return true
+        }
+        if keyval == sit.KeyUp() || keyval == sit.KeyKP_Up() {
+            self.Vertical(true)
+            return true
+        }
+        if keyval == sit.KeyDown() || keyval == sit.KeyKP_Down() {
+            self.Vertical(false)
+            return true
+        }
+        if keyval == sit.KeyHome() {
+            self.Editor().Home(shift)
+            return true
+        }
+        if keyval == sit.KeyEnd() {
+            self.Editor().End(shift)
+            return true
+        }
+        if keyval == sit.KeyTab() {
+            self.Editor().NextSlot(false)
+            return true
+        }
+        if keyval == sit.KeyISO_Left_Tab() {
+            self.Editor().NextSlot(true)
+            return true
+        }
+        if keyval == sit.KeyBackSpace() {
+            self.Editor().Backspace()
+            return true
+        }
+        if keyval == sit.KeyDelete() || keyval == sit.KeyKP_Delete() {
+            self.Editor().DeleteForward()
+            return true
+        }
+        if keyval == sit.KeyReturn() || keyval == sit.KeyKP_Enter() {
+            if ctrl return false
+            if !self.Editor().Pending().IsNone() {
+                self.Editor().FinishPending()
+                return true
+            }
+            self.Editor().NewLine()
+            return true
+        }
+        if keyval == sit.KeyEscape() {
+            if !self.Editor().Pending().IsNone() {
+                self.Editor().SetPending(.None)
+                self.Editor().EmitMoved()
+                return true
+            }
+            if self.Editor().HasSelection() {
+                self.Editor().ClearSelection()
+                self.Editor().EmitMoved()
+                return true
+            }
+            return false
+        }
+        return false
+    }
+
+    fn CaretRect(self, &rect sit.Rectangle) bool {
+        rect = sit.Rectangle { X = 0 Y = 0 Width = 0 Height = 0 }
+        if self.Geom().IsNull() return false
+        const rg = values.ValueOr<RowGeom>(self.Geom().Rows().Get(self.Editor().Row()), NoRowGeom())
+        if rg.IsNull() return false
+        const cx = rg.Carets().At(numeric.MinInt(self.Editor().Index(), rg.Carets().Size() - 1))
+        rect.X = values.IntOfF64(cx)
+        rect.Y = values.IntOfF64(rg.Y() - rg.Ascent())
+        rect.Width = 2
+        rect.Height = values.IntOfF64(rg.Ascent() + rg.Descent())
+        return true
+    }
+}
+
+fn NoFormulaCanvas() FormulaCanvas { FormulaCanvas { base = sit.NoWidget() cell = cells.NullCell<formulaCanvasData>() } }
+
+fn formulaCanvasFields() formulaCanvasData {
+
+    formulaCanvasData {
+        baseSize = 36.0
+        engine = NoLayoutEngine()
+        layout = NoDocLayout()
+        geom = NoGeometry()
+        ox = 0.0
+        oy = 0.0
+        dirty = true
+        caretOn = true
+        blinkId = 0
+        blinkSetting = .None
+        im = .None
+        a11yId = 0
+        lastRow = NoRow()
+        editor = NoEditor()
+        zoom = 1.0
+        spoken = ""
+        contextMenuEvent = cells.NewSignal<formulaCanvasContextMenu>()
+        zoomChangedEvent = cells.NewSignal<bool>()
+    }
+}
+
+fn freshFormulaCanvas() FormulaCanvas {
+    const custom = sit.NewCustomWidget("widget")
+    const made = FormulaCanvas { base = custom.AsWidget() cell = cells.NewCell(formulaCanvasFields()) }
+    const sizer = made.Clone()
+    custom.OnMeasure(fn(orientation sit.Orientation, _forSize i32) sit.CustomMeasure capture($sizer) { sizer.Measure(orientation) })
+    const painter = made.Clone()
+    custom.OnDraw(fn(snapshot sit.Snapshot, width i32, height i32) void capture($painter) { painter.Snapshot(snapshot, width, height) })
+    const ending = made.Clone()
+    discard custom.OnDestroy(fn() void capture($ending) { ending.Dispose() })
+    made
+}
+
+fn NewFormulaCanvas(editor Editor) FormulaCanvas {
+    const made = freshFormulaCanvas()
+    made.base.SetAccessibleRole(sit.AccessibleRole.Math)
+    made.SetEditor(editor.Clone())
+    made.base.SetFocusable(true)
+    made.base.SetCanFocus(true)
+    made.base.SetHexpand(true)
+    made.base.SetVexpand(true)
+    made.base.AddCssClass("formula-canvas")
+    made.SetEngine(NewLayoutEngine(FormulaAppMathFont(), made.BaseSize()))
+    made.Engine().SetEditing(true)
+    const owner = made.Clone()
+    discard editor.OnChanged(fn() void capture($owner) {
+        owner.Invalidate()
+        owner.ScheduleAccessible()
+    })
+    const owner2 = made.Clone()
+    const editor2 = editor.Clone()
+    discard editor.OnMoved(fn() void capture($owner2, $editor2) {
+        if !owner2.LastRow().Same(editor2.Row()) {
+            owner2.SetLastRow(editor2.Row())
+            owner2.AnnounceContext()
+        }
+        owner2.Engine().SetPendingRow(editor2.Row() if !editor2.Pending().IsNone() else NoRow())
+        owner2.Engine().SetPendingIndex(editor2.Index())
+        owner2.Engine().SetPendingText(cells.Or(editor2.Pending(), ""))
+        if !editor2.Pending().IsNone() {
+            owner2.SetDirty(true)
+        }
+        owner2.RestartBlink()
+        owner2.base.QueueResize()
+        owner2.base.QueueDraw()
+    })
+    const method = sit.NewInputMethodContext(made.base)
+    made.SetIm(method)
+    const typing = editor.Clone()
+    method.OnCommit(fn(value String) void capture($typing) { typing.TypeText(value) })
+    const keys = sit.NewEventControllerKey()
+    keys.SetImContext(.Some(method))
+    const owner3 = made.Clone()
+    discard keys.OnKeyPressed(fn(value1 u32, value2 u32, value3 u32) bool capture($owner3) { owner3.OnKey(value1, value2, value3) })
+    made.base.AddController(keys)
+    const focus = sit.NewEventControllerFocus()
+    const owner4 = made.Clone()
+    discard focus.OnEnter(fn() void capture($owner4) {
+        owner4.Im().FocusIn()
+        owner4.RestartBlink()
+        owner4.base.QueueDraw()
+    })
+    const owner5 = made.Clone()
+    discard focus.OnLeave(fn() void capture($owner5) {
+        owner5.Im().FocusOut()
+        owner5.base.QueueDraw()
+    })
+    made.base.AddController(focus)
+    const click = sit.NewGestureClick()
+    click.SetButton(0)
+    const owner7 = made.Clone()
+    const editor3 = editor.Clone()
+    discard click.OnPressed(fn(n i32, x f64, y f64) void capture($owner7, click, $editor3) {
+        discard owner7.base.GrabFocus()
+        const button = click.GetCurrentButton()
+        if button == 3 {
+            if !editor3.HasSelection() {
+                owner7.PlaceCaret(x, y, false)
+            }
+            const owner6 = owner7.Clone()
+            discard sit.AddTimeout(0, 60, fn() bool capture($owner6, x, y) {
+                owner6.EmitContextMenu(x, y)
+                return false
+            })
+            return
+        }
+        const stateValue = click.GetCurrentEventState()
+        const extend = (stateValue & sit.ModifierTypeShiftMask()) != 0
+        owner7.PlaceCaret(x, y, extend)
+        if n == 2 {
+            owner7.SelectWordAtCaret()
+        }
+        if n == 3 {
+            editor3.SelectAll()
+        }
+    })
+    made.base.AddController(click)
+    const drag = sit.NewGestureDrag()
+    const owner8 = made.Clone()
+    discard drag.OnDragUpdate(fn(dx f64, dy f64) void capture(drag, $owner8) {
+        var sx = 0.0
+        var sy = 0.0
+        const found = drag.GetStartPoint()
+        match found {
+            Some(place): {
+                sx = place[0]
+                sy = place[1]
+            }
+            None: {}
+        }
+        discard (!found.IsNone())
+        if numeric.Abs(dx) + numeric.Abs(dy) < 3.0 return
+        owner8.DragTo(sx + dx, sy + dy)
+    })
+    made.base.AddController(drag)
+    const scroll = sit.NewEventControllerScroll(sit.EventControllerScrollFlagsVertical())
+    const owner9 = made.Clone()
+    discard scroll.OnScroll(fn(dx f64, dy f64) bool capture(scroll, $owner9) {
+        const st = scroll.GetCurrentEventState()
+        if (st & sit.ModifierTypeControlMask()) == 0 return false
+        owner9.ZoomTo(owner9.Zoom() * (1.1 if dy < 0.0 else 1.0 / 1.1))
+        return true
+    })
+    made.base.AddController(scroll)
+    const owner10 = made.Clone()
+    const watch = made.base.GetSettings().OnNotify("sit-cursor-blink", fn() void capture($owner10) {
+        owner10.RestartBlink()
+        owner10.base.QueueDraw()
+    })
+    made.cell.Edit(fn(&data formulaCanvasData) void capture(watch) { data.blinkSetting = .Some(watch) })
+    const owner11 = made.Clone()
+    discard made.base.OnNotify("has-focus", fn() void capture($owner11) {
+        owner11.RestartBlink()
+        owner11.base.QueueDraw()
+    })
+    made.RestartBlink()
+    made.base.UpdateProperty(sit.AccessibleProperty.Label, sit.AccessibleString(i18n.Tr("Equation")))
+    made.UpdateAccessible()
+    made
+}
+
+fn FormulaCanvasMargin() f64 { 48.0 }
+
+fn FormulaCanvasContextName(row Row) String {
+    const owner = row.base.Parent()
+    if owner.IsNull() return i18n.Tr("Equation")
+    if owner.IsFrac() {
+        return i18n.Tr("Numerator") if owner.AsFrac().Num().Same(row) else i18n.Tr("Denominator")
+    }
+    if owner.IsRadical() {
+        return i18n.Tr("Root index") if owner.AsRadical().Index().Same(row) else i18n.Tr("Radicand")
+    }
+    if owner.IsScripts() {
+        const s = owner.AsScripts()
+        if s.Pre() {
+            return i18n.Tr("Left subscript") if s.Sub().Same(row) else i18n.Tr("Left superscript")
+        }
+        return i18n.Tr("Subscript") if s.Sub().Same(row) else i18n.Tr("Superscript")
+    }
+    if owner.IsUnderOver() {
+        const u = owner.AsUnderOver()
+        if u.Under().Same(row) return i18n.Tr("Lower limit")
+        if u.Over().Same(row) return i18n.Tr("Upper limit")
+        return i18n.Tr("Base")
+    }
+    if owner.IsAccent() return i18n.Tr("Accent base")
+    if owner.IsFenced() return i18n.Tr("Inside brackets")
+    if owner.IsTable() {
+        var r = 0
+        var c = 0
+        if owner.AsTable().Locate(row, &r, &c) return i18n.Fill2(i18n.Tr("Row %d, column %d"), format.I32(r + 1), format.I32(c + 1))
+        return i18n.Tr("Matrix cell")
+    }
+    if owner.IsEnclose() return i18n.Tr("Inside box")
+    return i18n.Tr("Group")
+}

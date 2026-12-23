@@ -1,0 +1,307 @@
+package formula
+
+import sinty.cells
+import sinty.i18n
+import sinty.platform
+import sinty.values
+import std.text as strings
+
+enum FileKind {
+    Mathml
+    Odf
+    Latex
+    Unicodemath
+    Svg
+    Png
+    Pdf
+    Docx
+    Omml
+}
+
+methods FileKind {
+    fn Value(self) i32 {
+        match self {
+            Mathml: 0
+            Odf: 1
+            Latex: 2
+            Unicodemath: 3
+            Svg: 4
+            Png: 5
+            Pdf: 6
+            Docx: 7
+            Omml: 8
+        }
+    }
+
+    fn Extension(self) String {
+        match self {
+            Odf: {
+                return "odf"
+            }
+            Latex: {
+                return "tex"
+            }
+            Unicodemath: {
+                return "txt"
+            }
+            Svg: {
+                return "svg"
+            }
+            Png: {
+                return "png"
+            }
+            Pdf: {
+                return "pdf"
+            }
+            Docx: {
+                return "docx"
+            }
+            Omml: {
+                return "omml"
+            }
+            _: {
+                return "mml"
+            }
+        }
+    }
+}
+
+/// Returns the value with a number, or the first one.
+fn FileKindOf(value i32) FileKind {
+    if value == 1 return FileKind.Odf
+    if value == 2 return FileKind.Latex
+    if value == 3 return FileKind.Unicodemath
+    if value == 4 return FileKind.Svg
+    if value == 5 return FileKind.Png
+    if value == 6 return FileKind.Pdf
+    if value == 7 return FileKind.Docx
+    if value == 8 return FileKind.Omml
+    FileKind.Mathml
+}
+
+fn FileKindForPath(path String) FileKind {
+    const p = values.Down(path)
+    if strings.EndsWith(p, ".odf") return FileKind.Odf
+    if strings.EndsWith(p, ".tex") || strings.EndsWith(p, ".latex") return FileKind.Latex
+    if strings.EndsWith(p, ".txt") || strings.EndsWith(p, ".um") return FileKind.Unicodemath
+    if strings.EndsWith(p, ".svg") return FileKind.Svg
+    if strings.EndsWith(p, ".png") return FileKind.Png
+    if strings.EndsWith(p, ".pdf") return FileKind.Pdf
+    if strings.EndsWith(p, ".docx") return FileKind.Docx
+    if strings.EndsWith(p, ".omml") return FileKind.Omml
+    return FileKind.Mathml
+}
+
+struct formatsData {
+    made bool
+}
+
+struct Formats implements cells.Handle<Formats> {
+    cell cells.Cell<formatsData>
+
+    fn Clone(self) Formats { Formats { cell = self.cell.Clone() } }
+
+    fn Same(self, other Formats) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoFormats() Formats { Formats { cell = cells.NullCell<formatsData>() } }
+
+fn formatsFields() formatsData {
+
+    formatsData {
+        made = true
+    }
+}
+
+fn freshFormats() Formats {
+
+    Formats { cell = cells.NewCell(formatsFields()) }
+}
+
+fn NewFormats() Formats {
+    const made = freshFormats()
+    made
+}
+
+fn FormatsOdfMime() String { "application/vnd.oasis.opendocument.formula" }
+
+fn FormatsLoad(path String) Result<FormulaDoc, values.Fault> {
+    var data = values.NoOctets()
+    const got = values.ReadFile(path) else fault { return .Err(fault) }
+    data = got.Clone()
+    const got2 = FormatsLoadBytes(data, path) else fault { return .Err(fault) }
+    const doc = got2.Clone()
+    doc.SetPath(.Some(strings.Copy(path)))
+    doc.SetModified(false)
+    return .Ok(doc)
+}
+
+fn FormatsIsZip(data values.Octets) bool {
+    return data.Size() > 4 && i32.From(data.At(0)) == 80 && i32.From(data.At(1)) == 75 && i32.From(data.At(2)) == 3 && i32.From(data.At(3)) == 4
+}
+
+fn FormatsLoadBytes(data values.Octets, name String) Result<FormulaDoc, values.Fault> {
+    if WordFormatIsDocx(data) {
+        const got = WordFormatReadDocx(data, 0) else fault { return .Err(fault) }
+        return .Ok(got.Clone())
+    }
+    if FormatsIsZip(data) {
+        const got = FormatsReadOdf(data) else fault { return .Err(fault) }
+        return .Ok(got.Clone())
+    }
+    const text = values.ValidText(data.Text())
+    if strings.Contains(text, "oMath") && !strings.Contains(text, "<math") {
+        const found = WordFormatEquationsInXml(text)
+        if found.Size() > 0 {
+            const got = WordFormatDocFromOmml(found.At(0)) else fault { return .Err(fault) }
+            return .Ok(got.Clone())
+        }
+    }
+    const kind = FileKindForPath(name)
+    if kind == FileKind.Latex {
+        const body = FormatsStripTexDocument(text)
+        const got = FormulaDocParseLinear(body, LinearSyntax.Latex) else fault { return .Err(fault) }
+        return .Ok(got.Clone())
+    }
+    if kind == FileKind.Unicodemath {
+        const got = FormulaDocParseAny(text) else fault { return .Err(fault) }
+        return .Ok(got.Clone())
+    }
+    const got = FormulaDocParseAny(text) else fault { return .Err(fault) }
+    return .Ok(got.Clone())
+}
+
+fn FormatsStripTexDocument(text String) String {
+    var t = strings.Copy(text)
+    const b = cells.IndexOf(t, "\\begin{document}", 0)
+    const e = cells.IndexOf(t, "\\end{document}", 0)
+    if b >= 0 && e > b {
+        t = cells.Substring(t, b + 16, e - b - 16)
+    }
+    t = cells.Strip(t)
+    const envs = cells.TextsOf(["equation*", "equation", "displaymath", "math"])
+    for env in envs.Items() {
+        const open = "\\begin{" + env + "}"
+        const close = "\\end{" + env + "}"
+        if strings.StartsWith(t, open) && strings.EndsWith(t, close) {
+            t = cells.Strip(cells.Substring(t, cells.Length(open), cells.Length(t) - cells.Length(open) - cells.Length(close)))
+            break
+        }
+    }
+    if strings.StartsWith(t, "\\[") && strings.EndsWith(t, "\\]") {
+        t = cells.Substring(t, 2, cells.Length(t) - 4)
+    }
+    if strings.StartsWith(t, "$$") && strings.EndsWith(t, "$$") && cells.Length(t) > 4 {
+        t = cells.Substring(t, 2, cells.Length(t) - 4)
+    } else {
+        if strings.StartsWith(t, "$") && strings.EndsWith(t, "$") && cells.Length(t) > 2 {
+            t = cells.Substring(t, 1, cells.Length(t) - 2)
+        }
+    }
+    return cells.Strip(t)
+}
+
+fn FormatsReadOdf(data values.Octets) Result<FormulaDoc, values.Fault> {
+    const got = NewZipReader(data) else fault { return .Err(fault) }
+    const zip = got.Clone()
+    const got2 = zip.ReadText("content.xml") else fault { return .Err(fault) }
+    const content = cells.CopyOption(got2)
+    if content.IsNone() {
+        return .Err(values.NewFault("GLib.IOError.INVALID_DATA", i18n.Tr("The file has no formula content")))
+    }
+    const reader = NewMathmlReader()
+    const got3 = reader.Read(cells.OrEmpty(content)) else fault { return .Err(fault) }
+    const res = got3.Clone()
+    const doc = NewFormulaDocFromResult(res)
+    doc.SetDisplay(reader.Display())
+    return .Ok(doc)
+}
+
+fn FormatsWriteOdf(doc FormulaDoc) Result<values.Octets, values.Fault> {
+    const zip = NewZipWriter()
+    const done = zip.AddText("mimetype", FormatsOdfMime(), false) else fault { return .Err(fault) }
+    discard done
+    const done2 = zip.AddText("content.xml", FormatsOdfContent(doc), true) else fault { return .Err(fault) }
+    discard done2
+    const done3 = zip.AddText("meta.xml", FormatsOdfMeta(), true) else fault { return .Err(fault) }
+    discard done3
+    const done4 = zip.AddText("META-INF/manifest.xml", FormatsOdfManifest(), true) else fault { return .Err(fault) }
+    discard done4
+    return .Ok(zip.Finish())
+}
+
+fn FormatsOdfContent(doc FormulaDoc) String {
+    const star = StarMathWriterWrite(doc.Root())
+    return "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n" + doc.ToMathml(true, true, .Some(strings.Copy(star)), "StarMath 5.0")
+}
+
+fn FormatsOdfMeta() String {
+    const now = platform.DateTimeNowUtc()
+    return "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n" + "<office:document-meta xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:meta=\"urn:oasis:names:tc:opendocument:xmlns:meta:1.0\" office:version=\"1.3\">" + "<office:meta><meta:generator>Singularity Formula</meta:generator><meta:creation-date>" + now.Format("%Y-%m-%dT%H:%M:%S") + "</meta:creation-date></office:meta></office:document-meta>\n"
+}
+
+fn FormatsOdfManifest() String {
+    return "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n" + "<manifest:manifest xmlns:manifest=\"urn:oasis:names:tc:opendocument:xmlns:manifest:1.0\" manifest:version=\"1.3\">\n" + " <manifest:file-entry manifest:full-path=\"/\" manifest:version=\"1.3\" manifest:media-type=\"" + FormatsOdfMime() + "\"/>\n" + " <manifest:file-entry manifest:full-path=\"content.xml\" manifest:media-type=\"text/xml\"/>\n" + " <manifest:file-entry manifest:full-path=\"meta.xml\" manifest:media-type=\"text/xml\"/>\n" + "</manifest:manifest>\n"
+}
+
+fn FormatsLatexDocument(doc FormulaDoc) String {
+    const sb = cells.NewWriter()
+    sb.Append("\\documentclass{article}\n\\usepackage{amsmath,amssymb,cancel,xcolor}\n\\begin{document}\n")
+    const numbered = doc.Numbered() || !doc.Tag().IsNone()
+    sb.Append("\\begin{equation}\n" if numbered else "\\[\n")
+    sb.Append(doc.ToLatex())
+    sb.Append("\n")
+    sb.Append("\\end{equation}\n" if numbered else "\\]\n")
+    sb.Append("\\end{document}\n")
+    return sb.Text()
+}
+
+fn FormatsSave(doc FormulaDoc, path String, font MathFont, size f64) Result<bool, values.Fault> {
+    const kind = FileKindForPath(path)
+    match kind {
+        Odf: {
+            const got = FormatsWriteOdf(doc) else fault { return .Err(fault) }
+            const done = values.WriteFile(path, got) else fault { return .Err(fault) }
+            discard done
+        }
+        Latex: {
+            const done = values.WriteFile(path, values.OctetsOfText(FormatsLatexDocument(doc))) else fault { return .Err(fault) }
+            discard done
+        }
+        Unicodemath: {
+            const done = values.WriteFile(path, values.OctetsOfText(doc.ToUnicodemath() + "\n")) else fault { return .Err(fault) }
+            discard done
+        }
+        Svg: {
+            const done = NewExporter(doc, font, size).WriteSvg(path) else fault { return .Err(fault) }
+            discard done
+        }
+        Pdf: {
+            const done = NewExporter(doc, font, size).WritePdf(path) else fault { return .Err(fault) }
+            discard done
+        }
+        Png: {
+            const ex = NewExporter(doc, font, size)
+            const done = ex.WritePng(path, 2.0) else fault { return .Err(fault) }
+            discard done
+        }
+        Docx: {
+            const got = WordFormatWriteDocx(doc) else fault { return .Err(fault) }
+            const done = values.WriteFile(path, got) else fault { return .Err(fault) }
+            discard done
+        }
+        Omml: {
+            const done = values.WriteFile(path, values.OctetsOfText("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n" + WordFormatOmmlOf(doc, false))) else fault { return .Err(fault) }
+            discard done
+        }
+        _: {
+            const done = values.WriteFile(path, values.OctetsOfText("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n" + doc.ToMathml(true, true, .None, "application/x-tex"))) else fault { return .Err(fault) }
+            discard done
+        }
+    }
+    .Ok(true)
+}

@@ -1,0 +1,683 @@
+package formula
+
+import sinty.cells
+import sinty.values
+import std.text as strings
+
+struct latexWriterData {
+    sb cells.Writer
+}
+
+struct LatexWriter implements cells.Handle<LatexWriter> {
+    cell cells.Cell<latexWriterData>
+
+    fn Clone(self) LatexWriter { LatexWriter { cell = self.cell.Clone() } }
+
+    fn Same(self, other LatexWriter) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Sb(self) cells.Writer { cells.Read(self.cell, fn(data latexWriterData) cells.Writer { data.sb.Clone() }) }
+
+    fn SetSb(self, value cells.Writer) void { self.cell.Edit(fn(&data latexWriterData) void capture(value) { data.sb = value.Clone() }) }
+
+    fn EndsWithControlWord(self) bool {
+        var i = self.Sb().Len() - 1
+        var letters = 0
+        while i >= 0 && cells.IsLetter(values.UintOfI8(values.SmallOfU8(cells.ByteAt(self.Sb().Text(), i)))) {
+            i -= 1
+            letters += 1
+        }
+        if letters == 0 || i < 0 || cells.ByteAt(self.Sb().Text(), i) != 92 return false
+        var slashes = 0
+        while i >= 0 && cells.ByteAt(self.Sb().Text(), i) == 92 {
+            i -= 1
+            slashes += 1
+        }
+        return slashes % 2 == 1
+    }
+
+    fn Emit(self, s String) void {
+        if cells.Length(s) == 0 return
+        if self.EndsWithControlWord() {
+            const c = cells.CharAt(s, 0)
+            if cells.IsAlphanumeric(c) || c == 42 {
+                self.Sb().AppendChar(32)
+            }
+        }
+        self.Sb().Append(s)
+    }
+
+    fn SubWrite(self, r Row) String {
+        const w = NewLatexWriter()
+        w.Row(r)
+        return w.Sb().Text()
+    }
+
+    fn Braced(self, r Row) String {
+        return "{" + self.SubWrite(r) + "}"
+    }
+
+    fn ScriptArg(self, r Row) String {
+        return "{" + self.SubWrite(r) + "}"
+    }
+
+    fn Row(self, r Row) void {
+        var i = 0
+        while i < r.Size() {
+            const n = r.Get(i)
+            const t = n.AsToken()
+            if !t.IsNull() && t.Kind() == TokenKind.Text && !t.Error() {
+                const text = cells.NewWriter()
+                const v = t.Variant()
+                while i < r.Size() && LatexWriterIsTextRun(r.Get(i), v) {
+                    text.Append(LatexWriterEscapeText(r.Get(i).AsToken().Text()))
+                    i += 1
+                }
+                var cmd = "text"
+                if v == MathVariant.Bold {
+                    cmd = "textbf"
+                } else {
+                    if v == MathVariant.Italic {
+                        cmd = "textit"
+                    } else {
+                        if v == MathVariant.Monospace {
+                            cmd = "texttt"
+                        } else {
+                            if v == MathVariant.SansSerif {
+                                cmd = "textsf"
+                            }
+                        }
+                    }
+                }
+                self.Emit("\\" + cmd + "{" + text.Text() + "}")
+                continue
+            }
+            if !t.IsNull() && LatexWriterVariantApplies(t) {
+                const v = t.Variant()
+                const inner = cells.NewWriter()
+                const w = NewLatexWriter()
+                while i < r.Size() && r.Get(i).IsToken() && r.Get(i).AsToken().Variant() == v && LatexWriterVariantApplies(r.Get(i).AsToken()) {
+                    w.Token(r.Get(i).AsToken(), true)
+                    i += 1
+                }
+                inner.Append(w.Sb().Text())
+                const fc = SymbolsFontCommandFor(v)
+                self.Emit("\\" + cells.Or(fc, "mathrm") + "{" + inner.Text() + "}")
+                continue
+            }
+            self.Node(n, r.Get(i - 1) if i > 0 else NoFormulaNode())
+            i += 1
+        }
+    }
+
+    fn Token(self, t Token, plain bool) void {
+        if t.Error() {
+            self.Emit(t.Text())
+            return
+        }
+        var s = self.TokenBody(t)
+        if !plain && t.ForcedClass() != AtomClass.None && self.NeedsClassWrapper(t) {
+            var w = "mathord"
+            const subject = t.ForcedClass()
+            match subject {
+                Bin: {
+                    w = "mathbin"
+                }
+                Rel: {
+                    w = "mathrel"
+                }
+                Op: {
+                    w = "mathop"
+                }
+                Open: {
+                    w = "mathopen"
+                }
+                Close: {
+                    w = "mathclose"
+                }
+                Punct: {
+                    w = "mathpunct"
+                }
+                Inner: {
+                    w = "mathinner"
+                }
+                _: {
+                }
+            }
+            s = "\\" + w + "{" + s + "}"
+        }
+        self.Emit(s)
+        if t.Limits() == 1 && !(t.Kind() == TokenKind.Ident && cells.CharCount(t.Text()) > 1 && !SymbolsIsFunction(values.Replaced(t.Text(), " ", ""))) {
+            if !SymbolsHasLimits(t.Text()) && !SymbolsFunctionHasLimits(values.Replaced(t.Text(), " ", "")) {
+                self.Emit("\\limits")
+            }
+        } else {
+            if t.Limits() == 0 {
+                if SymbolsHasLimits(t.Text()) || SymbolsFunctionHasLimits(t.Text()) {
+                    self.Emit("\\nolimits")
+                }
+            }
+        }
+    }
+
+    fn NeedsClassWrapper(self, t Token) bool {
+        if t.MinSize() > 0.0 return false
+        if t.Kind() == TokenKind.Ident && cells.CharCount(t.Text()) > 1 return false
+        if t.Text() == "{" || t.Text() == "}" return false
+        if t.Text() == "…" || t.Text() == "⋯" return false
+        if t.Text() == ":" && t.ForcedClass() == AtomClass.Punct return false
+        const sym = SymbolsByChar(t.Text())
+        if !sym.IsNull() && sym.Cls() == t.ForcedClass() return false
+        if SymbolsCharClass(t.Text()) == t.ForcedClass() return false
+        if t.Kind() == TokenKind.Ident && t.Text() == "mod" && t.ForcedClass() == AtomClass.Bin return false
+        return true
+    }
+
+    fn TokenBody(self, t Token) String {
+        const text = t.Text()
+        if t.MinSize() > 0.0 {
+            var size = "big" if t.MinSize() <= 1.2 else ("Big" if t.MinSize() <= 1.8 else ("bigg" if t.MinSize() <= 2.4 else "Bigg"))
+            if t.ForcedClass() == AtomClass.Open {
+                size += "l"
+            } else {
+                if t.ForcedClass() == AtomClass.Close {
+                    size += "r"
+                } else {
+                    if t.ForcedClass() == AtomClass.Rel {
+                        size += "m"
+                    }
+                }
+            }
+            return "\\" + size + LatexWriterDelimiter("" if text == "." else strings.Copy(text))
+        }
+        const subject = t.Kind()
+        match subject {
+            Number: {
+                return text
+            }
+            Ident: {
+                if cells.CharCount(text) > 1 {
+                    const compact = values.Replaced(text, " ", "")
+                    if SymbolsIsTexFunction(compact) && t.ForcedClass() != AtomClass.Bin return "\\" + compact
+                    if compact == "mod" && t.ForcedClass() == AtomClass.Bin return "\\bmod"
+                    if strings.StartsWith(text, "\\") return text
+                    return "\\operatorname" + ("*" if t.Limits() == 1 else "") + "{" + LatexWriterEscapeTextAll(text) + "}"
+                }
+                return LatexWriterSymbolText(text)
+            }
+            Operator: {
+                if t.FenceMiddle() return "\\middle" + LatexWriterDelimiter(text)
+                if text == "−" return "-"
+                if text == "∗" return "*"
+                if text == "{" return "\\{"
+                if text == "}" return "\\}"
+                if text == "‖" return "\\|"
+                if text == "…" {
+                    return "\\ldots" if t.ForcedClass() == AtomClass.Inner || t.ForcedClass() == AtomClass.None else "\\ldots"
+                }
+                if text == "⋯" return "\\cdots"
+                return LatexWriterSymbolText(text)
+            }
+            _: {
+                return LatexWriterEscapeText(text)
+            }
+        }
+    }
+
+    fn Node(self, n FormulaNode, prev FormulaNode) void {
+        if n.IsToken() {
+            self.Token(n.AsToken(), false)
+            return
+        }
+        if n.IsSpace() {
+            self.Emit(SymbolsSpaceCommand(n.AsSpace().Width()))
+            return
+        }
+        if n.IsFrac() {
+            const f = n.AsFrac()
+            if !f.Line() {
+                self.Emit("{" + self.SubWrite(f.Num()) + " \\atop " + self.SubWrite(f.Den()) + "}")
+                return
+            }
+            var cmd = "frac"
+            if f.Bevelled() {
+                cmd = "sfrac"
+            } else {
+                if f.Continued() {
+                    cmd = "cfrac"
+                } else {
+                    if f.Display() == 1 {
+                        cmd = "dfrac"
+                    } else {
+                        if f.Display() == 0 {
+                            cmd = "tfrac"
+                        }
+                    }
+                }
+            }
+            self.Emit("\\" + cmd + self.Braced(f.Num()) + self.Braced(f.Den()))
+            return
+        }
+        if n.IsRadical() {
+            const r = n.AsRadical()
+            if !r.Index().IsNull() {
+                self.Emit("\\sqrt[" + self.SubWrite(r.Index()) + "]" + self.Braced(r.Body()))
+            } else {
+                self.Emit("\\sqrt" + self.Braced(r.Body()))
+            }
+            return
+        }
+        if n.IsScripts() {
+            const s = n.AsScripts()
+            if prev.IsNull() || prev.IsScripts() || prev.IsSpace() || s.Pre() {
+                self.Emit("{}")
+            }
+            const primes = !s.Sup().IsNull() && LatexParserIsPrimeRow(s.Sup())
+            if primes {
+                const p = cells.NewWriter()
+                for i in range(0, s.Sup().Size(), 1) {
+                    p.Append("'")
+                }
+                self.Emit(p.Text())
+            }
+            if !s.Sub().IsNull() {
+                self.Emit("_" + self.ScriptArg(s.Sub()))
+            }
+            if !s.Sup().IsNull() && !primes {
+                self.Emit("^" + self.ScriptArg(s.Sup()))
+            }
+            return
+        }
+        if n.IsUnderOver() {
+            const u = n.AsUnderOver()
+            if u.Body().Size() == 1 && u.Body().Get(0).IsToken() {
+                const bt = u.Body().Get(0).AsToken()
+                const x = LatexWriterXCommand(bt.Text())
+                if !x.IsNone() && bt.Kind() == TokenKind.Operator && !u.Over().IsNull() {
+                    self.Emit("\\" + cells.OrEmpty(x) + ("[" + self.SubWrite(u.Under()) + "]" if !u.Under().IsNull() else "") + self.Braced(u.Over()))
+                    return
+                }
+                if SymbolsIsLargeOp(bt.Text()) || bt.Kind() == TokenKind.Ident && SymbolsFunctionHasLimits(values.Replaced(bt.Text(), " ", "")) {
+                    self.Token(bt, true)
+                    if !SymbolsHasLimits(bt.Text()) && !SymbolsFunctionHasLimits(values.Replaced(bt.Text(), " ", "")) {
+                        self.Emit("\\limits")
+                    }
+                    if !u.Under().IsNull() {
+                        self.Emit("_" + self.ScriptArg(u.Under()))
+                    }
+                    if !u.Over().IsNull() {
+                        self.Emit("^" + self.ScriptArg(u.Over()))
+                    }
+                    return
+                }
+            }
+            var inner = self.Braced(u.Body())
+            if !u.Over().IsNull() {
+                inner = "{\\overset" + self.Braced(u.Over()) + inner + "}"
+            }
+            if !u.Under().IsNull() {
+                inner = "{\\underset" + self.Braced(u.Under()) + inner + "}"
+            }
+            if strings.StartsWith(inner, "{\\") && strings.EndsWith(inner, "}") {
+                inner = cells.Substring(inner, 1, cells.Length(inner) - 2)
+            }
+            self.Emit(inner)
+            return
+        }
+        if n.IsAccent() {
+            const a = n.AsAccent()
+            const info = SymbolsAccentForMark(a.Mark(), a.Stretchy(), a.Under())
+            if !info.IsNull() {
+                self.Emit("\\" + info.Command() + self.Braced(a.Body()))
+            } else {
+                const mr = NewRow()
+                mr.Append(NewTokenOp(a.Mark()).base)
+                self.Emit(("\\underset" if a.Under() else "\\overset") + self.Braced(mr) + self.Braced(a.Body()))
+            }
+            return
+        }
+        if n.IsFenced() {
+            const f = n.AsFenced()
+            if f.Open() == "(" && f.Close() == ")" && f.Body().Size() == 1 && f.Body().Get(0).IsFrac() && !f.Body().Get(0).AsFrac().Line() {
+                const bf = f.Body().Get(0).AsFrac()
+                const cmd = "dbinom" if bf.Display() == 1 else ("tbinom" if bf.Display() == 0 else "binom")
+                self.Emit("\\" + cmd + self.Braced(bf.Num()) + self.Braced(bf.Den()))
+                return
+            }
+            if FencesPlain(f.Open()) && FencesPlain(f.Close()) && f.Open() != "" && f.Close() != "" && FencesSimpleContent(f.Body()) {
+                self.Emit(LatexWriterPlainDelim(f.Open()))
+                self.Row(f.Body())
+                self.Emit(LatexWriterPlainDelim(f.Close()))
+                return
+            }
+            self.Emit("\\left" + LatexWriterDelimiter(f.Open()))
+            if !strings.StartsWith(LatexWriterDelimiter(f.Open()), "\\") {
+            } else {
+                self.Sb().AppendChar(32)
+            }
+            self.Row(f.Body())
+            self.Emit("\\right" + LatexWriterDelimiter(f.Close()))
+            return
+        }
+        if n.IsTable() {
+            self.Table(n.AsTable())
+            return
+        }
+        if n.IsStyle() {
+            const st = n.AsStyle()
+            var body = self.SubWrite(st.Body())
+            if st.ScriptLevel() == 1 {
+                body = "\\scriptstyle " + body
+            } else {
+                if st.ScriptLevel() == 2 {
+                    body = "\\scriptscriptstyle " + body
+                } else {
+                    if st.Display() == 1 {
+                        body = "\\displaystyle " + body
+                    } else {
+                        if st.Display() == 0 {
+                            body = "\\textstyle " + body
+                        }
+                    }
+                }
+            }
+            if st.Display() >= 0 || st.ScriptLevel() >= 0 {
+                body = "{" + body + "}"
+            }
+            if !st.Color().IsNone() {
+                body = "\\textcolor{" + cells.OrEmpty(st.Color()) + "}{" + body + "}"
+            }
+            if !st.Background().IsNone() {
+                body = "\\colorbox{" + cells.OrEmpty(st.Background()) + "}{$" + body + "$}"
+            }
+            if st.Display() < 0 && st.ScriptLevel() < 0 && st.Color().IsNone() && st.Background().IsNone() {
+                body = "{" + body + "}"
+            }
+            self.Emit(body)
+            return
+        }
+        if n.IsEnclose() {
+            const e = n.AsEnclose()
+            var cmd = "boxed"
+            const up = strings.Contains(e.Notation(), "updiagonalstrike")
+            const down = strings.Contains(e.Notation(), "downdiagonalstrike")
+            if up && down {
+                cmd = "xcancel"
+            } else {
+                if up {
+                    cmd = "cancel"
+                } else {
+                    if down {
+                        cmd = "bcancel"
+                    }
+                }
+            }
+            const plain = cells.Strip(values.Replaced(values.Replaced(e.Notation(), "updiagonalstrike", ""), "downdiagonalstrike", ""))
+            const simple = cmd == "boxed" && (e.Notation() == "box" || e.Notation() == "" || e.Notation() == "longdiv") || cmd != "boxed" && plain == ""
+            if !simple {
+                self.Emit("\\enclose{" + cells.Join(",", cells.Split(e.Notation(), " ", 0)) + "}" + self.Braced(e.Body()))
+                return
+            }
+            self.Emit("\\" + cmd + self.Braced(e.Body()))
+            return
+        }
+        if n.IsRef() {
+            const rf = n.AsRef()
+            self.Emit(("\\eqref{" if rf.Paren() else "\\ref{") + rf.Name() + "}")
+            return
+        }
+        if n.IsPhantom() {
+            const p = n.AsPhantom()
+            const cmd = "phantom" if p.KeepWidth() && p.KeepHeight() else ("hphantom" if p.KeepWidth() else "vphantom")
+            if !p.KeepWidth() && p.Body().Size() == 1 && p.Body().Get(0).IsToken() && p.Body().Get(0).AsToken().Text() == "(" {
+                self.Emit("\\mathstrut")
+                return
+            }
+            self.Emit("\\" + cmd + self.Braced(p.Body()))
+            return
+        }
+        if n.IsGroup() {
+            self.Emit(self.Braced(n.AsGroup().Body()))
+            return
+        }
+        if n.IsRow() {
+            self.Row(n.AsRow())
+        }
+    }
+
+    fn Table(self, t Table) void {
+        var env = t.Kind().EnvName()
+        const b = cells.NewWriter()
+        const custom = t.Kind().IsMatrix() && t.Kind() != TableKind.SmallMatrix && values.Replaced(t.Columns(), "c", "") != ""
+        if custom {
+            const o = t.Kind().OpenDelim()
+            b.Append("\\left")
+            b.Append("." if o == "" else SymbolsDelimiterName(o))
+            b.Append(" ")
+            env = "array"
+        }
+        b.Append("\\begin{")
+        b.Append(env)
+        b.Append("}")
+        if t.Kind() == TableKind.Array || custom {
+            const spec = cells.NewWriter()
+            const n = t.ColumnCount()
+            for c in range(0, n, 1) {
+                spec.Append(values.ByteText(t.ColumnAlign(c)))
+                if c < cells.Length(t.ColumnLines()) && c < n - 1 && cells.ByteAt(t.ColumnLines(), c) == 115 {
+                    spec.AppendChar(124)
+                }
+            }
+            b.Append("{")
+            b.Append(spec.Text())
+            b.Append("}")
+        }
+        var r = 0
+        while r < t.Rows().Size() {
+            b.Append(" " if r == 0 else " \\\\ ")
+            const cellsValue = t.Rows().At(r)
+            for c in range(0, cellsValue.Size(), 1) {
+                if c > 0 {
+                    b.Append(" & ")
+                }
+                b.Append(self.SubWrite(cellsValue.At(c)))
+            }
+            if !t.Tags().At(r).IsNone() {
+                b.Append(" \\tag{")
+                b.Append(cells.OrEmpty(t.Tags().At(r)))
+                b.Append("}")
+            } else {
+                if t.Notag().At(r) {
+                    b.Append(" \\notag")
+                }
+            }
+            if !t.Names().At(r).IsNone() {
+                b.Append(" \\label{")
+                b.Append(cells.OrEmpty(t.Names().At(r)))
+                b.Append("}")
+            }
+            r += 1
+        }
+        b.Append(" \\end{")
+        b.Append(env)
+        b.Append("}")
+        if custom {
+            const cl = t.Kind().CloseDelim()
+            b.Append(" \\right")
+            b.Append("." if cl == "" else SymbolsDelimiterName(cl))
+        }
+        self.Emit(b.Text())
+    }
+}
+
+fn NoLatexWriter() LatexWriter { LatexWriter { cell = cells.NullCell<latexWriterData>() } }
+
+fn latexWriterFields() latexWriterData {
+
+    latexWriterData {
+        sb = cells.NewWriter()
+    }
+}
+
+fn freshLatexWriter() LatexWriter {
+
+    LatexWriter { cell = cells.NewCell(latexWriterFields()) }
+}
+
+fn NewLatexWriter() LatexWriter {
+    const made = freshLatexWriter()
+    made
+}
+
+fn LatexWriterWrite(root Row, tag Option<String>, label Option<String>) String {
+    const w = NewLatexWriter()
+    w.Row(root)
+    if !tag.IsNone() {
+        w.Emit("\\tag{" + cells.OrEmpty(tag) + "}")
+    }
+    if !label.IsNone() {
+        w.Emit("\\label{" + cells.OrEmpty(label) + "}")
+    }
+    return cells.Strip(w.Sb().Text())
+}
+
+fn LatexWriterWriteNode(n FormulaNode) String {
+    const w = NewLatexWriter()
+    w.Node(n, NoFormulaNode())
+    return cells.Strip(w.Sb().Text())
+}
+
+fn LatexWriterIsTextRun(n FormulaNode, v MathVariant) bool {
+    const t = n.AsToken()
+    return !t.IsNull() && t.Kind() == TokenKind.Text && t.Variant() == v && !t.Error()
+}
+
+fn LatexWriterVariantApplies(t Token) bool {
+    if t.Error() || t.Kind() == TokenKind.Text return false
+    if t.Variant() == MathVariant.Default return false
+    if t.Kind() == TokenKind.Number && t.Variant() == MathVariant.Normal return false
+    if t.Kind() == TokenKind.Ident && cells.CharCount(t.Text()) > 1 && t.Variant() == MathVariant.Normal return false
+    if t.Kind() == TokenKind.Operator && t.Variant() == MathVariant.Normal return false
+    if t.Kind() == TokenKind.Ident && t.Variant() == MathVariant.Normal && !SymbolsByChar(t.Text()).IsNull() && SymbolsByChar(t.Text()).Category() == "greek" {
+        const c = cells.CharAt(t.Text(), 0)
+        if c >= 0x391 && c <= 0x3a9 return false
+    }
+    return true
+}
+
+fn LatexWriterEscapeText(s String) String {
+    if s == "{" return "\\{"
+    if s == "}" return "\\}"
+    if s == "\\" return "\\textbackslash{}"
+    if s == "%" return "\\%"
+    if s == "$" return "\\$"
+    if s == "&" return "\\&"
+    if s == "#" return "\\#"
+    if s == "_" return "\\_"
+    if s == " " return "~"
+    return strings.Copy(s)
+}
+
+fn LatexWriterEscapeTextAll(s String) String {
+    const sb = cells.NewWriter()
+    var i = 0
+    var c u32 = 0
+    while cells.NextChar(s, &i, &c) {
+        sb.Append(LatexWriterEscapeText(cells.CharText(c)))
+    }
+    return sb.Text()
+}
+
+fn LatexWriterSymbolText(text String) String {
+    if text == "#" return "\\#"
+    if text == "$" return "\\$"
+    if text == "%" return "\\%"
+    if text == "&" return "\\&"
+    if text == "_" return "\\_"
+    if text == "\\" return "\\backslash"
+    if text == "′" return "\\prime"
+    if text == "|" || text == "(" || text == ")" || text == "[" || text == "]" || text == "<" || text == ">" || text == "=" || text == "+" || text == "," || text == ";" || text == ":" || text == "!" || text == "?" || text == "." || text == "/" {
+        return strings.Copy(text)
+    }
+    if cells.CharCount(text) == 2 && cells.CharAt(text, cells.CharOffset(text, 1)) == 0x338 return "\\not" + LatexWriterSymbolText(cells.Substring(text, 0, cells.CharOffset(text, 1)))
+    const cmd = SymbolsCommandForChar(text)
+    if !cmd.IsNone() {
+        if cells.IsText(cmd, "lbrace") return "\\{"
+        if cells.IsText(cmd, "rbrace") return "\\}"
+        if cells.IsText(cmd, "lbrack") return "["
+        if cells.IsText(cmd, "rbrack") return "]"
+        if cells.IsText(cmd, "vert") return "|"
+        if cells.IsText(cmd, "Vert") return "\\|"
+        if cells.IsText(cmd, "colon") return ":"
+        if cells.IsText(cmd, "backslash") return "\\backslash"
+        return "\\" + cells.OrEmpty(cmd)
+    }
+    return strings.Copy(text)
+}
+
+fn LatexWriterDelimiter(ch String) String {
+    return SymbolsDelimiterName(ch)
+}
+
+fn LatexWriterSimpleFenceContent(body Row) bool {
+    for n in body.Items().Items() {
+        if n.IsToken() {
+            const t = n.AsToken()
+            if t.FenceMiddle() || t.MinSize() > 0.0 return false
+            if SymbolsIsLargeOp(t.Text()) return false
+            continue
+        }
+        if n.IsSpace() continue
+        if n.IsScripts() {
+            const s = n.AsScripts()
+            for slot in s.Slots().Items() {
+                if !LatexWriterFlatContent(slot) return false
+            }
+            continue
+        }
+        if n.IsGroup() || n.IsAccent() {
+            if n.IsAccent() && n.AsAccent().IsBrace() return false
+            if !LatexWriterFlatContent(n.Slots().At(0)) return false
+            continue
+        }
+        return false
+    }
+    return true
+}
+
+fn LatexWriterFlatContent(r Row) bool {
+    for n in r.Items().Items() {
+        if n.IsToken() || n.IsSpace() continue
+        if n.IsGroup() && LatexWriterFlatContent(n.AsGroup().Body()) continue
+        return false
+    }
+    return true
+}
+
+fn LatexWriterPlainFence(d String) bool {
+    return d == "(" || d == ")" || d == "[" || d == "]" || d == "|" || d == "{" || d == "}" || d == "‖" || d == "⟨" || d == "⟩" || d == "⌊" || d == "⌋" || d == "⌈" || d == "⌉"
+}
+
+fn LatexWriterPlainDelim(d String) String {
+    if d == "{" return "\\{"
+    if d == "}" return "\\}"
+    if d == "‖" return "\\|"
+    return SymbolsDelimiterName(d)
+}
+
+fn LatexWriterXCommand(arrow String) Option<String> {
+    if arrow == "→" return .Some("xrightarrow")
+    if arrow == "←" return .Some("xleftarrow")
+    if arrow == "↔" return .Some("xleftrightarrow")
+    if arrow == "⇒" return .Some("xRightarrow")
+    if arrow == "⇐" return .Some("xLeftarrow")
+    if arrow == "⇔" return .Some("xLeftrightarrow")
+    if arrow == "↦" return .Some("xmapsto")
+    if arrow == "↪" return .Some("xhookrightarrow")
+    if arrow == "↩" return .Some("xhookleftarrow")
+    if arrow == "⇌" return .Some("xrightleftharpoons")
+    return .None
+}

@@ -1,0 +1,675 @@
+package formula
+
+import sinty.cells
+import sinty.numeric
+import sinty.values
+import std.text as strings
+
+enum ItemKind {
+    Glyph
+    Rule
+    Frame
+    Line
+    Placeholder
+    Ellipse
+    Background
+    Pending
+}
+
+methods ItemKind {
+    fn Value(self) i32 {
+        match self {
+            Glyph: 0
+            Rule: 1
+            Frame: 2
+            Line: 3
+            Placeholder: 4
+            Ellipse: 5
+            Background: 6
+            Pending: 7
+        }
+    }
+}
+
+/// Returns the value with a number, or the first one.
+fn ItemKindOf(value i32) ItemKind {
+    if value == 1 return ItemKind.Rule
+    if value == 2 return ItemKind.Frame
+    if value == 3 return ItemKind.Line
+    if value == 4 return ItemKind.Placeholder
+    if value == 5 return ItemKind.Ellipse
+    if value == 6 return ItemKind.Background
+    if value == 7 return ItemKind.Pending
+    ItemKind.Glyph
+}
+
+struct itemData {
+    kind ItemKind
+    x f64
+    y f64
+    w f64
+    h f64
+    glyph u32
+    size f64
+    font MathFont
+    sx f64
+    sy f64
+    color Option<String>
+    text String
+}
+
+struct Item implements cells.Handle<Item> {
+    cell cells.Cell<itemData>
+
+    fn Clone(self) Item { Item { cell = self.cell.Clone() } }
+
+    fn Same(self, other Item) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Kind(self) ItemKind { cells.Read(self.cell, fn(data itemData) ItemKind { data.kind }) }
+
+    fn SetKind(self, value ItemKind) void { self.cell.Edit(fn(&data itemData) void capture(value) { data.kind = value }) }
+
+    fn X(self) f64 { cells.Read(self.cell, fn(data itemData) f64 { data.x }) }
+
+    fn SetX(self, value f64) void { self.cell.Edit(fn(&data itemData) void capture(value) { data.x = value }) }
+
+    fn Y(self) f64 { cells.Read(self.cell, fn(data itemData) f64 { data.y }) }
+
+    fn SetY(self, value f64) void { self.cell.Edit(fn(&data itemData) void capture(value) { data.y = value }) }
+
+    fn W(self) f64 { cells.Read(self.cell, fn(data itemData) f64 { data.w }) }
+
+    fn SetW(self, value f64) void { self.cell.Edit(fn(&data itemData) void capture(value) { data.w = value }) }
+
+    fn H(self) f64 { cells.Read(self.cell, fn(data itemData) f64 { data.h }) }
+
+    fn SetH(self, value f64) void { self.cell.Edit(fn(&data itemData) void capture(value) { data.h = value }) }
+
+    fn Glyph(self) u32 { cells.Read(self.cell, fn(data itemData) u32 { data.glyph }) }
+
+    fn SetGlyph(self, value u32) void { self.cell.Edit(fn(&data itemData) void capture(value) { data.glyph = value }) }
+
+    fn Size(self) f64 { cells.Read(self.cell, fn(data itemData) f64 { data.size }) }
+
+    fn SetSize(self, value f64) void { self.cell.Edit(fn(&data itemData) void capture(value) { data.size = value }) }
+
+    fn Font(self) MathFont { cells.Read(self.cell, fn(data itemData) MathFont { data.font.Clone() }) }
+
+    fn SetFont(self, value MathFont) void { self.cell.Edit(fn(&data itemData) void capture(value) { data.font = value.Clone() }) }
+
+    fn Sx(self) f64 { cells.Read(self.cell, fn(data itemData) f64 { data.sx }) }
+
+    fn SetSx(self, value f64) void { self.cell.Edit(fn(&data itemData) void capture(value) { data.sx = value }) }
+
+    fn Sy(self) f64 { cells.Read(self.cell, fn(data itemData) f64 { data.sy }) }
+
+    fn SetSy(self, value f64) void { self.cell.Edit(fn(&data itemData) void capture(value) { data.sy = value }) }
+
+    fn Color(self) Option<String> { cells.Read(self.cell, fn(data itemData) Option<String> { cells.CopyOption(data.color) }) }
+
+    fn SetColor(self, value Option<String>) void { self.cell.Edit(fn(&data itemData) void capture(value) { data.color = cells.CopyOption(value) }) }
+
+    fn Text(self) String { cells.Read(self.cell, fn(data itemData) String { strings.Copy(data.text) }) }
+
+    fn SetText(self, value String) void { self.cell.Edit(fn(&data itemData) void capture(value) { data.text = strings.Copy(value) }) }
+}
+
+fn NoItem() Item { Item { cell = cells.NullCell<itemData>() } }
+
+fn itemFields() itemData {
+
+    itemData {
+        kind = ItemKind.Glyph
+        x = 0.0
+        y = 0.0
+        w = 0.0
+        h = 0.0
+        glyph = 0
+        size = 0.0
+        font = NoMathFont()
+        sx = 1.0
+        sy = 1.0
+        color = .None
+        text = ""
+    }
+}
+
+fn freshItem() Item {
+
+    Item { cell = cells.NewCell(itemFields()) }
+}
+
+fn NewItem(kind ItemKind) Item {
+    const made = freshItem()
+    made.SetKind(kind)
+    made
+}
+
+struct childData {
+    box MBox
+    x f64
+    y f64
+}
+
+struct Child implements cells.Handle<Child> {
+    cell cells.Cell<childData>
+
+    fn Clone(self) Child { Child { cell = self.cell.Clone() } }
+
+    fn Same(self, other Child) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Box(self) MBox { cells.Read(self.cell, fn(data childData) MBox { data.box.Clone() }) }
+
+    fn SetBox(self, value MBox) void { self.cell.Edit(fn(&data childData) void capture(value) { data.box = value.Clone() }) }
+
+    fn X(self) f64 { cells.Read(self.cell, fn(data childData) f64 { data.x }) }
+
+    fn SetX(self, value f64) void { self.cell.Edit(fn(&data childData) void capture(value) { data.x = value }) }
+
+    fn Y(self) f64 { cells.Read(self.cell, fn(data childData) f64 { data.y }) }
+
+    fn SetY(self, value f64) void { self.cell.Edit(fn(&data childData) void capture(value) { data.y = value }) }
+}
+
+fn NoChild() Child { Child { cell = cells.NullCell<childData>() } }
+
+fn childFields() childData {
+
+    childData {
+        box = NoMBox()
+        x = 0.0
+        y = 0.0
+    }
+}
+
+fn freshChild() Child {
+
+    Child { cell = cells.NewCell(childFields()) }
+}
+
+fn NewChild(box MBox, x f64, y f64) Child {
+    const made = freshChild()
+    made.SetBox(box.Clone())
+    made.SetX(x)
+    made.SetY(y)
+    made
+}
+
+struct mBoxData {
+    width f64
+    ascent f64
+    descent f64
+    italic f64
+    cls AtomClass
+    limits bool
+    largeop bool
+    singleGlyph bool
+    stretched bool
+    accentX f64
+    items cells.List<Item>
+    children cells.List<Child>
+    row Row
+    carets cells.List<f64>
+    caretYs cells.List<f64>
+    lineCount i32
+    node FormulaNode
+    color Option<String>
+    hidden bool
+}
+
+struct MBox implements cells.Handle<MBox> {
+    cell cells.Cell<mBoxData>
+
+    fn Clone(self) MBox { MBox { cell = self.cell.Clone() } }
+
+    fn Same(self, other MBox) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Width(self) f64 { cells.Read(self.cell, fn(data mBoxData) f64 { data.width }) }
+
+    fn SetWidth(self, value f64) void { self.cell.Edit(fn(&data mBoxData) void capture(value) { data.width = value }) }
+
+    fn Ascent(self) f64 { cells.Read(self.cell, fn(data mBoxData) f64 { data.ascent }) }
+
+    fn SetAscent(self, value f64) void { self.cell.Edit(fn(&data mBoxData) void capture(value) { data.ascent = value }) }
+
+    fn Descent(self) f64 { cells.Read(self.cell, fn(data mBoxData) f64 { data.descent }) }
+
+    fn SetDescent(self, value f64) void { self.cell.Edit(fn(&data mBoxData) void capture(value) { data.descent = value }) }
+
+    fn Italic(self) f64 { cells.Read(self.cell, fn(data mBoxData) f64 { data.italic }) }
+
+    fn SetItalic(self, value f64) void { self.cell.Edit(fn(&data mBoxData) void capture(value) { data.italic = value }) }
+
+    fn Cls(self) AtomClass { cells.Read(self.cell, fn(data mBoxData) AtomClass { data.cls }) }
+
+    fn SetCls(self, value AtomClass) void { self.cell.Edit(fn(&data mBoxData) void capture(value) { data.cls = value }) }
+
+    fn Limits(self) bool { cells.Read(self.cell, fn(data mBoxData) bool { data.limits }) }
+
+    fn SetLimits(self, value bool) void { self.cell.Edit(fn(&data mBoxData) void capture(value) { data.limits = value }) }
+
+    fn Largeop(self) bool { cells.Read(self.cell, fn(data mBoxData) bool { data.largeop }) }
+
+    fn SetLargeop(self, value bool) void { self.cell.Edit(fn(&data mBoxData) void capture(value) { data.largeop = value }) }
+
+    fn SingleGlyph(self) bool { cells.Read(self.cell, fn(data mBoxData) bool { data.singleGlyph }) }
+
+    fn SetSingleGlyph(self, value bool) void { self.cell.Edit(fn(&data mBoxData) void capture(value) { data.singleGlyph = value }) }
+
+    fn Stretched(self) bool { cells.Read(self.cell, fn(data mBoxData) bool { data.stretched }) }
+
+    fn SetStretched(self, value bool) void { self.cell.Edit(fn(&data mBoxData) void capture(value) { data.stretched = value }) }
+
+    fn AccentX(self) f64 { cells.Read(self.cell, fn(data mBoxData) f64 { data.accentX }) }
+
+    fn SetAccentX(self, value f64) void { self.cell.Edit(fn(&data mBoxData) void capture(value) { data.accentX = value }) }
+
+    fn Items(self) cells.List<Item> { cells.Read(self.cell, fn(data mBoxData) cells.List<Item> { data.items.Clone() }) }
+
+    fn SetItems(self, value cells.List<Item>) void { self.cell.Edit(fn(&data mBoxData) void capture(value) { data.items = value.Clone() }) }
+
+    fn Children(self) cells.List<Child> { cells.Read(self.cell, fn(data mBoxData) cells.List<Child> { data.children.Clone() }) }
+
+    fn SetChildren(self, value cells.List<Child>) void { self.cell.Edit(fn(&data mBoxData) void capture(value) { data.children = value.Clone() }) }
+
+    fn Row(self) Row { cells.Read(self.cell, fn(data mBoxData) Row { data.row.Clone() }) }
+
+    fn SetRow(self, value Row) void { self.cell.Edit(fn(&data mBoxData) void capture(value) { data.row = value.Clone() }) }
+
+    fn Carets(self) cells.List<f64> { cells.Read(self.cell, fn(data mBoxData) cells.List<f64> { data.carets.Clone() }) }
+
+    fn SetCarets(self, value cells.List<f64>) void { self.cell.Edit(fn(&data mBoxData) void capture(value) { data.carets = value.Clone() }) }
+
+    fn CaretYs(self) cells.List<f64> { cells.Read(self.cell, fn(data mBoxData) cells.List<f64> { data.caretYs.Clone() }) }
+
+    fn SetCaretYs(self, value cells.List<f64>) void { self.cell.Edit(fn(&data mBoxData) void capture(value) { data.caretYs = value.Clone() }) }
+
+    fn LineCount(self) i32 { cells.Read(self.cell, fn(data mBoxData) i32 { data.lineCount }) }
+
+    fn SetLineCount(self, value i32) void { self.cell.Edit(fn(&data mBoxData) void capture(value) { data.lineCount = value }) }
+
+    fn Node(self) FormulaNode { cells.Read(self.cell, fn(data mBoxData) FormulaNode { data.node.Clone() }) }
+
+    fn SetNode(self, value FormulaNode) void { self.cell.Edit(fn(&data mBoxData) void capture(value) { data.node = value.Clone() }) }
+
+    fn Color(self) Option<String> { cells.Read(self.cell, fn(data mBoxData) Option<String> { cells.CopyOption(data.color) }) }
+
+    fn SetColor(self, value Option<String>) void { self.cell.Edit(fn(&data mBoxData) void capture(value) { data.color = cells.CopyOption(value) }) }
+
+    fn Hidden(self) bool { cells.Read(self.cell, fn(data mBoxData) bool { data.hidden }) }
+
+    fn SetHidden(self, value bool) void { self.cell.Edit(fn(&data mBoxData) void capture(value) { data.hidden = value }) }
+
+    fn Height(self) f64 {
+        return self.Ascent() + self.Descent()
+    }
+
+    fn Add(self, b MBox, x f64, y f64) void {
+        self.Children().Add(NewChild(b, x, y))
+    }
+
+    fn AddItem(self, it Item) void {
+        self.Items().Add(it.Clone())
+    }
+
+    fn GrowToChildren(self) void {
+        for c in self.Children().Items() {
+            self.SetAscent(numeric.Max(self.Ascent(), c.Box().Ascent() - c.Y()))
+            self.SetDescent(numeric.Max(self.Descent(), c.Box().Descent() + c.Y()))
+        }
+    }
+
+    fn Wrap(self, dx f64, dy f64) MBox {
+        const b = NewMBox()
+        b.Add(self, dx, dy)
+        b.SetWidth(self.Width() + dx)
+        b.SetAscent(self.Ascent() - dy)
+        b.SetDescent(self.Descent() + dy)
+        return b
+    }
+}
+
+fn NoMBox() MBox { MBox { cell = cells.NullCell<mBoxData>() } }
+
+fn mBoxFields() mBoxData {
+
+    mBoxData {
+        width = 0.0
+        ascent = 0.0
+        descent = 0.0
+        italic = 0.0
+        cls = AtomClass.Ord
+        limits = false
+        largeop = false
+        singleGlyph = false
+        stretched = false
+        accentX = -1.0
+        items = cells.Handles<Item>()
+        children = cells.Handles<Child>()
+        row = NoRow()
+        carets = cells.Reals()
+        caretYs = cells.Reals()
+        lineCount = 1
+        node = NoFormulaNode()
+        color = .None
+        hidden = false
+    }
+}
+
+fn freshMBox() MBox {
+
+    MBox { cell = cells.NewCell(mBoxFields()) }
+}
+
+fn NewMBox() MBox {
+    const made = freshMBox()
+    made
+}
+
+fn NewMBoxEmpty(width f64) MBox {
+    const made = freshMBox()
+    made.SetWidth(width)
+    made
+}
+
+struct rowGeomData {
+    row Row
+    x f64
+    y f64
+    ascent f64
+    descent f64
+    width f64
+    carets cells.List<f64>
+    caretYs cells.List<f64>
+    depth i32
+}
+
+struct RowGeom implements cells.Handle<RowGeom> {
+    cell cells.Cell<rowGeomData>
+
+    fn Clone(self) RowGeom { RowGeom { cell = self.cell.Clone() } }
+
+    fn Same(self, other RowGeom) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Row(self) Row { cells.Read(self.cell, fn(data rowGeomData) Row { data.row.Clone() }) }
+
+    fn SetRow(self, value Row) void { self.cell.Edit(fn(&data rowGeomData) void capture(value) { data.row = value.Clone() }) }
+
+    fn X(self) f64 { cells.Read(self.cell, fn(data rowGeomData) f64 { data.x }) }
+
+    fn SetX(self, value f64) void { self.cell.Edit(fn(&data rowGeomData) void capture(value) { data.x = value }) }
+
+    fn Y(self) f64 { cells.Read(self.cell, fn(data rowGeomData) f64 { data.y }) }
+
+    fn SetY(self, value f64) void { self.cell.Edit(fn(&data rowGeomData) void capture(value) { data.y = value }) }
+
+    fn Ascent(self) f64 { cells.Read(self.cell, fn(data rowGeomData) f64 { data.ascent }) }
+
+    fn SetAscent(self, value f64) void { self.cell.Edit(fn(&data rowGeomData) void capture(value) { data.ascent = value }) }
+
+    fn Descent(self) f64 { cells.Read(self.cell, fn(data rowGeomData) f64 { data.descent }) }
+
+    fn SetDescent(self, value f64) void { self.cell.Edit(fn(&data rowGeomData) void capture(value) { data.descent = value }) }
+
+    fn Width(self) f64 { cells.Read(self.cell, fn(data rowGeomData) f64 { data.width }) }
+
+    fn SetWidth(self, value f64) void { self.cell.Edit(fn(&data rowGeomData) void capture(value) { data.width = value }) }
+
+    fn Carets(self) cells.List<f64> { cells.Read(self.cell, fn(data rowGeomData) cells.List<f64> { data.carets.Clone() }) }
+
+    fn SetCarets(self, value cells.List<f64>) void { self.cell.Edit(fn(&data rowGeomData) void capture(value) { data.carets = value.Clone() }) }
+
+    fn CaretYs(self) cells.List<f64> { cells.Read(self.cell, fn(data rowGeomData) cells.List<f64> { data.caretYs.Clone() }) }
+
+    fn SetCaretYs(self, value cells.List<f64>) void { self.cell.Edit(fn(&data rowGeomData) void capture(value) { data.caretYs = value.Clone() }) }
+
+    fn Depth(self) i32 { cells.Read(self.cell, fn(data rowGeomData) i32 { data.depth }) }
+
+    fn SetDepth(self, value i32) void { self.cell.Edit(fn(&data rowGeomData) void capture(value) { data.depth = value }) }
+}
+
+fn NoRowGeom() RowGeom { RowGeom { cell = cells.NullCell<rowGeomData>() } }
+
+fn rowGeomFields() rowGeomData {
+
+    rowGeomData {
+        row = NoRow()
+        x = 0.0
+        y = 0.0
+        ascent = 0.0
+        descent = 0.0
+        width = 0.0
+        carets = cells.NullList<f64>()
+        caretYs = cells.Reals()
+        depth = 0
+    }
+}
+
+fn freshRowGeom() RowGeom {
+
+    RowGeom { cell = cells.NewCell(rowGeomFields()) }
+}
+
+fn NewRowGeom() RowGeom {
+    const made = freshRowGeom()
+    made
+}
+
+struct nodeRectData {
+    node FormulaNode
+    x f64
+    y f64
+    width f64
+    ascent f64
+    descent f64
+}
+
+struct NodeRect implements cells.Handle<NodeRect> {
+    cell cells.Cell<nodeRectData>
+
+    fn Clone(self) NodeRect { NodeRect { cell = self.cell.Clone() } }
+
+    fn Same(self, other NodeRect) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Node(self) FormulaNode { cells.Read(self.cell, fn(data nodeRectData) FormulaNode { data.node.Clone() }) }
+
+    fn SetNode(self, value FormulaNode) void { self.cell.Edit(fn(&data nodeRectData) void capture(value) { data.node = value.Clone() }) }
+
+    fn X(self) f64 { cells.Read(self.cell, fn(data nodeRectData) f64 { data.x }) }
+
+    fn SetX(self, value f64) void { self.cell.Edit(fn(&data nodeRectData) void capture(value) { data.x = value }) }
+
+    fn Y(self) f64 { cells.Read(self.cell, fn(data nodeRectData) f64 { data.y }) }
+
+    fn SetY(self, value f64) void { self.cell.Edit(fn(&data nodeRectData) void capture(value) { data.y = value }) }
+
+    fn Width(self) f64 { cells.Read(self.cell, fn(data nodeRectData) f64 { data.width }) }
+
+    fn SetWidth(self, value f64) void { self.cell.Edit(fn(&data nodeRectData) void capture(value) { data.width = value }) }
+
+    fn Ascent(self) f64 { cells.Read(self.cell, fn(data nodeRectData) f64 { data.ascent }) }
+
+    fn SetAscent(self, value f64) void { self.cell.Edit(fn(&data nodeRectData) void capture(value) { data.ascent = value }) }
+
+    fn Descent(self) f64 { cells.Read(self.cell, fn(data nodeRectData) f64 { data.descent }) }
+
+    fn SetDescent(self, value f64) void { self.cell.Edit(fn(&data nodeRectData) void capture(value) { data.descent = value }) }
+}
+
+fn NoNodeRect() NodeRect { NodeRect { cell = cells.NullCell<nodeRectData>() } }
+
+fn nodeRectFields() nodeRectData {
+
+    nodeRectData {
+        node = NoFormulaNode()
+        x = 0.0
+        y = 0.0
+        width = 0.0
+        ascent = 0.0
+        descent = 0.0
+    }
+}
+
+fn freshNodeRect() NodeRect {
+
+    NodeRect { cell = cells.NewCell(nodeRectFields()) }
+}
+
+fn NewNodeRect() NodeRect {
+    const made = freshNodeRect()
+    made
+}
+
+struct geometryData {
+    rows cells.Map<Row, RowGeom>
+    rowList cells.List<RowGeom>
+    nodes cells.Map<FormulaNode, NodeRect>
+}
+
+struct Geometry implements cells.Handle<Geometry> {
+    cell cells.Cell<geometryData>
+
+    fn Clone(self) Geometry { Geometry { cell = self.cell.Clone() } }
+
+    fn Same(self, other Geometry) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Rows(self) cells.Map<Row, RowGeom> { cells.Read(self.cell, fn(data geometryData) cells.Map<Row, RowGeom> { data.rows.Clone() }) }
+
+    fn SetRows(self, value cells.Map<Row, RowGeom>) void { self.cell.Edit(fn(&data geometryData) void capture(value) { data.rows = value.Clone() }) }
+
+    fn RowList(self) cells.List<RowGeom> { cells.Read(self.cell, fn(data geometryData) cells.List<RowGeom> { data.rowList.Clone() }) }
+
+    fn SetRowList(self, value cells.List<RowGeom>) void { self.cell.Edit(fn(&data geometryData) void capture(value) { data.rowList = value.Clone() }) }
+
+    fn Nodes(self) cells.Map<FormulaNode, NodeRect> { cells.Read(self.cell, fn(data geometryData) cells.Map<FormulaNode, NodeRect> { data.nodes.Clone() }) }
+
+    fn SetNodes(self, value cells.Map<FormulaNode, NodeRect>) void { self.cell.Edit(fn(&data geometryData) void capture(value) { data.nodes = value.Clone() }) }
+
+    fn Walk(self, b MBox, x f64, y f64, depth i32) void {
+        if !b.Row().IsNull() && !self.Rows().Has(b.Row()) {
+            const rg = NewRowGeom()
+            rg.SetRow(b.Row())
+            rg.SetX(x)
+            rg.SetY(y)
+            rg.SetAscent(b.Ascent())
+            rg.SetDescent(b.Descent())
+            rg.SetWidth(b.Width())
+            rg.SetDepth(depth)
+            rg.SetCarets(values.RealsFilled(b.Carets().Size(), 0.0))
+            for i in range(0, b.Carets().Size(), 1) {
+                rg.Carets().Set(i, x + b.Carets().At(i))
+            }
+            if b.CaretYs().Size() == b.Carets().Size() {
+                rg.SetCaretYs(values.RealsFilled(b.CaretYs().Size(), 0.0))
+                for i in range(0, b.CaretYs().Size(), 1) {
+                    rg.CaretYs().Set(i, y + b.CaretYs().At(i))
+                }
+            }
+            self.Rows().Set(b.Row(), rg.Clone())
+            self.RowList().Add(rg.Clone())
+        }
+        if !b.Node().IsNull() && !self.Nodes().Has(b.Node()) {
+            const nr = NewNodeRect()
+            nr.SetNode(b.Node())
+            nr.SetX(x)
+            nr.SetY(y)
+            nr.SetWidth(b.Width())
+            nr.SetAscent(b.Ascent())
+            nr.SetDescent(b.Descent())
+            self.Nodes().Set(b.Node(), nr.Clone())
+        }
+        for c in b.Children().Items() {
+            self.Walk(c.Box(), x + c.X(), y + c.Y(), depth + 1)
+        }
+    }
+
+    fn RowAt(self, px f64, py f64) RowGeom {
+        var best = NoRowGeom()
+        var bestScore = numeric.MaxReal()
+        for rg in self.RowList().Items() {
+            const pad = 2.0
+            const top = rg.Y() - rg.Ascent() - pad
+            const bottom = rg.Y() + rg.Descent() + pad
+            const left = rg.X() - pad
+            const right = rg.X() + rg.Width() + pad
+            const dx = left - px if px < left else (px - right if px > right else 0.0)
+            const dy = top - py if py < top else (py - bottom if py > bottom else 0.0)
+            const dist = dx + dy * 1.5
+            const area = (right - left) * (bottom - top)
+            const score = dist * 10000.0 + area - f64.From(rg.Depth()) * 0.01
+            if score < bestScore {
+                bestScore = score
+                best = rg.Clone()
+            }
+        }
+        return best
+    }
+}
+
+fn NoGeometry() Geometry { Geometry { cell = cells.NullCell<geometryData>() } }
+
+fn geometryFields() geometryData {
+
+    geometryData {
+        rows = cells.NewMap<Row, RowGeom>(fn(value Row) Row { value.Clone() }, fn(left Row, right Row) bool { left.Same(right) }, fn(value Row) u64 { value.Id() }, fn(value RowGeom) RowGeom { value.Clone() })
+        rowList = cells.Handles<RowGeom>()
+        nodes = cells.NewMap<FormulaNode, NodeRect>(fn(value FormulaNode) FormulaNode { value.Clone() }, fn(left FormulaNode, right FormulaNode) bool { left.Same(right) }, fn(value FormulaNode) u64 { value.Id() }, fn(value NodeRect) NodeRect { value.Clone() })
+    }
+}
+
+fn freshGeometry() Geometry {
+
+    Geometry { cell = cells.NewCell(geometryFields()) }
+}
+
+fn NewGeometry() Geometry {
+    const made = freshGeometry()
+    made
+}
+
+fn GeometryCompute(root MBox, x f64, y f64) Geometry {
+    const g = NewGeometry()
+    g.Walk(root, x, y, 0)
+    return g
+}
+
+fn GeometryNearestCaret(rg RowGeom, px f64, py f64) i32 {
+    var best = 0
+    var bd = numeric.MaxReal()
+    const lines = rg.CaretYs().Size() == rg.Carets().Size() && !numeric.IsNaN(py)
+    for i in range(0, rg.Carets().Size(), 1) {
+        var d = numeric.Abs(rg.Carets().At(i) - px)
+        if lines {
+            d += numeric.Abs(rg.CaretYs().At(i) - py) * 4.0
+        }
+        if d < bd {
+            bd = d
+            best = i
+        }
+    }
+    return best
+}
