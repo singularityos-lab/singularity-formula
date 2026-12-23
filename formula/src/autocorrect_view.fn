@@ -145,7 +145,7 @@ struct AutoCorrectView implements cells.Handle<AutoCorrectView> {
             x.SetPixelSize(12)
             box.Append(x)
             chip.SetChild(box)
-            chip.SetTooltipText(i18n.Fill1(i18n.Tr("Remove \"%s\""), f))
+            chip.SetTooltipText(i18n.Fill1(i18n.TrIn("singularity-formula", "Remove \"%s\""), f))
             const name = strings.Copy(f)
             const owner = self.Clone()
             const name2 = strings.Copy(name)
@@ -178,7 +178,7 @@ struct AutoCorrectView implements cells.Handle<AutoCorrectView> {
             shown += 1
             const row = sinty.NewActionRow(k, AutoCorrectViewDisplayValue(v))
             if self.Ac().IsCustom(k) {
-                const tag = sit.NewLabel(i18n.Tr("Yours"))
+                const tag = sit.NewLabel(i18n.TrIn("singularity-formula", "Yours"))
                 tag.AddCssClass("caption")
                 tag.AddCssClass("dim-label")
                 row.AddSuffix(tag)
@@ -186,7 +186,7 @@ struct AutoCorrectView implements cells.Handle<AutoCorrectView> {
             const rm = sit.NewButtonFromIconName("user-trash-symbolic")
             rm.AddCssClass("flat")
             rm.SetValign(sit.Align.Center)
-            rm.SetTooltipText(i18n.Tr("Remove"))
+            rm.SetTooltipText(i18n.TrIn("singularity-formula", "Remove"))
             const key = strings.Copy(k)
             const owner = self.Clone()
             const key2 = strings.Copy(key)
@@ -198,7 +198,7 @@ struct AutoCorrectView implements cells.Handle<AutoCorrectView> {
             self.EntriesGroup().AddRow(row.AsWidget())
         }
         if shown == 0 {
-            const none = sinty.NewActionRow(i18n.Tr("No Matches"), i18n.Tr("No entry matches your search."))
+            const none = sinty.NewActionRow(i18n.TrIn("singularity-formula", "No Matches"), i18n.TrIn("singularity-formula", "No entry matches your search."))
             self.EntriesGroup().AddRow(none.AsWidget())
         }
     }
@@ -235,8 +235,8 @@ fn NewAutoCorrectView(ac mathobjects.AutoCorrect) AutoCorrectView {
     made.base().SetMarginStart(6)
     made.base().SetMarginEnd(6)
     made.base().SetMarginBottom(12)
-    const options = sinty.NewDescribedPreferencesGroup(i18n.Tr("Math AutoCorrect"), i18n.Tr("Type a name such as \\alpha and a space to replace it"))
-    made.SetEnabledRow(sinty.NewSwitchRow(i18n.Tr("Replace While Typing"), "", ac.Enabled()))
+    const options = sinty.NewDescribedPreferencesGroup(i18n.TrIn("singularity-formula", "Math AutoCorrect"), i18n.TrIn("singularity-formula", "Type a name such as \\alpha and a space to replace it"))
+    made.SetEnabledRow(sinty.NewSwitchRow(i18n.TrIn("singularity-formula", "Replace While Typing"), "", ac.Enabled()))
     const owner = made.Clone()
     const ac2 = ac.Clone()
     discard made.EnabledRow().Switch.OnNotify("active", fn() void capture($owner, $ac2) {
@@ -245,7 +245,7 @@ fn NewAutoCorrectView(ac mathobjects.AutoCorrect) AutoCorrectView {
         owner.Save()
     })
     options.AddRow(made.EnabledRow().AsWidget())
-    made.SetOutsideRow(sinty.NewSwitchRow(i18n.Tr("Use Outside Equations"), i18n.Tr("Write replaces names in normal text too"), ac.ReplaceOutsideMath()))
+    made.SetOutsideRow(sinty.NewSwitchRow(i18n.TrIn("singularity-formula", "Use Outside Equations"), i18n.TrIn("singularity-formula", "Write replaces names in normal text too"), ac.ReplaceOutsideMath()))
     const owner2 = made.Clone()
     const ac3 = ac.Clone()
     discard made.OutsideRow().Switch.OnNotify("active", fn() void capture($owner2, $ac3) {
@@ -255,14 +255,14 @@ fn NewAutoCorrectView(ac mathobjects.AutoCorrect) AutoCorrectView {
     })
     options.AddRow(made.OutsideRow().AsWidget())
     made.base().Append(options.AsWidget())
-    const addGroup = sinty.NewPreferencesGroup(i18n.Tr("New Entry"))
-    made.SetKeyRow(sinty.NewEntryRow(i18n.Tr("Replace, for example \\RR"), ""))
-    made.SetValueRow(sinty.NewEntryRow(i18n.Tr("With, for example ℝ"), ""))
+    const addGroup = sinty.NewPreferencesGroup(i18n.TrIn("singularity-formula", "New Entry"))
+    made.SetKeyRow(sinty.NewEntryRow(i18n.TrIn("singularity-formula", "Replace, for example \\RR"), ""))
+    made.SetValueRow(sinty.NewEntryRow(i18n.TrIn("singularity-formula", "With, for example ℝ"), ""))
     const owner3 = made.Clone()
     discard made.ValueRow().Entry.OnActivate(fn() void capture($owner3) { discard owner3.AddEntry() })
     addGroup.AddRow(made.KeyRow().AsWidget())
     addGroup.AddRow(made.ValueRow().AsWidget())
-    const addBtn = sit.NewButtonWithLabel(i18n.Tr("Add Entry"))
+    const addBtn = sit.NewButtonWithLabel(i18n.TrIn("singularity-formula", "Add Entry"))
     addBtn.AddCssClass("pill")
     addBtn.SetHalign(sit.Align.End)
     addBtn.SetMarginTop(6)
@@ -270,15 +270,15 @@ fn NewAutoCorrectView(ac mathobjects.AutoCorrect) AutoCorrectView {
     discard addBtn.OnClicked(fn() void capture($owner4) { discard owner4.AddEntry() })
     addGroup.Root.Append(addBtn)
     made.base().Append(addGroup.AsWidget())
-    made.SetFunctionsGroup(sinty.NewDescribedPreferencesGroup(i18n.Tr("Recognized Functions"), i18n.Tr("Names typed in an equation that are set upright, like sin")))
-    made.SetFunctionRow(sinty.NewEntryRow(i18n.Tr("Add a function name"), ""))
+    made.SetFunctionsGroup(sinty.NewDescribedPreferencesGroup(i18n.TrIn("singularity-formula", "Recognized Functions"), i18n.TrIn("singularity-formula", "Names typed in an equation that are set upright, like sin")))
+    made.SetFunctionRow(sinty.NewEntryRow(i18n.TrIn("singularity-formula", "Add a function name"), ""))
     const owner5 = made.Clone()
     discard made.FunctionRow().Entry.OnActivate(fn() void capture($owner5) { discard owner5.AddFunction() })
     made.FunctionsGroup().AddRow(made.FunctionRow().AsWidget())
     made.base().Append(made.FunctionsGroup().AsWidget())
-    made.SetEntriesGroup(sinty.NewPreferencesGroup(i18n.Tr("Entries")))
+    made.SetEntriesGroup(sinty.NewPreferencesGroup(i18n.TrIn("singularity-formula", "Entries")))
     made.base().Append(made.EntriesGroup().AsWidget())
-    const reset = sit.NewButtonWithLabel(i18n.Tr("Restore Defaults"))
+    const reset = sit.NewButtonWithLabel(i18n.TrIn("singularity-formula", "Restore Defaults"))
     reset.AddCssClass("pill")
     reset.SetHalign(sit.Align.Center)
     const ac4 = ac.Clone()
@@ -301,7 +301,7 @@ fn AutoCorrectViewDisplayValue(v String) String {
         const c = cells.CharAt(v, 0)
         if c >= 0x300 && c <= 0x36f || c >= 0x20d0 && c <= 0x20ff return "◌" + v
         if c == 0x2061 || c == 0x2062 || c == 0x200b || c == 0x200c return "U+" + values.HexUpper(u64.From(c), 4)
-        if c == 0x2003 || c == 0x2002 || c == 0x2005 || c == 0x2004 || c == 0x2006 || c == 0x205f || c == 0x200a || c == 0xa0 return i18n.Tr("space")
+        if c == 0x2003 || c == 0x2002 || c == 0x2005 || c == 0x2004 || c == 0x2006 || c == 0x205f || c == 0x200a || c == 0xa0 return i18n.TrIn("singularity-formula", "space")
     }
     return strings.Copy(v)
 }

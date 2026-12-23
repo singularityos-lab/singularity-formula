@@ -1,6 +1,5 @@
 package formula
 
-import gio
 import gvariant
 import sinty
 import sinty.appcore
@@ -18,6 +17,7 @@ import sinty.services
 import sinty.streams
 import sinty.values
 import sit
+import sit.gio
 import std.format
 import std.text as strings
 import texts
@@ -309,27 +309,27 @@ struct FormulaWindow implements cells.Handle<FormulaWindow> {
     fn BuildWelcome(self) sit.WidgetRef {
         const wp = sinty.NewWelcomePage("", "", "")
         wp.SetIconName("dev.sinty.formula")
-        wp.SetTitle(i18n.Tr("Formula"))
-        wp.SetSubtitle(i18n.Tr("Write equations for documents, slides and the web"))
+        wp.SetTitle(i18n.TrIn("singularity-formula", "Formula"))
+        wp.SetSubtitle(i18n.TrIn("singularity-formula", "Write equations for documents, slides and the web"))
         const owner = self.Clone()
-        wp.AddAction("x-office-formula", i18n.Tr("New Formula"), i18n.Tr("Start from an empty equation"), fn() void capture($owner) {
+        wp.AddAction("x-office-formula", i18n.TrIn("singularity-formula", "New Formula"), i18n.TrIn("singularity-formula", "Start from an empty equation"), fn() void capture($owner) {
             owner.NewDocument()
         })
         const owner2 = self.Clone()
-        wp.AddAction("folder-open", i18n.Tr("Open"), i18n.Tr("MathML, OpenDocument formula and LaTeX files"), fn() void capture($owner2) {
+        wp.AddAction("folder-open", i18n.TrIn("singularity-formula", "Open"), i18n.TrIn("singularity-formula", "MathML, OpenDocument formula and LaTeX files"), fn() void capture($owner2) {
             owner2.App().ChooseFile(owner2)
         })
         const owner3 = self.Clone()
-        wp.AddAction("edit-paste", i18n.Tr("Paste a Formula"), i18n.Tr("From LaTeX, MathML or UnicodeMath on the clipboard"), fn() void capture($owner3) {
+        wp.AddAction("edit-paste", i18n.TrIn("singularity-formula", "Paste a Formula"), i18n.TrIn("singularity-formula", "From LaTeX, MathML or UnicodeMath on the clipboard"), fn() void capture($owner3) {
             owner3.PasteAsNew()
         })
         const owner4 = self.Clone()
-        wp.AddAction("input-tablet", i18n.Tr("Write by Hand"), i18n.Tr("Draw the equation and it is recognized as you write"), fn() void capture($owner4) {
+        wp.AddAction("input-tablet", i18n.TrIn("singularity-formula", "Write by Hand"), i18n.TrIn("singularity-formula", "Draw the equation and it is recognized as you write"), fn() void capture($owner4) {
             owner4.OpenInk()
         })
         const extra = sit.NewBox(sit.Orientation.Vertical, 12)
         self.SetRecentWrap(sit.NewBox(sit.Orientation.Vertical, 12))
-        const recentTitle = sit.NewLabel(i18n.Tr("Recent"))
+        const recentTitle = sit.NewLabel(i18n.TrIn("singularity-formula", "Recent"))
         recentTitle.AddCssClass("title-2")
         recentTitle.SetHalign(sit.Align.Start)
         self.SetRecentList(sit.NewBox(sit.Orientation.Vertical, 0))
@@ -337,7 +337,7 @@ struct FormulaWindow implements cells.Handle<FormulaWindow> {
         self.RecentWrap().Append(recentTitle)
         self.RecentWrap().Append(self.RecentList())
         extra.Append(self.RecentWrap())
-        const galleryTitle = sit.NewLabel(i18n.Tr("Gallery"))
+        const galleryTitle = sit.NewLabel(i18n.TrIn("singularity-formula", "Gallery"))
         galleryTitle.AddCssClass("title-2")
         galleryTitle.SetHalign(sit.Align.Start)
         extra.Append(galleryTitle)
@@ -366,7 +366,7 @@ struct FormulaWindow implements cells.Handle<FormulaWindow> {
             Some(raised): {
                 if raised.Matches("Singularity.Apps.Formula.ParseError") {
                     const e = raised.Clone()
-                    self.ShowError(i18n.Tr("Can't Open"), e.Message)
+                    self.ShowError(i18n.TrIn("singularity-formula", "Can't Open"), e.Message)
                 } else {
                 }
             }
@@ -444,13 +444,13 @@ struct FormulaWindow implements cells.Handle<FormulaWindow> {
         self.SetSidebar(sinty.NewAppSidebar(290))
         self.SetSideSwitcher(sinty.NewBubbleSwitcher())
         const switcher = self.SideSwitcher()
-        switcher.AddOption("symbols", i18n.Tr("Symbols"))
-        switcher.AddOption("gallery", i18n.Tr("Gallery"))
-        switcher.AddOption("history", i18n.Tr("History"))
-        switcher.AddOption("autocorrect", i18n.Tr("AutoCorrect"))
+        switcher.AddOption("symbols", i18n.TrIn("singularity-formula", "Symbols"))
+        switcher.AddOption("gallery", i18n.TrIn("singularity-formula", "Gallery"))
+        switcher.AddOption("history", i18n.TrIn("singularity-formula", "History"))
+        switcher.AddOption("autocorrect", i18n.TrIn("singularity-formula", "AutoCorrect"))
         self.Sidebar().AddBubbleWidget(switcher.Root)
         const owner = self.Clone()
-        self.SetSideSearch(self.Sidebar().AddBubbleSearch(i18n.Tr("Search"), fn(t String) void capture($owner) {
+        self.SetSideSearch(self.Sidebar().AddBubbleSearch(i18n.TrIn("singularity-formula", "Search"), fn(t String) void capture($owner) {
             owner.FilterSide(t)
         }))
         self.SetSideStack(sit.NewStack())
@@ -542,12 +542,12 @@ struct FormulaWindow implements cells.Handle<FormulaWindow> {
                 const menu = sinty.NewContextMenu(b)
                 const owner2 = owner5.Clone()
                 const l3 = strings.Copy(l6)
-                menu.AddItem(i18n.Tr("Insert"), "list-add-symbolic", fn() void capture($owner2, $l3) {
+                menu.AddItem(i18n.TrIn("singularity-formula", "Insert"), "list-add-symbolic", fn() void capture($owner2, $l3) {
                     owner2.InsertLatex(l3)
                 })
                 const owner3 = owner5.Clone()
                 const l4 = strings.Copy(l6)
-                menu.AddItem(i18n.Tr("Open as New Formula"), "document-new-symbolic", fn() void capture($owner3, $l4) {
+                menu.AddItem(i18n.TrIn("singularity-formula", "Open as New Formula"), "document-new-symbolic", fn() void capture($owner3, $l4) {
                     var failure Option<values.Fault> = .None
                     while true {
                         const got = FormulaDocParseLinear(l4, LinearSyntax.Latex) else fault {
@@ -569,7 +569,7 @@ struct FormulaWindow implements cells.Handle<FormulaWindow> {
                 menu.AddSeparator()
                 const owner4 = owner5.Clone()
                 const l5 = strings.Copy(l6)
-                menu.AddItem(i18n.Tr("Remove from History"), "user-trash-symbolic", fn() void capture($owner4, $l5) {
+                menu.AddItem(i18n.TrIn("singularity-formula", "Remove from History"), "user-trash-symbolic", fn() void capture($owner4, $l5) {
                     owner4.App().History().Remove(l5)
                 })
                 discard menu.Popover.OnClosed(fn() void capture(menu) {
@@ -589,9 +589,9 @@ struct FormulaWindow implements cells.Handle<FormulaWindow> {
                 const st = sinty.NewStatusPage("", "", "")
                 st.SetCompact(true)
                 st.SetIconName("edit-find")
-                st.SetTitle(i18n.Tr("No Matches"))
-                st.SetDescription(i18n.Tr("No formula in the history matches your search."))
-                const clear = sit.NewButtonWithLabel(i18n.Tr("Clear Search"))
+                st.SetTitle(i18n.TrIn("singularity-formula", "No Matches"))
+                st.SetDescription(i18n.TrIn("singularity-formula", "No formula in the history matches your search."))
+                const clear = sit.NewButtonWithLabel(i18n.TrIn("singularity-formula", "Clear Search"))
                 clear.AddCssClass("pill")
                 clear.SetHalign(sit.Align.Center)
                 const owner = self.Clone()
@@ -605,16 +605,16 @@ struct FormulaWindow implements cells.Handle<FormulaWindow> {
                 wp.SetSection(true)
                 wp.SetEmbedded(true)
                 wp.SetIconName("document-open-recent")
-                wp.SetTitle(i18n.Tr("History"))
-                wp.SetSubtitle(i18n.Tr("Formulas you copy, export or insert are kept here."))
+                wp.SetTitle(i18n.TrIn("singularity-formula", "History"))
+                wp.SetSubtitle(i18n.TrIn("singularity-formula", "Formulas you copy, export or insert are kept here."))
                 const owner = self.Clone()
-                wp.AddAction("x-office-formula", i18n.Tr("Browse the Gallery"), i18n.Tr("Common formulas ready to insert"), fn() void capture($owner) {
+                wp.AddAction("x-office-formula", i18n.TrIn("singularity-formula", "Browse the Gallery"), i18n.TrIn("singularity-formula", "Common formulas ready to insert"), fn() void capture($owner) {
                     owner.SideStack().SetVisibleChildName("gallery")
                 })
                 self.HistoryBox().Append(wp.Root)
             }
         } else {
-            const clear = sit.NewButtonWithLabel(i18n.Tr("Clear History"))
+            const clear = sit.NewButtonWithLabel(i18n.TrIn("singularity-formula", "Clear History"))
             clear.AddCssClass("pill")
             clear.SetHalign(sit.Align.Center)
             clear.SetMarginTop(8)
@@ -627,7 +627,7 @@ struct FormulaWindow implements cells.Handle<FormulaWindow> {
     }
 
     fn ConfirmClearHistory(self) void {
-        const dlg = sinty.NewConfirmDialog(self.App(), i18n.Tr("Clear the History?"), "", i18n.Tr("Clears the formula history."), i18n.Tr("Clear"), sinty.ConfirmActionStyle.Destructive)
+        const dlg = sinty.NewConfirmDialog(self.App(), i18n.TrIn("singularity-formula", "Clear the History?"), "", i18n.TrIn("singularity-formula", "Clears the formula history."), i18n.TrIn("singularity-formula", "Clear"), sinty.ConfirmActionStyle.Destructive)
         dlg.Dialog.Window.SetTransientFor(self.Clone())
         const owner = self.Clone()
         discard dlg.OnResponse(fn(r sinty.ConfirmResponse) void capture($owner) {
@@ -668,90 +668,90 @@ struct FormulaWindow implements cells.Handle<FormulaWindow> {
 
     fn BuildBubbles(self) void {
         const owner = self.Clone()
-        discard self.Track(self.base().AddBubbleIcon("go-previous-symbolic", i18n.Tr("Close Formula (Ctrl+W)"), fn() void capture($owner) {
+        discard self.Track(self.base().AddBubbleIcon("go-previous-symbolic", i18n.TrIn("singularity-formula", "Close Formula (Ctrl+W)"), fn() void capture($owner) {
             owner.CloseDocument()
         }).AsWidget())
         const owner2 = self.Clone()
-        discard self.Track(self.base().AddBubbleIcon("sidebar-show-symbolic", i18n.Tr("Symbols (F9)"), fn() void capture($owner2) {
+        discard self.Track(self.base().AddBubbleIcon("sidebar-show-symbolic", i18n.TrIn("singularity-formula", "Symbols (F9)"), fn() void capture($owner2) {
             owner2.base().SetSidebarVisible(!owner2.base().SidebarVisible())
         }).AsWidget())
-        const save = self.base().AddBubbleIcon("document-save-symbolic", i18n.Tr("Save and Export"), fn() void {
+        const save = self.base().AddBubbleIcon("document-save-symbolic", i18n.TrIn("singularity-formula", "Save and Export"), fn() void {
 
         })
         const owner15 = self.Clone()
         discard save.OnClicked(fn() void capture($owner15, save) {
             const menu = sinty.NewContextMenu(owner15.ContentStack())
             const owner3 = owner15.Clone()
-            menu.AddItem(i18n.Tr("Save"), "document-save-symbolic", fn() void capture($owner3) {
+            menu.AddItem(i18n.TrIn("singularity-formula", "Save"), "document-save-symbolic", fn() void capture($owner3) {
                 owner3.Run("save")
             })
             const owner4 = owner15.Clone()
-            menu.AddItem(i18n.Tr("Save As"), "document-save-as-symbolic", fn() void capture($owner4) {
+            menu.AddItem(i18n.TrIn("singularity-formula", "Save As"), "document-save-as-symbolic", fn() void capture($owner4) {
                 owner4.Run("save-as")
             })
             const owner5 = owner15.Clone()
-            menu.AddItem(i18n.Tr("Save to Online Account"), "folder-remote-symbolic", fn() void capture($owner5) {
+            menu.AddItem(i18n.TrIn("singularity-formula", "Save to Online Account"), "folder-remote-symbolic", fn() void capture($owner5) {
                 owner5.Run("save-online")
             })
             menu.AddSeparator()
             const owner6 = owner15.Clone()
-            menu.AddItem(i18n.Tr("Export as SVG"), "image-x-generic-symbolic", fn() void capture($owner6) {
+            menu.AddItem(i18n.TrIn("singularity-formula", "Export as SVG"), "image-x-generic-symbolic", fn() void capture($owner6) {
                 owner6.Run("export-svg")
             })
             const owner7 = owner15.Clone()
-            menu.AddItem(i18n.Tr("Export as PNG"), "image-x-generic-symbolic", fn() void capture($owner7) {
+            menu.AddItem(i18n.TrIn("singularity-formula", "Export as PNG"), "image-x-generic-symbolic", fn() void capture($owner7) {
                 owner7.Run("export-png")
             })
             const owner8 = owner15.Clone()
-            menu.AddItem(i18n.Tr("Export as PDF"), "x-office-document-symbolic", fn() void capture($owner8) {
+            menu.AddItem(i18n.TrIn("singularity-formula", "Export as PDF"), "x-office-document-symbolic", fn() void capture($owner8) {
                 owner8.Run("export-pdf")
             })
             const owner9 = owner15.Clone()
-            menu.AddItem(i18n.Tr("Export as MathML"), "text-x-generic-symbolic", fn() void capture($owner9) {
+            menu.AddItem(i18n.TrIn("singularity-formula", "Export as MathML"), "text-x-generic-symbolic", fn() void capture($owner9) {
                 owner9.Run("export-mathml")
             })
             const owner10 = owner15.Clone()
-            menu.AddItem(i18n.Tr("Export as LaTeX"), "text-x-generic-symbolic", fn() void capture($owner10) {
+            menu.AddItem(i18n.TrIn("singularity-formula", "Export as LaTeX"), "text-x-generic-symbolic", fn() void capture($owner10) {
                 owner10.Run("export-latex")
             })
             const owner11 = owner15.Clone()
-            menu.AddItem(i18n.Tr("Export as Word Document"), "x-office-document-symbolic", fn() void capture($owner11) {
+            menu.AddItem(i18n.TrIn("singularity-formula", "Export as Word Document"), "x-office-document-symbolic", fn() void capture($owner11) {
                 owner11.Run("export-docx")
             })
             const owner12 = owner15.Clone()
-            menu.AddItem(i18n.Tr("Export as OpenDocument Formula"), "x-office-document-symbolic", fn() void capture($owner12) {
+            menu.AddItem(i18n.TrIn("singularity-formula", "Export as OpenDocument Formula"), "x-office-document-symbolic", fn() void capture($owner12) {
                 owner12.Run("export-odf")
             })
             const owner13 = owner15.Clone()
-            menu.AddItem(i18n.Tr("Export as Office Math (OMML)"), "text-x-generic-symbolic", fn() void capture($owner13) {
+            menu.AddItem(i18n.TrIn("singularity-formula", "Export as Office Math (OMML)"), "text-x-generic-symbolic", fn() void capture($owner13) {
                 owner13.Run("export-omml")
             })
             menu.AddSeparator()
             const owner14 = owner15.Clone()
-            menu.AddItem(i18n.Tr("Print"), "document-print-symbolic", fn() void capture($owner14) {
+            menu.AddItem(i18n.TrIn("singularity-formula", "Print"), "document-print-symbolic", fn() void capture($owner14) {
                 owner14.Run("print")
             })
             owner15.AnchorMenu(menu, save.AsWidget())
         })
         discard self.Track(save.AsWidget())
         const owner16 = self.Clone()
-        self.SetShareBubble(self.base().AddBubbleIcon("singularity-share-symbolic", i18n.Tr("Share"), fn() void capture($owner16) {
+        self.SetShareBubble(self.base().AddBubbleIcon("singularity-share-symbolic", i18n.TrIn("singularity-formula", "Share"), fn() void capture($owner16) {
             owner16.Run("share")
         }))
         if collab.ClientInstalled() {
             const together = values.NewVar<Option<sit.WidgetRef>>(.None, fn(value Option<sit.WidgetRef>) Option<sit.WidgetRef> { value })
             const owner19 = self.Clone()
             const together3 = together.Clone()
-            together.Set(.Some(self.base().AddBubbleIcon("system-users-symbolic", i18n.Tr("Work Together"), fn() void capture($owner19, $together3) {
+            together.Set(.Some(self.base().AddBubbleIcon("system-users-symbolic", i18n.TrIn("singularity-formula", "Work Together"), fn() void capture($owner19, $together3) {
                 if !FormulaCollabOf(owner19).IsNull() && FormulaCollabOf(owner19).Session().Hosting() {
                     const menu = sinty.NewContextMenu(owner19.ContentStack())
                     const owner17 = owner19.Clone()
                     const together2 = together3.Clone()
-                    menu.AddItem(i18n.Tr("Invite More People..."), "system-users-symbolic", fn() void capture($owner17, $together2) {
+                    menu.AddItem(i18n.TrIn("singularity-formula", "Invite More People..."), "system-users-symbolic", fn() void capture($owner17, $together2) {
                         FormulaCollabShare(owner17, values.Must(together2.Get()))
                     })
                     const owner18 = owner19.Clone()
-                    menu.AddItem(i18n.Tr("Stop Working Together"), "process-stop-symbolic", fn() void capture($owner18) {
+                    menu.AddItem(i18n.TrIn("singularity-formula", "Stop Working Together"), "process-stop-symbolic", fn() void capture($owner18) {
                         FormulaCollabStop(owner18)
                     })
                     owner19.AnchorMenu(menu, values.Must(together3.Get()))
@@ -767,47 +767,47 @@ struct FormulaWindow implements cells.Handle<FormulaWindow> {
         }
         discard self.Track(self.ShareBubble().AsWidget())
         const owner17 = self.Clone()
-        self.SetUndoBubble(self.base().AddBubbleIcon("edit-undo-symbolic", i18n.Tr("Undo (Ctrl+Z)"), fn() void capture($owner17) {
+        self.SetUndoBubble(self.base().AddBubbleIcon("edit-undo-symbolic", i18n.TrIn("singularity-formula", "Undo (Ctrl+Z)"), fn() void capture($owner17) {
             owner17.Run("undo")
         }))
         discard self.Track(self.UndoBubble().AsWidget())
         const owner18 = self.Clone()
-        self.SetRedoBubble(self.base().AddBubbleIcon("edit-redo-symbolic", i18n.Tr("Redo (Ctrl+Shift+Z)"), fn() void capture($owner18) {
+        self.SetRedoBubble(self.base().AddBubbleIcon("edit-redo-symbolic", i18n.TrIn("singularity-formula", "Redo (Ctrl+Shift+Z)"), fn() void capture($owner18) {
             owner18.Run("redo")
         }))
         discard self.Track(self.RedoBubble().AsWidget())
-        const copy = self.base().AddBubbleIcon("edit-copy-symbolic", i18n.Tr("Copy"), fn() void {
+        const copy = self.base().AddBubbleIcon("edit-copy-symbolic", i18n.TrIn("singularity-formula", "Copy"), fn() void {
 
         })
         const owner24 = self.Clone()
         discard copy.OnClicked(fn() void capture($owner24, copy) {
             const menu = sinty.NewContextMenu(owner24.ContentStack())
             const owner19 = owner24.Clone()
-            menu.AddItem(i18n.Tr("Copy for Documents"), "edit-copy-symbolic", fn() void capture($owner19) {
+            menu.AddItem(i18n.TrIn("singularity-formula", "Copy for Documents"), "edit-copy-symbolic", fn() void capture($owner19) {
                 owner19.Run("copy-all")
             })
             const owner20 = owner24.Clone()
-            menu.AddItem(i18n.Tr("Copy as Image"), "image-x-generic-symbolic", fn() void capture($owner20) {
+            menu.AddItem(i18n.TrIn("singularity-formula", "Copy as Image"), "image-x-generic-symbolic", fn() void capture($owner20) {
                 owner20.Run("copy-image")
             })
             const owner21 = owner24.Clone()
-            menu.AddItem(i18n.Tr("Copy as MathML"), "text-x-generic-symbolic", fn() void capture($owner21) {
+            menu.AddItem(i18n.TrIn("singularity-formula", "Copy as MathML"), "text-x-generic-symbolic", fn() void capture($owner21) {
                 owner21.Run("copy-mathml")
             })
             const owner22 = owner24.Clone()
-            menu.AddItem(i18n.Tr("Copy as LaTeX"), "text-x-generic-symbolic", fn() void capture($owner22) {
+            menu.AddItem(i18n.TrIn("singularity-formula", "Copy as LaTeX"), "text-x-generic-symbolic", fn() void capture($owner22) {
                 owner22.Run("copy-latex")
             })
             const owner23 = owner24.Clone()
-            menu.AddItem(i18n.Tr("Copy as UnicodeMath"), "text-x-generic-symbolic", fn() void capture($owner23) {
+            menu.AddItem(i18n.TrIn("singularity-formula", "Copy as UnicodeMath"), "text-x-generic-symbolic", fn() void capture($owner23) {
                 owner23.Run("copy-unicodemath")
             })
             owner24.AnchorMenu(menu, copy.AsWidget())
         })
         discard self.Track(copy.AsWidget())
         self.SetSyntaxSwitch(sinty.NewBubbleSwitcher())
-        self.SyntaxSwitch().AddOption("latex", i18n.Tr("LaTeX"))
-        self.SyntaxSwitch().AddOption("unicodemath", i18n.Tr("UnicodeMath"))
+        self.SyntaxSwitch().AddOption("latex", i18n.TrIn("singularity-formula", "LaTeX"))
+        self.SyntaxSwitch().AddOption("unicodemath", i18n.TrIn("singularity-formula", "UnicodeMath"))
         self.SyntaxSwitch().SetActive("latex" if self.Syntax() == LinearSyntax.Latex else "unicodemath")
         const owner25 = self.Clone()
         discard self.SyntaxSwitch().OnSelected(fn(name String) void capture($owner25) {
@@ -823,7 +823,7 @@ struct FormulaWindow implements cells.Handle<FormulaWindow> {
     fn EnableInsertMode(self, target String) void {
         self.SetInsertTarget(.Some(strings.Copy(target)))
         if self.InsertBubble().IsNone() {
-            const bubble = sinty.NewSuggestedBubble(i18n.Tr("Insert"))
+            const bubble = sinty.NewSuggestedBubble(i18n.TrIn("singularity-formula", "Insert"))
             const owner = self.Clone()
             discard bubble.OnClicked(fn() void capture($owner) { owner.Run("insert-confirm") })
             self.base().AddBubble(bubble.AsWidget())
@@ -940,7 +940,7 @@ struct FormulaWindow implements cells.Handle<FormulaWindow> {
                 if raised.Matches("Singularity.Apps.Formula.ParseError") {
                     const err = raised.Clone()
                     const pos = LatexParserErrorPosition(err)
-                    self.ParseBanner().SetTitle(i18n.Fill2(i18n.Tr("Column %d: %s"), format.I32(numeric.MaxInt(1, pos + 1)), LatexParserErrorMessage(err)))
+                    self.ParseBanner().SetTitle(i18n.Fill2(i18n.TrIn("singularity-formula", "Column %d: %s"), format.I32(numeric.MaxInt(1, pos + 1)), LatexParserErrorMessage(err)))
                     self.ParseBanner().Root.SetVisible(true)
                     if pos >= 0 {
                         var a = sit.TextBufferStartIter(sit.NewTextBuffer(.None))
@@ -987,121 +987,121 @@ struct FormulaWindow implements cells.Handle<FormulaWindow> {
         menu.Popover.SetPointingTo(.Some(rect))
         if self.Editor().HasSelection() {
             const owner = self.Clone()
-            menu.AddItem(i18n.Tr("Cut"), "edit-cut-symbolic", fn() void capture($owner) {
+            menu.AddItem(i18n.TrIn("singularity-formula", "Cut"), "edit-cut-symbolic", fn() void capture($owner) {
                 owner.Run("cut")
             })
             const owner2 = self.Clone()
-            menu.AddItem(i18n.Tr("Copy"), "edit-copy-symbolic", fn() void capture($owner2) {
+            menu.AddItem(i18n.TrIn("singularity-formula", "Copy"), "edit-copy-symbolic", fn() void capture($owner2) {
                 owner2.Run("copy")
             })
         }
         const owner = self.Clone()
-        menu.AddItem(i18n.Tr("Paste"), "edit-paste-symbolic", fn() void capture($owner) {
+        menu.AddItem(i18n.TrIn("singularity-formula", "Paste"), "edit-paste-symbolic", fn() void capture($owner) {
             owner.Run("paste")
         })
-        const copyAs = menu.AddSubmenu(i18n.Tr("Copy As"), "edit-copy-symbolic")
+        const copyAs = menu.AddSubmenu(i18n.TrIn("singularity-formula", "Copy As"), "edit-copy-symbolic")
         const owner2 = self.Clone()
-        copyAs.AddItem(i18n.Tr("Image"), "image-x-generic-symbolic", fn() void capture($owner2) {
+        copyAs.AddItem(i18n.TrIn("singularity-formula", "Image"), "image-x-generic-symbolic", fn() void capture($owner2) {
             owner2.Run("copy-image")
         })
         const owner3 = self.Clone()
-        copyAs.AddItem(i18n.Tr("MathML"), "text-x-generic-symbolic", fn() void capture($owner3) {
+        copyAs.AddItem(i18n.TrIn("singularity-formula", "MathML"), "text-x-generic-symbolic", fn() void capture($owner3) {
             owner3.Run("copy-mathml")
         })
         const owner4 = self.Clone()
-        copyAs.AddItem(i18n.Tr("LaTeX"), "text-x-generic-symbolic", fn() void capture($owner4) {
+        copyAs.AddItem(i18n.TrIn("singularity-formula", "LaTeX"), "text-x-generic-symbolic", fn() void capture($owner4) {
             owner4.Run("copy-latex")
         })
         const owner5 = self.Clone()
-        copyAs.AddItem(i18n.Tr("Word Equation"), "x-office-document-symbolic", fn() void capture($owner5) {
+        copyAs.AddItem(i18n.TrIn("singularity-formula", "Word Equation"), "x-office-document-symbolic", fn() void capture($owner5) {
             owner5.Run("copy-word")
         })
         const owner6 = self.Clone()
-        copyAs.AddItem(i18n.Tr("Spoken Text"), "audio-speakers-symbolic", fn() void capture($owner6) {
+        copyAs.AddItem(i18n.TrIn("singularity-formula", "Spoken Text"), "audio-speakers-symbolic", fn() void capture($owner6) {
             owner6.Run("copy-speech")
         })
         menu.AddSeparator()
         const owner7 = self.Clone()
-        menu.AddItem(i18n.Tr("Show as Professional") if self.Editor().InLinear() else (i18n.Tr("Show Selection as Linear") if self.Editor().HasSelection() else i18n.Tr("Show as Linear")), "format-text-plaintext-symbolic", fn() void capture($owner7) {
+        menu.AddItem(i18n.TrIn("singularity-formula", "Show as Professional") if self.Editor().InLinear() else (i18n.TrIn("singularity-formula", "Show Selection as Linear") if self.Editor().HasSelection() else i18n.TrIn("singularity-formula", "Show as Linear")), "format-text-plaintext-symbolic", fn() void capture($owner7) {
             owner7.Run("toggle-linear")
         })
-        const eq = menu.AddSubmenu(i18n.Tr("Equation"), "x-office-formula-symbolic")
+        const eq = menu.AddSubmenu(i18n.TrIn("singularity-formula", "Equation"), "x-office-formula-symbolic")
         const owner8 = self.Clone()
-        eq.AddItem(i18n.Tr("Save as New Equation"), "starred-symbolic", fn() void capture($owner8) {
+        eq.AddItem(i18n.TrIn("singularity-formula", "Save as New Equation"), "starred-symbolic", fn() void capture($owner8) {
             owner8.Run("save-gallery")
         })
         const owner9 = self.Clone()
-        eq.AddItem(i18n.Tr("Read Aloud"), "audio-speakers-symbolic", fn() void capture($owner9) {
+        eq.AddItem(i18n.TrIn("singularity-formula", "Read Aloud"), "audio-speakers-symbolic", fn() void capture($owner9) {
             owner9.Run("read-aloud")
         })
         const owner10 = self.Clone()
-        eq.AddItem(i18n.Tr("Name This Line"), "bookmark-new-symbolic", fn() void capture($owner10) {
+        eq.AddItem(i18n.TrIn("singularity-formula", "Name This Line"), "bookmark-new-symbolic", fn() void capture($owner10) {
             owner10.Run("name-line")
         })
         const owner11 = self.Clone()
-        eq.AddItem(i18n.Tr("Insert Reference"), "insert-link-symbolic", fn() void capture($owner11) {
+        eq.AddItem(i18n.TrIn("singularity-formula", "Insert Reference"), "insert-link-symbolic", fn() void capture($owner11) {
             owner11.Run("insert-reference")
         })
         const owner12 = self.Clone()
-        eq.AddItem(i18n.Tr("Numbering Options"), "view-list-ordered-symbolic", fn() void capture($owner12) {
+        eq.AddItem(i18n.TrIn("singularity-formula", "Numbering Options"), "view-list-ordered-symbolic", fn() void capture($owner12) {
             owner12.Run("numbering-options")
         })
         const enc = self.Editor().CurrentEnclose()
         if !enc.IsNull() {
-            const sub = menu.AddSubmenu(i18n.Tr("Border"), "view-grid-symbolic")
+            const sub = menu.AddSubmenu(i18n.TrIn("singularity-formula", "Border"), "view-grid-symbolic")
             const notes = cells.TextsOf(["top", "bottom", "left", "right", "horizontalstrike", "verticalstrike", "updiagonalstrike", "downdiagonalstrike"])
-            const shown = cells.TextsOf([i18n.Tr("Top Border"), i18n.Tr("Bottom Border"), i18n.Tr("Left Border"), i18n.Tr("Right Border"), i18n.Tr("Horizontal Strike"), i18n.Tr("Vertical Strike"), i18n.Tr("Diagonal Strike Up"), i18n.Tr("Diagonal Strike Down")])
+            const shown = cells.TextsOf([i18n.TrIn("singularity-formula", "Top Border"), i18n.TrIn("singularity-formula", "Bottom Border"), i18n.TrIn("singularity-formula", "Left Border"), i18n.TrIn("singularity-formula", "Right Border"), i18n.TrIn("singularity-formula", "Horizontal Strike"), i18n.TrIn("singularity-formula", "Vertical Strike"), i18n.TrIn("singularity-formula", "Diagonal Strike Up"), i18n.TrIn("singularity-formula", "Diagonal Strike Down")])
             for i in range(0, notes.Size(), 1) {
                 const note = notes.At(i)
                 const on = EditorHasNote(enc, note)
                 const owner13 = self.Clone()
                 const note2 = strings.Copy(note)
-                sub.AddItem(i18n.Fill1(i18n.Tr("Hide %s") if on else i18n.Tr("Show %s"), shown.At(i)), cells.OrEmpty(.Some("object-select-symbolic") if on else .None), fn() void capture($owner13, $note2) {
+                sub.AddItem(i18n.Fill1(i18n.TrIn("singularity-formula", "Hide %s") if on else i18n.TrIn("singularity-formula", "Show %s"), shown.At(i)), cells.OrEmpty(.Some("object-select-symbolic") if on else .None), fn() void capture($owner13, $note2) {
                     owner13.Editor().ToggleEncloseNote(note2)
                 })
             }
         }
         if self.Editor().InTable() {
-            const tm = menu.AddSubmenu(i18n.Tr("Rows and Columns"), "view-grid-symbolic")
+            const tm = menu.AddSubmenu(i18n.TrIn("singularity-formula", "Rows and Columns"), "view-grid-symbolic")
             const owner13 = self.Clone()
-            tm.AddItem(i18n.Tr("Insert Row Below"), "list-add-symbolic", fn() void capture($owner13) {
+            tm.AddItem(i18n.TrIn("singularity-formula", "Insert Row Below"), "list-add-symbolic", fn() void capture($owner13) {
                 owner13.Run("table-row-below")
             })
             const owner14 = self.Clone()
-            tm.AddItem(i18n.Tr("Insert Column Right"), "list-add-symbolic", fn() void capture($owner14) {
+            tm.AddItem(i18n.TrIn("singularity-formula", "Insert Column Right"), "list-add-symbolic", fn() void capture($owner14) {
                 owner14.Run("table-col-right")
             })
             const owner15 = self.Clone()
-            tm.AddItem(i18n.Tr("Delete Row"), "list-remove-symbolic", fn() void capture($owner15) {
+            tm.AddItem(i18n.TrIn("singularity-formula", "Delete Row"), "list-remove-symbolic", fn() void capture($owner15) {
                 owner15.Run("table-delete-row")
             })
             const owner16 = self.Clone()
-            tm.AddItem(i18n.Tr("Delete Column"), "list-remove-symbolic", fn() void capture($owner16) {
+            tm.AddItem(i18n.TrIn("singularity-formula", "Delete Column"), "list-remove-symbolic", fn() void capture($owner16) {
                 owner16.Run("table-delete-col")
             })
             const tb = self.Editor().TableAtCaret()
             if !tb.IsNull() && tb.Kind() != TableKind.Align && tb.Kind() != TableKind.Gather && tb.Kind() != TableKind.Cases {
                 const owner17 = self.Clone()
-                tm.AddItem(i18n.Tr("Align Column Left"), "format-justify-left-symbolic", fn() void capture($owner17) {
+                tm.AddItem(i18n.TrIn("singularity-formula", "Align Column Left"), "format-justify-left-symbolic", fn() void capture($owner17) {
                     discard owner17.Editor().TableAlignColumn(108)
                 })
                 const owner18 = self.Clone()
-                tm.AddItem(i18n.Tr("Center Column"), "format-justify-center-symbolic", fn() void capture($owner18) {
+                tm.AddItem(i18n.TrIn("singularity-formula", "Center Column"), "format-justify-center-symbolic", fn() void capture($owner18) {
                     discard owner18.Editor().TableAlignColumn(99)
                 })
                 const owner19 = self.Clone()
-                tm.AddItem(i18n.Tr("Align Column Right"), "format-justify-right-symbolic", fn() void capture($owner19) {
+                tm.AddItem(i18n.TrIn("singularity-formula", "Align Column Right"), "format-justify-right-symbolic", fn() void capture($owner19) {
                     discard owner19.Editor().TableAlignColumn(114)
                 })
                 const owner20 = self.Clone()
-                tm.AddItem(i18n.Tr("Matrix Spacing"), "view-grid-symbolic", fn() void capture($owner20) {
+                tm.AddItem(i18n.TrIn("singularity-formula", "Matrix Spacing"), "view-grid-symbolic", fn() void capture($owner20) {
                     owner20.MatrixSpacing()
                 })
             }
         }
         menu.AddSeparator()
         const owner13 = self.Clone()
-        menu.AddItem(i18n.Tr("Select All"), "edit-select-all-symbolic", fn() void capture($owner13) {
+        menu.AddItem(i18n.TrIn("singularity-formula", "Select All"), "edit-select-all-symbolic", fn() void capture($owner13) {
             owner13.Run("select-all")
         })
         discard menu.Popover.OnClosed(fn() void capture(menu) {
@@ -1120,7 +1120,7 @@ struct FormulaWindow implements cells.Handle<FormulaWindow> {
         }
         self.base().SetSidebarVisible(false)
         self.FillRecent()
-        self.base().SetTitle(i18n.Tr("Formula"))
+        self.base().SetTitle(i18n.TrIn("singularity-formula", "Formula"))
         self.SyncActions()
     }
 
@@ -1166,7 +1166,7 @@ struct FormulaWindow implements cells.Handle<FormulaWindow> {
 
     fn PrepareMove(self) Result<bool, values.Fault> {
         if !self.InsertTarget().IsNone() {
-            return .Err(values.NewFault("MigrationError.UNSUPPORTED", i18n.Tr("This formula goes back to the app that asked for it. Insert it or close it before moving Formula.")))
+            return .Err(values.NewFault("MigrationError.UNSUPPORTED", i18n.TrIn("singularity-formula", "This formula goes back to the app that asked for it. Insert it or close it before moving Formula.")))
         }
         .Ok(true)
     }
@@ -1223,7 +1223,7 @@ struct FormulaWindow implements cells.Handle<FormulaWindow> {
                 Some(raised): {
                     if raised.Matches("Singularity.Apps.Formula.ParseError") {
                         const e = raised.Clone()
-                        self.ShowError(i18n.Tr("Can't Open"), LatexParserErrorMessage(e))
+                        self.ShowError(i18n.TrIn("singularity-formula", "Can't Open"), LatexParserErrorMessage(e))
                     } else {
                     }
                 }
@@ -1249,7 +1249,7 @@ struct FormulaWindow implements cells.Handle<FormulaWindow> {
 
     fn UpdateTitle(self) void {
         if self.Doc().IsNull() return
-        const name = values.BaseName(cells.OrEmpty(self.Doc().Path())) if !self.Doc().Path().IsNone() else i18n.Tr("Untitled Formula")
+        const name = values.BaseName(cells.OrEmpty(self.Doc().Path())) if !self.Doc().Path().IsNone() else i18n.TrIn("singularity-formula", "Untitled Formula")
         self.base().SetTitle(("* " if self.Doc().Modified() else "") + name)
         self.SyncShare()
         if !self.UndoBubble().IsNull() && !self.Editor().IsNull() {
@@ -1282,8 +1282,8 @@ struct FormulaWindow implements cells.Handle<FormulaWindow> {
             then.Call()
             return
         }
-        const dlg = sinty.NewConfirmDialog(self.App(), i18n.Tr("Save Changes?"), "dialog-warning", i18n.Tr("Unsaved changes will be lost."), i18n.Tr("Discard"), sinty.ConfirmActionStyle.Destructive)
-        dlg.SetSecondary(i18n.Tr("Save"), sinty.ConfirmActionStyle.Suggested)
+        const dlg = sinty.NewConfirmDialog(self.App(), i18n.TrIn("singularity-formula", "Save Changes?"), "dialog-warning", i18n.TrIn("singularity-formula", "Unsaved changes will be lost."), i18n.TrIn("singularity-formula", "Discard"), sinty.ConfirmActionStyle.Destructive)
+        dlg.SetSecondary(i18n.TrIn("singularity-formula", "Save"), sinty.ConfirmActionStyle.Suggested)
         dlg.Dialog.Window.SetTransientFor(self.Clone())
         const then3 = then.Clone()
         const owner2 = self.Clone()
@@ -1334,15 +1334,15 @@ struct FormulaWindow implements cells.Handle<FormulaWindow> {
         }
         if target.IsNone() {
             const dialog = sit.NewFileDialog()
-            dialog.SetTitle(i18n.Tr("Save Formula"))
-            const baseName = values.BaseName(cells.OrEmpty(self.Doc().Path())) if !self.Doc().Path().IsNone() else i18n.Tr("Formula") + ".mml"
+            dialog.SetTitle(i18n.TrIn("singularity-formula", "Save Formula"))
+            const baseName = values.BaseName(cells.OrEmpty(self.Doc().Path())) if !self.Doc().Path().IsNone() else i18n.TrIn("singularity-formula", "Formula") + ".mml"
             dialog.SetInitialName(baseName)
             const filters = sinty.NewFileFilters()
-            filters.Append(FormulaWindowFilter(i18n.Tr("MathML (.mml)"), cells.TextsOf(["mml", "mathml"])))
-            filters.Append(FormulaWindowFilter(i18n.Tr("OpenDocument Formula (.odf)"), cells.TextsOf(["odf"])))
-            filters.Append(FormulaWindowFilter(i18n.Tr("LaTeX (.tex)"), cells.TextsOf(["tex"])))
-            filters.Append(FormulaWindowFilter(i18n.Tr("UnicodeMath Text (.txt)"), cells.TextsOf(["txt"])))
-            filters.Append(FormulaWindowFilter(i18n.Tr("Word Document (.docx)"), cells.TextsOf(["docx"])))
+            filters.Append(FormulaWindowFilter(i18n.TrIn("singularity-formula", "MathML (.mml)"), cells.TextsOf(["mml", "mathml"])))
+            filters.Append(FormulaWindowFilter(i18n.TrIn("singularity-formula", "OpenDocument Formula (.odf)"), cells.TextsOf(["odf"])))
+            filters.Append(FormulaWindowFilter(i18n.TrIn("singularity-formula", "LaTeX (.tex)"), cells.TextsOf(["tex"])))
+            filters.Append(FormulaWindowFilter(i18n.TrIn("singularity-formula", "UnicodeMath Text (.txt)"), cells.TextsOf(["txt"])))
+            filters.Append(FormulaWindowFilter(i18n.TrIn("singularity-formula", "Word Document (.docx)"), cells.TextsOf(["docx"])))
             dialog.SetFilters(filters)
             var failure Option<values.Fault> = .None
             while true {
@@ -1379,7 +1379,7 @@ struct FormulaWindow implements cells.Handle<FormulaWindow> {
         }
         match failure {
             Some(e): {
-                self.ShowError(i18n.Tr("Can't Save"), e.Message)
+                self.ShowError(i18n.TrIn("singularity-formula", "Can't Save"), e.Message)
                 return false
             }
             None: {}
@@ -1404,8 +1404,8 @@ struct FormulaWindow implements cells.Handle<FormulaWindow> {
     fn Export(self, ext String) void {
         if self.Doc().IsNull() return
         const dialog = sit.NewFileDialog()
-        dialog.SetTitle(i18n.Tr("Export Formula"))
-        var baseName = values.BaseName(cells.OrEmpty(self.Doc().Path())) if !self.Doc().Path().IsNone() else i18n.Tr("Formula")
+        dialog.SetTitle(i18n.TrIn("singularity-formula", "Export Formula"))
+        var baseName = values.BaseName(cells.OrEmpty(self.Doc().Path())) if !self.Doc().Path().IsNone() else i18n.TrIn("singularity-formula", "Formula")
         const dot = values.LastIndexOf(baseName, ".", 0)
         if dot > 0 {
             baseName = cells.Substring(baseName, 0, dot)
@@ -1448,13 +1448,13 @@ struct FormulaWindow implements cells.Handle<FormulaWindow> {
                 }
             }
             self.App().History().Add(self.Doc().ToLatex())
-            self.base().AddLiveToast(sinty.NewLiveToast(i18n.Fill1(i18n.Tr("Exported \"%s\""), cells.OrEmpty(file.GetBasename()))))
+            self.base().AddLiveToast(sinty.NewLiveToast(i18n.Fill1(i18n.TrIn("singularity-formula", "Exported \"%s\""), cells.OrEmpty(file.GetBasename()))))
             break
         }
         match failure {
             Some(e): {
                 if !e.Matches("Sit.DialogError.DISMISSED") && !e.Matches("GLib.IOError.CANCELLED") {
-                    self.ShowError(i18n.Tr("Can't Export"), e.Message)
+                    self.ShowError(i18n.TrIn("singularity-formula", "Can't Export"), e.Message)
                 }
             }
             None: {}
@@ -1462,7 +1462,7 @@ struct FormulaWindow implements cells.Handle<FormulaWindow> {
     }
 
     fn ShowError(self, title String, message String) void {
-        const dlg = sinty.NewConfirmDialog(self.App(), title, "dialog-error", message, i18n.Tr("OK"), sinty.ConfirmActionStyle.Suggested)
+        const dlg = sinty.NewConfirmDialog(self.App(), title, "dialog-error", message, i18n.TrIn("singularity-formula", "OK"), sinty.ConfirmActionStyle.Suggested)
         dlg.Dialog.Window.SetTransientFor(self.Clone())
         dlg.Present()
     }
@@ -1592,7 +1592,7 @@ struct FormulaWindow implements cells.Handle<FormulaWindow> {
                         r.Append(t.base)
                     }
                     self.Editor().InsertRow(r)
-                    self.base().AddLiveToast(sinty.NewLiveToast(i18n.Tr("Pasted as text: the clipboard is not a formula")))
+                    self.base().AddLiveToast(sinty.NewLiveToast(i18n.TrIn("singularity-formula", "Pasted as text: the clipboard is not a formula")))
                 } else {
                 }
             }
@@ -1900,7 +1900,7 @@ struct FormulaWindow implements cells.Handle<FormulaWindow> {
         }
         match failure {
             Some(e): {
-                self.ShowError(i18n.Tr("Can't Insert"), e.Message)
+                self.ShowError(i18n.TrIn("singularity-formula", "Can't Insert"), e.Message)
             }
             None: {}
         }
@@ -1929,7 +1929,7 @@ struct FormulaWindow implements cells.Handle<FormulaWindow> {
             w.SetVisible(false)
         }
         self.base().SetSidebarVisible(false)
-        self.base().SetTitle(i18n.Tr("Write by Hand"))
+        self.base().SetTitle(i18n.TrIn("singularity-formula", "Write by Hand"))
         discard self.InkPage().Canvas().base.GrabFocus()
     }
 
@@ -1967,7 +1967,7 @@ struct FormulaWindow implements cells.Handle<FormulaWindow> {
                 Some(raised): {
                     if raised.Matches("Singularity.Apps.Formula.ParseError") {
                         const e = raised.Clone()
-                        self.ShowError(i18n.Tr("Can't Insert"), LatexParserErrorMessage(e))
+                        self.ShowError(i18n.TrIn("singularity-formula", "Can't Insert"), LatexParserErrorMessage(e))
                     } else {
                     }
                 }
@@ -1981,7 +1981,7 @@ struct FormulaWindow implements cells.Handle<FormulaWindow> {
 
     fn PrintFormula(self) void {
         if self.Doc().IsNull() return
-        const name = values.BaseName(cells.OrEmpty(self.Doc().Path())) if !self.Doc().Path().IsNone() else i18n.Tr("Formula")
+        const name = values.BaseName(cells.OrEmpty(self.Doc().Path())) if !self.Doc().Path().IsNone() else i18n.TrIn("singularity-formula", "Formula")
         const source = NewFormulaPrintSource(self.Doc(), name)
         discard printing.RunSource(.Some(self.base().Window), source.base(), printing.NewJobOptions())
     }
@@ -2000,7 +2000,7 @@ struct FormulaWindow implements cells.Handle<FormulaWindow> {
         parts.Add(sit.NewContentProviderForBytes("image/png", ex.PngBytes(scale)))
         discard self.base().Window.GetClipboard().SetContent(sit.NewContentProviderUnion(values.Must(parts.Copy())))
         self.App().History().Add(d.ToLatex())
-        self.base().AddLiveToast(sinty.NewLiveToast(i18n.Tr("Copied as a Word equation")))
+        self.base().AddLiveToast(sinty.NewLiveToast(i18n.TrIn("singularity-formula", "Copied as a Word equation")))
     }
 
     fn ReadAloud(self) void {
@@ -2010,7 +2010,7 @@ struct FormulaWindow implements cells.Handle<FormulaWindow> {
         if text == "" return
         const prog = FormulaWindowSpeechProgram()
         if prog.IsNone() {
-            self.base().AddLiveToast(sinty.NewLiveToast(i18n.Tr("No speech synthesizer is installed. The spoken text was copied instead.")))
+            self.base().AddLiveToast(sinty.NewLiveToast(i18n.TrIn("singularity-formula", "No speech synthesizer is installed. The spoken text was copied instead.")))
             self.base().Window.GetClipboard().SetText(text)
             return
         }
@@ -2033,7 +2033,7 @@ struct FormulaWindow implements cells.Handle<FormulaWindow> {
         }
         match failure {
             Some(e): {
-                self.base().AddLiveToast(sinty.NewLiveToast(i18n.Fill1(i18n.Tr("Can't start speech: %s"), e.Message)))
+                self.base().AddLiveToast(sinty.NewLiveToast(i18n.Fill1(i18n.TrIn("singularity-formula", "Can't start speech: %s"), e.Message)))
             }
             None: {}
         }
@@ -2043,7 +2043,7 @@ struct FormulaWindow implements cells.Handle<FormulaWindow> {
         if self.Doc().IsNull() return
         const text = equations.DescribeMath(self.ClipDoc().ToMathml(false, false, .None, "application/x-tex"))
         self.base().Window.GetClipboard().SetText(text)
-        self.base().AddLiveToast(sinty.NewLiveToast(i18n.Tr("Spoken text copied")))
+        self.base().AddLiveToast(sinty.NewLiveToast(i18n.TrIn("singularity-formula", "Spoken text copied")))
     }
 
     fn SmallDialog(self, title String, width i32, height i32) sinty.AppDialog {
@@ -2061,7 +2061,7 @@ struct FormulaWindow implements cells.Handle<FormulaWindow> {
         bar.SetMarginStart(bar.GetMarginEnd())
         bar.SetMarginTop(12)
         bar.SetMarginBottom(16)
-        const cancel = sit.NewButtonWithLabel(i18n.Tr("Cancel"))
+        const cancel = sit.NewButtonWithLabel(i18n.TrIn("singularity-formula", "Cancel"))
         discard cancel.OnClicked(fn() void capture(dlg) {
             dlg.CloseDialog()
         })
@@ -2082,24 +2082,24 @@ struct FormulaWindow implements cells.Handle<FormulaWindow> {
     fn SaveToGallery(self) void {
         if self.Doc().IsNull() || self.Doc().IsEmpty() return
         const d = self.ClipDoc()
-        const dlg = self.SmallDialog(i18n.Tr("Save as New Equation"), 420, 330)
+        const dlg = self.SmallDialog(i18n.TrIn("singularity-formula", "Save as New Equation"), 420, 330)
         const prev = NewFormulaPreview(d, 22.0, false, 360.0)
         const place = prev.base()
         place.SetSizeRequest(place.GetSizeRequest()[0], 64)
         prev.base().SetMarginTop(6)
         dlg.Content.Append(prev.base())
-        const group = sinty.NewPreferencesGroup(i18n.Tr("Equation"))
+        const group = sinty.NewPreferencesGroup(i18n.TrIn("singularity-formula", "Equation"))
         group.Root.SetMarginEnd(18)
         group.Root.SetMarginStart(group.Root.GetMarginEnd())
-        const name = sinty.NewEntryRow(i18n.Tr("Name"), "")
-        const category = sinty.NewEntryRow(i18n.Tr("Category"), "")
-        category.Entry.SetText(i18n.Tr("My Equations"))
+        const name = sinty.NewEntryRow(i18n.TrIn("singularity-formula", "Name"), "")
+        const category = sinty.NewEntryRow(i18n.TrIn("singularity-formula", "Category"), "")
+        category.Entry.SetText(i18n.TrIn("singularity-formula", "My Equations"))
         group.AddRow(name.AsWidget())
         group.AddRow(category.AsWidget())
         dlg.Content.Append(group.AsWidget())
         const d2 = d.Clone()
         const owner = self.Clone()
-        self.DialogFooter(dlg, i18n.Tr("Save"), NewDialogApply(fn() void capture(name, $d2, category, $owner) {
+        self.DialogFooter(dlg, i18n.TrIn("singularity-formula", "Save"), NewDialogApply(fn() void capture(name, $d2, category, $owner) {
             const g = mathobjects.UserGalleryGetDefault()
             discard g.Add(cells.Strip(name.Entry.GetText()) if cells.Strip(name.Entry.GetText()) != "" else d2.ToLatex(), category.Entry.GetText(), d2.ToMathml(false, true, .None, "application/x-tex"), d2.ToLatex())
             var failure Option<values.Fault> = .None
@@ -2109,12 +2109,12 @@ struct FormulaWindow implements cells.Handle<FormulaWindow> {
                     break
                 }
                 discard done
-                owner.base().AddLiveToast(sinty.NewLiveToast(i18n.Tr("Saved to the gallery")))
+                owner.base().AddLiveToast(sinty.NewLiveToast(i18n.TrIn("singularity-formula", "Saved to the gallery")))
                 break
             }
             match failure {
                 Some(e): {
-                    owner.ShowError(i18n.Tr("Can't Save"), e.Message)
+                    owner.ShowError(i18n.TrIn("singularity-formula", "Can't Save"), e.Message)
                 }
                 None: {}
             }
@@ -2125,30 +2125,30 @@ struct FormulaWindow implements cells.Handle<FormulaWindow> {
 
     fn NumberingOptions(self) void {
         if self.Doc().IsNull() return
-        const dlg = self.SmallDialog(i18n.Tr("Equation Numbering"), 420, 400)
-        const group = sinty.NewPreferencesGroup(i18n.Tr("Numbers"))
+        const dlg = self.SmallDialog(i18n.TrIn("singularity-formula", "Equation Numbering"), 420, 400)
+        const group = sinty.NewPreferencesGroup(i18n.TrIn("singularity-formula", "Numbers"))
         group.Root.SetMarginEnd(18)
         group.Root.SetMarginStart(group.Root.GetMarginEnd())
-        const on = sinty.NewSwitchRow(i18n.Tr("Number Equations"), "", self.Doc().Numbered())
+        const on = sinty.NewSwitchRow(i18n.TrIn("singularity-formula", "Number Equations"), "", self.Doc().Numbered())
         group.AddRow(on.AsWidget())
         const style = sinty.NewBubbleSwitcher()
         style.AddOption("parens", "(1)")
         style.AddOption("brackets", "[1]")
         style.AddOption("plain", "1")
         style.SetActive(self.Doc().NumberStyle().NickName())
-        const styleRow = sinty.NewActionRow(i18n.Tr("Format"), "")
+        const styleRow = sinty.NewActionRow(i18n.TrIn("singularity-formula", "Format"), "")
         style.Root.SetValign(sit.Align.Center)
         styleRow.AddSuffix(style.Root)
         group.AddRow(styleRow.AsWidget())
-        const prefix = sinty.NewEntryRow(i18n.Tr("Prefix, for example 2."), "")
+        const prefix = sinty.NewEntryRow(i18n.TrIn("singularity-formula", "Prefix, for example 2."), "")
         prefix.Entry.SetText(self.Doc().NumberPrefix())
         group.AddRow(prefix.AsWidget())
-        const first = sinty.NewSpinRow(i18n.Tr("Start At"), "", 0.0, 9999.0, 1.0, f64.From(self.Doc().FirstNumber()))
+        const first = sinty.NewSpinRow(i18n.TrIn("singularity-formula", "Start At"), "", 0.0, 9999.0, 1.0, f64.From(self.Doc().FirstNumber()))
         group.AddRow(first.AsWidget())
         dlg.Content.Append(group.AsWidget())
         const owner = self.Clone()
         const style2 = style.Clone()
-        self.DialogFooter(dlg, i18n.Tr("Apply"), NewDialogApply(fn() void capture($owner, on, $style2, prefix, first) {
+        self.DialogFooter(dlg, i18n.TrIn("singularity-formula", "Apply"), NewDialogApply(fn() void capture($owner, on, $style2, prefix, first) {
             owner.Editor().Checkpoint("")
             owner.Doc().SetNumbered(on.GetActive())
             owner.Doc().SetNumberStyle(equations.ParseNumberStyle(cells.Or(.Some(style2.Active()), "parens")))
@@ -2165,19 +2165,19 @@ struct FormulaWindow implements cells.Handle<FormulaWindow> {
     fn MatrixSpacing(self) void {
         const t = self.Editor().TableAtCaret()
         if t.IsNull() return
-        const dlg = self.SmallDialog(i18n.Tr("Matrix Spacing"), 400, 280)
-        const group = sinty.NewDescribedPreferencesGroup(i18n.Tr("Spacing"), i18n.Tr("In ems, the width of the letter M"))
+        const dlg = self.SmallDialog(i18n.TrIn("singularity-formula", "Matrix Spacing"), 400, 280)
+        const group = sinty.NewDescribedPreferencesGroup(i18n.TrIn("singularity-formula", "Spacing"), i18n.TrIn("singularity-formula", "In ems, the width of the letter M"))
         group.Root.SetMarginEnd(18)
         group.Root.SetMarginStart(group.Root.GetMarginEnd())
-        const colValue = sinty.NewSpinRow(i18n.Tr("Between Columns"), "", 0.0, 8.0, 0.1, t.ColumnGap() if t.ColumnGap() >= 0.0 else 1.0)
+        const colValue = sinty.NewSpinRow(i18n.TrIn("singularity-formula", "Between Columns"), "", 0.0, 8.0, 0.1, t.ColumnGap() if t.ColumnGap() >= 0.0 else 1.0)
         colValue.Spin.SetDigits(1)
-        const row = sinty.NewSpinRow(i18n.Tr("Between Rows"), "", 0.0, 8.0, 0.1, t.RowGap() if t.RowGap() >= 0.0 else 0.2)
+        const row = sinty.NewSpinRow(i18n.TrIn("singularity-formula", "Between Rows"), "", 0.0, 8.0, 0.1, t.RowGap() if t.RowGap() >= 0.0 else 0.2)
         row.Spin.SetDigits(1)
         group.AddRow(colValue.AsWidget())
         group.AddRow(row.AsWidget())
         dlg.Content.Append(group.AsWidget())
         const owner = self.Clone()
-        self.DialogFooter(dlg, i18n.Tr("Apply"), NewDialogApply(fn() void capture($owner, colValue, row) {
+        self.DialogFooter(dlg, i18n.TrIn("singularity-formula", "Apply"), NewDialogApply(fn() void capture($owner, colValue, row) {
             owner.Editor().TableSetSpacing(colValue.Spin.GetValue(), row.Spin.GetValue())
         }))
         dlg.OpenDialog()
@@ -2206,7 +2206,7 @@ struct FormulaWindow implements cells.Handle<FormulaWindow> {
         self.UpdateStateActions()
         self.Canvas().Invalidate()
         self.SyncLinear()
-        self.base().AddLiveToast(sinty.NewLiveToast(i18n.Tr("This line can now be referenced")))
+        self.base().AddLiveToast(sinty.NewLiveToast(i18n.TrIn("singularity-formula", "This line can now be referenced")))
     }
 
     fn CurrentLine(self) i32 {
@@ -2229,7 +2229,7 @@ struct FormulaWindow implements cells.Handle<FormulaWindow> {
         const menu = sinty.NewContextMenu(anchorWidget)
         if refs.Size() == 0 {
             const owner = self.Clone()
-            menu.AddItem(i18n.Tr("Name This Line First"), "bookmark-new-symbolic", fn() void capture($owner) {
+            menu.AddItem(i18n.TrIn("singularity-formula", "Name This Line First"), "bookmark-new-symbolic", fn() void capture($owner) {
                 owner.NameLine()
             })
         } else {
@@ -2242,7 +2242,7 @@ struct FormulaWindow implements cells.Handle<FormulaWindow> {
                 const nm = strings.Copy(n)
                 const owner = self.Clone()
                 const nm2 = strings.Copy(nm)
-                menu.AddItem(i18n.Fill1(i18n.Tr("Equation %s"), self.Doc().FormatLabel(cells.OrEmpty(refs.Get(n)))), "insert-link-symbolic", fn() void capture($owner, $nm2) {
+                menu.AddItem(i18n.Fill1(i18n.TrIn("singularity-formula", "Equation %s"), self.Doc().FormatLabel(cells.OrEmpty(refs.Get(n)))), "insert-link-symbolic", fn() void capture($owner, $nm2) {
                     owner.Editor().InsertNode(NewRef(nm2, true).base, -1, true)
                     discard owner.Canvas().base.GrabFocus()
                 })
@@ -2258,7 +2258,7 @@ struct FormulaWindow implements cells.Handle<FormulaWindow> {
     }
 
     fn ChooseDocxEquation(self, omml cells.List<String>, path String) void {
-        const dlg = self.SmallDialog(i18n.Tr("Choose an Equation"), 520, 560)
+        const dlg = self.SmallDialog(i18n.TrIn("singularity-formula", "Choose an Equation"), 520, 560)
         const scroll = sit.NewScrolledWindow()
         scroll.SetVexpand(true)
         const policy = scroll.GetPolicy()
@@ -2267,7 +2267,7 @@ struct FormulaWindow implements cells.Handle<FormulaWindow> {
         list.SetMarginEnd(18)
         list.SetMarginStart(list.GetMarginEnd())
         list.SetMarginBottom(12)
-        const intro = sit.NewLabel(i18n.Fill1(i18n.TrN("This document contains %d equation.", "This document contains %d equations.", omml.Size()), format.I32(omml.Size())))
+        const intro = sit.NewLabel(i18n.Fill1(i18n.TrNIn("singularity-formula", "This document contains %d equation.", "This document contains %d equations.", omml.Size()), format.I32(omml.Size())))
         intro.SetHalign(sit.Align.Start)
         intro.AddCssClass("dim-label")
         list.Append(intro)
@@ -2296,7 +2296,7 @@ struct FormulaWindow implements cells.Handle<FormulaWindow> {
             const place = prev.base()
             place.SetSizeRequest(place.GetSizeRequest()[0], 56)
             b.SetChild(prev.base())
-            b.SetTooltipText(i18n.Fill1(i18n.Tr("Equation %d"), format.I32(i + 1)))
+            b.SetTooltipText(i18n.Fill1(i18n.TrIn("singularity-formula", "Equation %d"), format.I32(i + 1)))
             const chosen = d.Clone()
             const owner = self.Clone()
             const chosen2 = chosen.Clone()
@@ -2314,7 +2314,7 @@ struct FormulaWindow implements cells.Handle<FormulaWindow> {
         bar.SetMarginStart(bar.GetMarginEnd())
         bar.SetMarginTop(8)
         bar.SetMarginBottom(16)
-        const cancel = sit.NewButtonWithLabel(i18n.Tr("Cancel"))
+        const cancel = sit.NewButtonWithLabel(i18n.TrIn("singularity-formula", "Cancel"))
         discard cancel.OnClicked(fn() void capture(dlg) {
             dlg.CloseDialog()
         })
@@ -2423,7 +2423,7 @@ struct FormulaWindow implements cells.Handle<FormulaWindow> {
                 return
             }
             if !owner19.Editor().HasSelection() return
-            owner19.CopyAs(true, true, false, false, i18n.Tr("Cut"))
+            owner19.CopyAs(true, true, false, false, i18n.TrIn("singularity-formula", "Cut"))
             owner19.Editor().DeleteSelection()
         }), true)
         const owner20 = self.Clone()
@@ -2432,7 +2432,7 @@ struct FormulaWindow implements cells.Handle<FormulaWindow> {
                 owner20.Forward("clipboard.copy")
                 return
             }
-            owner20.CopyAs(true, true, false, false, i18n.Tr("Formula copied"))
+            owner20.CopyAs(true, true, false, false, i18n.TrIn("singularity-formula", "Formula copied"))
         }), true)
         const owner21 = self.Clone()
         self.Act("paste", NewAct(fn() void capture($owner21) {
@@ -2452,23 +2452,23 @@ struct FormulaWindow implements cells.Handle<FormulaWindow> {
         }), true)
         const owner23 = self.Clone()
         self.Act("copy-all", NewAct(fn() void capture($owner23) {
-            owner23.CopyAs(true, true, false, false, i18n.Tr("Formula copied as image and MathML"))
+            owner23.CopyAs(true, true, false, false, i18n.TrIn("singularity-formula", "Formula copied as image and MathML"))
         }), true)
         const owner24 = self.Clone()
         self.Act("copy-image", NewAct(fn() void capture($owner24) {
-            owner24.CopyAs(true, false, false, false, i18n.Tr("Formula copied as an image"))
+            owner24.CopyAs(true, false, false, false, i18n.TrIn("singularity-formula", "Formula copied as an image"))
         }), true)
         const owner25 = self.Clone()
         self.Act("copy-mathml", NewAct(fn() void capture($owner25) {
-            owner25.CopyAs(false, true, false, false, i18n.Tr("Formula copied as MathML"))
+            owner25.CopyAs(false, true, false, false, i18n.TrIn("singularity-formula", "Formula copied as MathML"))
         }), true)
         const owner26 = self.Clone()
         self.Act("copy-latex", NewAct(fn() void capture($owner26) {
-            owner26.CopyAs(false, false, true, false, i18n.Tr("Formula copied as LaTeX"))
+            owner26.CopyAs(false, false, true, false, i18n.TrIn("singularity-formula", "Formula copied as LaTeX"))
         }), true)
         const owner27 = self.Clone()
         self.Act("copy-unicodemath", NewAct(fn() void capture($owner27) {
-            owner27.CopyAs(false, false, false, true, i18n.Tr("Formula copied as UnicodeMath"))
+            owner27.CopyAs(false, false, false, true, i18n.TrIn("singularity-formula", "Formula copied as UnicodeMath"))
         }), true)
         const owner28 = self.Clone()
         self.Act("focus-linear", NewAct(fn() void capture($owner28) {
@@ -2883,7 +2883,7 @@ fn formulaWindowFields() formulaWindowData {
 }
 
 fn freshFormulaWindow(app FormulaApp) FormulaWindow {
-    const base = app.Host().NewWindow(i18n.Tr("Formula"), 1180, 780)
+    const base = app.Host().NewWindow(i18n.TrIn("singularity-formula", "Formula"), 1180, 780)
     FormulaWindow { native = .Some(base) cell = cells.NewCell(formulaWindowFields()) }
 }
 

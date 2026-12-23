@@ -599,7 +599,7 @@ fn NewExporter(doc FormulaDoc, font MathFont, size f64) Exporter {
 fn ExporterCheck(st i32, path String) Result<bool, values.Fault> {
     if st != 0 {
         const reason = "error while writing to output stream" if st == 11 else "status " + format.I32(st)
-        return .Err(values.NewFault("GLib.IOError.FAILED", i18n.Fill2(i18n.Tr("Could not write \"%s\": %s"), values.BaseName(path), reason)))
+        return .Err(values.NewFault("GLib.IOError.FAILED", i18n.Fill2(i18n.TrIn("singularity-formula", "Could not write \"%s\": %s"), values.BaseName(path), reason)))
     }
     .Ok(true)
 }

@@ -132,7 +132,7 @@ struct InkCanvas implements cells.Handle<InkCanvas> {
             InkCanvasDrawStroke(cr, self.Current())
         }
         if self.Drawing().IsEmpty() && self.Current().IsNull() {
-            const pl = self.base.CreatePangoLayout(i18n.Tr("Write an equation here with a pen, a touch screen or the mouse"))
+            const pl = self.base.CreatePangoLayout(i18n.TrIn("singularity-formula", "Write an equation here with a pen, a touch screen or the mouse"))
             var pw = 0
             var ph = 0
             const size = pl.PixelSize()
@@ -174,7 +174,7 @@ fn NewInkCanvas() InkCanvas {
     made.base.SetVexpand(true)
     made.base.SetFocusable(true)
     made.base.AddCssClass("formula-ink")
-    made.base.UpdateProperty(sit.AccessibleProperty.Label, sit.AccessibleString(i18n.Tr("Handwriting area")))
+    made.base.UpdateProperty(sit.AccessibleProperty.Label, sit.AccessibleString(i18n.TrIn("singularity-formula", "Handwriting area")))
     const drag = sit.NewGestureDrag()
     drag.SetButton(0)
     const owner = made.Clone()
@@ -331,7 +331,7 @@ struct InkPage implements cells.Handle<InkPage> {
         self.Modes().SetActive("write")
         self.Canvas().SetMode(InkMode.Write)
         self.Preview().ApplyDoc(NewFormulaDoc())
-        self.Status().SetLabel(i18n.Tr("The recognized equation appears here as you write."))
+        self.Status().SetLabel(i18n.TrIn("singularity-formula", "The recognized equation appears here as you write."))
     }
 
     fn Schedule(self) void {
@@ -362,14 +362,14 @@ struct InkPage implements cells.Handle<InkPage> {
             self.Preview().ApplyDoc(d)
             const spoken = equations.DescribeMath(d.ToMathml(false, false, .None, "application/x-tex"))
             self.Preview().base().UpdateProperty(sit.AccessibleProperty.Description, sit.AccessibleString(spoken))
-            self.Status().SetLabel(i18n.Tr("The recognized equation appears here as you write.") if self.Canvas().Drawing().IsEmpty() else i18n.Tr("Wrong symbol? Choose Select and Correct, then click it."))
+            self.Status().SetLabel(i18n.TrIn("singularity-formula", "The recognized equation appears here as you write.") if self.Canvas().Drawing().IsEmpty() else i18n.TrIn("singularity-formula", "Wrong symbol? Choose Select and Correct, then click it."))
             break
         }
         match failure {
             Some(raised): {
                 if raised.Matches("Singularity.Apps.Formula.ParseError") {
                     const e = raised.Clone()
-                    self.Status().SetLabel(i18n.Tr("Keep writing: the equation is not complete yet."))
+                    self.Status().SetLabel(i18n.TrIn("singularity-formula", "Keep writing: the equation is not complete yet."))
                 } else {
                 }
             }
@@ -391,14 +391,14 @@ struct InkPage implements cells.Handle<InkPage> {
             const owner = self.Clone()
             const sym2 = sym.Clone()
             const s2 = strings.Copy(s)
-            menu.AddItem(i18n.Fill1(i18n.Tr("%s (current)"), s) if s == sym.Symbol() else strings.Copy(s), "", fn() void capture($owner, $sym2, $s2) {
+            menu.AddItem(i18n.Fill1(i18n.TrIn("singularity-formula", "%s (current)"), s) if s == sym.Symbol() else strings.Copy(s), "", fn() void capture($owner, $sym2, $s2) {
                 owner.ApplyCorrection(sym2, s2)
             })
         }
         menu.AddSeparator()
         const owner = self.Clone()
         const sym2 = sym.Clone()
-        menu.AddItem(i18n.Tr("Other Symbol"), "edit-symbolic", fn() void capture($owner, $sym2) {
+        menu.AddItem(i18n.TrIn("singularity-formula", "Other Symbol"), "edit-symbolic", fn() void capture($owner, $sym2) {
             owner.OtherSymbol(sym2)
         })
         discard menu.Popover.OnClosed(fn() void capture(menu) {
@@ -421,13 +421,13 @@ struct InkPage implements cells.Handle<InkPage> {
     fn OtherSymbol(self, sym InkSymbol) void {
         const win = values.Must(self.base().GetRoot()).AsWindow()
         const dlg = sinty.NewApplicationDialog(sinty.DefaultApplication(), "", -1, true)
-        dlg.Window.SetTitle(i18n.Tr("Correct Symbol"))
+        dlg.Window.SetTitle(i18n.TrIn("singularity-formula", "Correct Symbol"))
         dlg.Window.SetTransientFor(values.Must(win))
         dlg.Window.SetDefaultSize(360, 220)
         const group = sinty.NewPreferencesGroup("")
         group.Root.SetMarginEnd(18)
         group.Root.SetMarginStart(group.Root.GetMarginEnd())
-        const row = sinty.NewEntryRow(i18n.Tr("Symbol or LaTeX command"), "")
+        const row = sinty.NewEntryRow(i18n.TrIn("singularity-formula", "Symbol or LaTeX command"), "")
         group.AddRow(row.AsWidget())
         dlg.Content.Append(group.AsWidget())
         const bar = sit.NewBox(sit.Orientation.Horizontal, 8)
@@ -436,12 +436,12 @@ struct InkPage implements cells.Handle<InkPage> {
         bar.SetMarginStart(bar.GetMarginEnd())
         bar.SetMarginTop(12)
         bar.SetMarginBottom(16)
-        const cancel = sit.NewButtonWithLabel(i18n.Tr("Cancel"))
+        const cancel = sit.NewButtonWithLabel(i18n.TrIn("singularity-formula", "Cancel"))
         discard cancel.OnClicked(fn() void capture(dlg) {
             dlg.CloseDialog()
         })
         dlg.SetCancelButton(cancel)
-        const ok = sit.NewButtonWithLabel(i18n.Tr("Correct"))
+        const ok = sit.NewButtonWithLabel(i18n.TrIn("singularity-formula", "Correct"))
         ok.AddCssClass("suggested-action")
         const owner = self.Clone()
         const sym2 = sym.Clone()
@@ -515,17 +515,17 @@ fn NewInkPage() InkPage {
     made.SetPreview(NewFormulaPreview(NewFormulaDoc(), 28.0, false, 900.0))
     const place = made.Preview().base()
     place.SetSizeRequest(place.GetSizeRequest()[0], 72)
-    made.Preview().base().UpdateProperty(sit.AccessibleProperty.Label, sit.AccessibleString(i18n.Tr("Recognized equation")))
+    made.Preview().base().UpdateProperty(sit.AccessibleProperty.Label, sit.AccessibleString(i18n.TrIn("singularity-formula", "Recognized equation")))
     bottom.Append(made.Preview().base())
-    made.SetStatus(sit.NewLabel(i18n.Tr("The recognized equation appears here as you write.")))
+    made.SetStatus(sit.NewLabel(i18n.TrIn("singularity-formula", "The recognized equation appears here as you write.")))
     made.Status().AddCssClass("dim-label")
     made.Status().SetWrap(true)
     bottom.Append(made.Status())
     const actions = sit.NewBox(sit.Orientation.Horizontal, 8)
     made.SetModes(sinty.NewBubbleSwitcher())
-    made.Modes().AddOption("write", i18n.Tr("Write"))
-    made.Modes().AddOption("erase", i18n.Tr("Erase"))
-    made.Modes().AddOption("correct", i18n.Tr("Select and Correct"))
+    made.Modes().AddOption("write", i18n.TrIn("singularity-formula", "Write"))
+    made.Modes().AddOption("erase", i18n.TrIn("singularity-formula", "Erase"))
+    made.Modes().AddOption("correct", i18n.TrIn("singularity-formula", "Select and Correct"))
     made.Modes().SetActive("write")
     const owner3 = made.Clone()
     discard made.Modes().OnSelected(fn(name String) void capture($owner3) {
@@ -534,14 +534,14 @@ fn NewInkPage() InkPage {
     })
     actions.Append(made.Modes().Root)
     const undo = sit.NewButtonFromIconName("edit-undo-symbolic")
-    undo.SetTooltipText(i18n.Tr("Undo Last Stroke"))
+    undo.SetTooltipText(i18n.TrIn("singularity-formula", "Undo Last Stroke"))
     const owner4 = made.Clone()
     discard undo.OnClicked(fn() void capture($owner4) {
         owner4.Canvas().Drawing().Undo()
         owner4.Schedule()
     })
     actions.Append(undo)
-    const clear = sit.NewButtonWithLabel(i18n.Tr("Clear"))
+    const clear = sit.NewButtonWithLabel(i18n.TrIn("singularity-formula", "Clear"))
     const owner5 = made.Clone()
     discard clear.OnClicked(fn() void capture($owner5) {
         owner5.Canvas().Drawing().Clear()
@@ -551,12 +551,12 @@ fn NewInkPage() InkPage {
     const gap = sit.NewBox(sit.Orientation.Horizontal, 0)
     gap.SetHexpand(true)
     actions.Append(gap)
-    const cancel = sit.NewButtonWithLabel(i18n.Tr("Cancel"))
+    const cancel = sit.NewButtonWithLabel(i18n.TrIn("singularity-formula", "Cancel"))
     const owner6 = made.Clone()
     discard cancel.OnClicked(fn() void capture($owner6) {
         owner6.EmitCancelled()
     })
-    const insert = sit.NewButtonWithLabel(i18n.Tr("Insert"))
+    const insert = sit.NewButtonWithLabel(i18n.TrIn("singularity-formula", "Insert"))
     insert.AddCssClass("suggested-action")
     const owner7 = made.Clone()
     discard insert.OnClicked(fn() void capture($owner7) {

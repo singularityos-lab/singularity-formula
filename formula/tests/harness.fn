@@ -28,8 +28,7 @@ fn Check(ok bool, what String) void {
         SetPassed(Passed() + 1)
     } else {
         SetFailures(Failures() + 1)
-        values.PrintError("FAIL: " + what + "
-")
+        values.PrintError("FAIL: " + what + "\n")
     }
 }
 
@@ -38,10 +37,7 @@ fn CheckEq(got String, want String, what String) void {
         SetPassed(Passed() + 1)
     } else {
         SetFailures(Failures() + 1)
-        values.PrintError("FAIL: " + what + "
-  got:  " + got + "
-  want: " + want + "
-")
+        values.PrintError("FAIL: " + what + "\n  got:  " + got + "\n  want: " + want + "\n")
     }
 }
 
@@ -50,10 +46,7 @@ fn CheckNear(got f64, want f64, tol f64, what String) void {
         SetPassed(Passed() + 1)
     } else {
         SetFailures(Failures() + 1)
-        values.PrintError("FAIL: " + what + "
-  got:  " + format.F64(got) + "
-  want: " + format.F64(want) + " (tolerance " + format.F64(tol) + ")
-")
+        values.PrintError("FAIL: " + what + "\n  got:  " + values.General(got, 6) + "\n  want: " + values.General(want, 6) + " (tolerance " + values.General(tol, 6) + ")\n")
     }
 }
 
@@ -76,8 +69,7 @@ fn Latex(s String) Row {
             if raised.Matches("Singularity.Apps.Formula.ParseError") {
                 const e = raised.Clone()
                 SetFailures(Failures() + 1)
-                values.PrintError("FAIL: parse error for " + s + ": " + e.Message + "
-")
+                values.PrintError("FAIL: parse error for " + s + ": " + e.Message + "\n")
                 return NewRow()
             } else {
             }

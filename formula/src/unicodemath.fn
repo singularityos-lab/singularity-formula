@@ -349,7 +349,7 @@ struct UnicodeMathParser implements cells.Handle<UnicodeMathParser> {
         const got = self.ParseExpr("") else fault { return .Err(fault) }
         const r = got.Clone()
         if !self.AtEnd() {
-            return .Err(self.Error(i18n.Fill1(i18n.Tr("Unexpected \"%s\""), cells.CharText(self.Peek()))))
+            return .Err(self.Error(i18n.Fill1(i18n.TrIn("singularity-formula", "Unexpected \"%s\""), cells.CharText(self.Peek()))))
         }
         return .Ok(r)
     }
@@ -357,7 +357,7 @@ struct UnicodeMathParser implements cells.Handle<UnicodeMathParser> {
     fn ParseExpr(self, stop String) Result<Row, values.Fault> {
         self.SetDepth(self.Depth() + 1)
         if self.Depth() > 200 {
-            return .Err(self.Error(i18n.Tr("The formula is nested too deeply")))
+            return .Err(self.Error(i18n.TrIn("singularity-formula", "The formula is nested too deeply")))
         }
         const elems = cells.Handles<UElem>()
         while !self.AtEnd() {
@@ -482,7 +482,7 @@ struct UnicodeMathParser implements cells.Handle<UnicodeMathParser> {
             const got = self.ParseExpr("") else fault { return .Err(fault) }
             const r = got.Clone()
             if self.Peek() != 41 {
-                return .Err(self.Error(i18n.Tr("Missing \")\"")))
+                return .Err(self.Error(i18n.TrIn("singularity-formula", "Missing \")\"")))
             }
             discard self.Next()
             return .Ok(r)
@@ -490,7 +490,7 @@ struct UnicodeMathParser implements cells.Handle<UnicodeMathParser> {
         const got = self.ParseElement() else fault { return .Err(fault) }
         const e = got.Clone()
         if e.IsNull() {
-            return .Err(self.Error(i18n.Tr("Missing argument")))
+            return .Err(self.Error(i18n.TrIn("singularity-formula", "Missing argument")))
         }
         const r2 = NewRow()
         if e.Paren() && e.Nodes().Size() == 1 && e.Nodes().Get(0).IsFenced() && e.Nodes().Get(0).AsFenced().Open() == "(" {
@@ -516,7 +516,7 @@ struct UnicodeMathParser implements cells.Handle<UnicodeMathParser> {
     fn ParseTable(self, kind TableKind) Result<Table, values.Fault> {
         self.SkipSpaces()
         if self.Peek() != 40 {
-            return .Err(self.Error(i18n.Tr("Missing \"(\" after the matrix")))
+            return .Err(self.Error(i18n.TrIn("singularity-formula", "Missing \"(\" after the matrix")))
         }
         discard self.Next()
         const t = NewTable(kind)
@@ -526,7 +526,7 @@ struct UnicodeMathParser implements cells.Handle<UnicodeMathParser> {
             const cell = got.Clone()
             cellsValue.Add(cell.Clone())
             if self.AtEnd() {
-                return .Err(self.Error(i18n.Tr("Missing \")\"")))
+                return .Err(self.Error(i18n.TrIn("singularity-formula", "Missing \")\"")))
             }
             const c = self.Next()
             if c == 38 continue
@@ -553,7 +553,7 @@ struct UnicodeMathParser implements cells.Handle<UnicodeMathParser> {
                 r.Get(r.Size() - 1).AsToken().SetVariant(MathVariant.Normal)
             }
             if self.AtEnd() {
-                return .Err(self.Error(i18n.Tr("Missing closing quote")))
+                return .Err(self.Error(i18n.TrIn("singularity-formula", "Missing closing quote")))
             }
             discard self.Next()
             return .Ok(NewUElemRow(r))
@@ -602,7 +602,7 @@ struct UnicodeMathParser implements cells.Handle<UnicodeMathParser> {
             const got = self.ParseExpr("〗") else fault { return .Err(fault) }
             const r = got.Clone()
             if self.Peek() != 0x3017 {
-                return .Err(self.Error(i18n.Tr("Missing closing bracket")))
+                return .Err(self.Error(i18n.TrIn("singularity-formula", "Missing closing bracket")))
             }
             discard self.Next()
             if r.Size() > 1 || r.Size() == 0 return .Ok(NewUElemNode(NewGroup(r).base))
@@ -616,7 +616,7 @@ struct UnicodeMathParser implements cells.Handle<UnicodeMathParser> {
             const got = self.ParseExpr("┤") else fault { return .Err(fault) }
             const body = got.Clone()
             if self.Peek() != 0x2524 {
-                return .Err(self.Error(i18n.Tr("Missing closing delimiter")))
+                return .Err(self.Error(i18n.TrIn("singularity-formula", "Missing closing delimiter")))
             }
             discard self.Next()
             const close = self.DelimiterAfter()
@@ -628,7 +628,7 @@ struct UnicodeMathParser implements cells.Handle<UnicodeMathParser> {
             const got = self.ParseExpr("") else fault { return .Err(fault) }
             const body = got.Clone()
             if self.AtEnd() {
-                return .Err(self.Error(i18n.Fill1(i18n.Tr("Missing \"%s\""), close)))
+                return .Err(self.Error(i18n.Fill1(i18n.TrIn("singularity-formula", "Missing \"%s\""), close)))
             }
             const got2 = self.Peek()
             if cells.CharText(got2) != close {
@@ -637,7 +637,7 @@ struct UnicodeMathParser implements cells.Handle<UnicodeMathParser> {
                     close = self.DelimiterAfter()
                     return .Ok(NewUElemNode(NewFenced(cells.CharText(c), close, body).base))
                 }
-                return .Err(self.Error(i18n.Fill1(i18n.Tr("Missing \"%s\""), close)))
+                return .Err(self.Error(i18n.Fill1(i18n.TrIn("singularity-formula", "Missing \"%s\""), close)))
             }
             discard self.Next()
             if body.Size() == 1 && body.Get(0).IsTable() && c != 40 {
@@ -738,7 +738,7 @@ struct UnicodeMathParser implements cells.Handle<UnicodeMathParser> {
                     const got2 = self.ParseExpr("") else fault { return .Err(fault) }
                     const body = got2.Clone()
                     if self.Peek() != 41 {
-                        return .Err(self.Error(i18n.Tr("Missing \")\"")))
+                        return .Err(self.Error(i18n.TrIn("singularity-formula", "Missing \")\"")))
                     }
                     discard self.Next()
                     return .Ok(NewUElemNode(NewRadical(body, first).base))
@@ -943,7 +943,7 @@ struct UnicodeMathParser implements cells.Handle<UnicodeMathParser> {
             var consumed = 0
             const arg = self.TakeOperandRight(elems, i + 1, &consumed)
             if consumed == 0 {
-                return .Err(self.Error(i18n.Fill1(i18n.Tr("\"%s\" needs an argument"), e.Marker())))
+                return .Err(self.Error(i18n.Fill1(i18n.TrIn("singularity-formula", "\"%s\" needs an argument"), e.Marker())))
             }
             const sup = e.Marker() == "^" || e.Marker() == "┴"
             const above = e.Marker() == "┴" || e.Marker() == "┬"
@@ -1039,7 +1039,7 @@ struct UnicodeMathParser implements cells.Handle<UnicodeMathParser> {
             var consumed = 0
             const den = self.TakeOperandRight(elems, i2 + 1, &consumed)
             if consumed == 0 {
-                return .Err(self.Error(i18n.Tr("A fraction needs a denominator")))
+                return .Err(self.Error(i18n.TrIn("singularity-formula", "A fraction needs a denominator")))
             }
             const f = NewFrac(num, den)
             if e.Marker() == "¦" {
@@ -1060,7 +1060,7 @@ struct UnicodeMathParser implements cells.Handle<UnicodeMathParser> {
         const row = NewRow()
         for e in elems.Items() {
             if e.Marker() != "" && e.Marker() != "prime" {
-                return .Err(self.Error(i18n.Fill1(i18n.Tr("\"%s\" needs an argument"), e.Marker())))
+                return .Err(self.Error(i18n.Fill1(i18n.TrIn("singularity-formula", "\"%s\" needs an argument"), e.Marker())))
             }
             row.MoveFrom(e.Nodes())
         }

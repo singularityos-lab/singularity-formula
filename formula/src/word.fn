@@ -42,7 +42,7 @@ fn WordFormatEquationsInDocx(data values.Octets) Result<cells.List<String>, valu
     const got2 = zip.ReadText("word/document.xml") else fault { return .Err(fault) }
     const body = cells.CopyOption(got2)
     if body.IsNone() {
-        return .Err(values.NewFault("GLib.IOError.INVALID_DATA", i18n.Tr("The document has no body")))
+        return .Err(values.NewFault("GLib.IOError.INVALID_DATA", i18n.TrIn("singularity-formula", "The document has no body")))
     }
     return .Ok(WordFormatEquationsInXml(cells.OrEmpty(body)))
 }
@@ -59,7 +59,7 @@ fn WordFormatReadDocx(data values.Octets, index i32) Result<FormulaDoc, values.F
     const got = WordFormatEquationsInDocx(data) else fault { return .Err(fault) }
     const list = got.Clone()
     if list.Size() == 0 {
-        return .Err(values.NewFault("GLib.IOError.NOT_FOUND", i18n.Tr("The document contains no equations")))
+        return .Err(values.NewFault("GLib.IOError.NOT_FOUND", i18n.TrIn("singularity-formula", "The document contains no equations")))
     }
     const got2 = WordFormatDocFromOmml(list.At(numeric.MinInt(index, list.Size() - 1))) else fault { return .Err(fault) }
     return .Ok(got2.Clone())

@@ -188,7 +188,7 @@ struct LatexParser implements cells.Handle<LatexParser> {
     fn ParseRow(self, stop i32) Result<Row, values.Fault> {
         self.SetDepth(self.Depth() + 1)
         if self.Depth() > 200 {
-            return .Err(self.Error(i18n.Tr("The formula is nested too deeply")))
+            return .Err(self.Error(i18n.TrIn("singularity-formula", "The formula is nested too deeply")))
         }
         var row = NewRow()
         var numerator = NoRow()
@@ -197,17 +197,17 @@ struct LatexParser implements cells.Handle<LatexParser> {
             self.SkipSpace()
             if self.AtEnd() {
                 if (stop & 1) == 1 break
-                return .Err(self.Error(i18n.Tr("Missing closing brace")))
+                return .Err(self.Error(i18n.TrIn("singularity-formula", "Missing closing brace")))
             }
             const c = self.Peek()
             if c == 125 {
                 if (stop & 2) == 2 break
-                return .Err(self.Error(i18n.Tr("Unmatched closing brace")))
+                return .Err(self.Error(i18n.TrIn("singularity-formula", "Unmatched closing brace")))
             }
             if c == 93 && (stop & 4) == 4 break
             if c == 38 {
                 if (stop & 8) == 8 break
-                return .Err(self.Error(i18n.Tr("\"&\" is only allowed inside a matrix or an alignment")))
+                return .Err(self.Error(i18n.TrIn("singularity-formula", "\"&\" is only allowed inside a matrix or an alignment")))
             }
             if c == 92 {
                 const cmd = self.PeekCommand()
@@ -219,11 +219,11 @@ struct LatexParser implements cells.Handle<LatexParser> {
                 }
                 if cmd == "right" || cmd == "middle" {
                     if (stop & 16) == 16 break
-                    return .Err(self.Error(i18n.Fill1(i18n.Tr("\"\\%s\" without a matching \"\\left\""), cmd)))
+                    return .Err(self.Error(i18n.Fill1(i18n.TrIn("singularity-formula", "\"\\%s\" without a matching \"\\left\""), cmd)))
                 }
                 if cmd == "end" {
                     if (stop & 32) == 32 || (stop & 8) == 8 break
-                    return .Err(self.Error(i18n.Tr("\"\\end\" without a matching \"\\begin\"")))
+                    return .Err(self.Error(i18n.TrIn("singularity-formula", "\"\\end\" without a matching \"\\begin\"")))
                 }
                 if cmd == "over" || cmd == "atop" || cmd == "choose" || cmd == "above" || cmd == "brace" || cmd == "brack" {
                     discard self.Next()
@@ -296,7 +296,7 @@ struct LatexParser implements cells.Handle<LatexParser> {
     fn ParseArgument(self) Result<Row, values.Fault> {
         self.SkipSpace()
         if self.AtEnd() {
-            return .Err(self.Error(i18n.Tr("Missing argument")))
+            return .Err(self.Error(i18n.TrIn("singularity-formula", "Missing argument")))
         }
         const c = self.Peek()
         if c == 123 {
@@ -308,7 +308,7 @@ struct LatexParser implements cells.Handle<LatexParser> {
             return .Ok(r)
         }
         if c == 125 || c == 38 || c == 94 || c == 95 {
-            return .Err(self.Error(i18n.Tr("Missing argument")))
+            return .Err(self.Error(i18n.TrIn("singularity-formula", "Missing argument")))
         }
         const row = NewRow()
         const done = self.ParseAtom(row, true) else fault { return .Err(fault) }
@@ -330,7 +330,7 @@ struct LatexParser implements cells.Handle<LatexParser> {
     fn Expect(self, c u32) Result<bool, values.Fault> {
         self.SkipSpace()
         if self.Peek() != c {
-            return .Err(self.Error(i18n.Fill1(i18n.Tr("Expected \"%s\""), cells.CharText(c))))
+            return .Err(self.Error(i18n.Fill1(i18n.TrIn("singularity-formula", "Expected \"%s\""), cells.CharText(c))))
         }
         discard self.Next()
         .Ok(true)
@@ -340,7 +340,7 @@ struct LatexParser implements cells.Handle<LatexParser> {
         self.SkipSpace()
         if self.Peek() != 123 {
             if self.AtEnd() {
-                return .Err(self.Error(i18n.Tr("Missing argument")))
+                return .Err(self.Error(i18n.TrIn("singularity-formula", "Missing argument")))
             }
             return .Ok(cells.CharText(self.Next()))
         }
@@ -366,7 +366,7 @@ struct LatexParser implements cells.Handle<LatexParser> {
             discard self.Next()
         }
         if self.AtEnd() {
-            return .Err(self.Error(i18n.Tr("Missing closing brace")))
+            return .Err(self.Error(i18n.TrIn("singularity-formula", "Missing closing brace")))
         }
         const s = cells.Substring(self.Src(), start, self.Pos() - start)
         discard self.Next()
@@ -396,7 +396,7 @@ struct LatexParser implements cells.Handle<LatexParser> {
     fn ReadDelimiter(self) Result<String, values.Fault> {
         self.SkipSpace()
         if self.AtEnd() {
-            return .Err(self.Error(i18n.Tr("Missing delimiter")))
+            return .Err(self.Error(i18n.TrIn("singularity-formula", "Missing delimiter")))
         }
         var name Option<String> = .None
         if self.Peek() == 92 {
@@ -409,7 +409,7 @@ struct LatexParser implements cells.Handle<LatexParser> {
         if d.IsNone() {
             const sym = SymbolsByCommand(cells.Substring(cells.OrEmpty(name), 1, -1)) if strings.StartsWith(cells.OrEmpty(name), "\\") else NoSymbol()
             if !sym.IsNull() return .Ok(sym.Ch())
-            return .Err(self.Error(i18n.Fill1(i18n.Tr("\"%s\" is not a delimiter"), cells.OrEmpty(name))))
+            return .Err(self.Error(i18n.Fill1(i18n.TrIn("singularity-formula", "\"%s\" is not a delimiter"), cells.OrEmpty(name))))
         }
         return .Ok(cells.OrEmpty(d))
     }
@@ -585,7 +585,7 @@ struct LatexParser implements cells.Handle<LatexParser> {
         self.SkipSpace()
         if self.Peek() != 123 {
             if self.AtEnd() {
-                return .Err(self.Error(i18n.Tr("Missing argument")))
+                return .Err(self.Error(i18n.TrIn("singularity-formula", "Missing argument")))
             }
             const t = NewTokenPlain(cells.CharText(self.Next()))
             t.SetVariant(v)
@@ -596,7 +596,7 @@ struct LatexParser implements cells.Handle<LatexParser> {
         var level = 1
         while true {
             if self.AtEnd() {
-                return .Err(self.Error(i18n.Tr("Missing closing brace")))
+                return .Err(self.Error(i18n.TrIn("singularity-formula", "Missing closing brace")))
             }
             const c = self.Next()
             if c == 123 {
@@ -768,7 +768,7 @@ struct LatexParser implements cells.Handle<LatexParser> {
             while true {
                 self.SkipSpace()
                 if self.AtEnd() {
-                    return .Err(self.Error(i18n.Tr("Missing \"\\of\"")))
+                    return .Err(self.Error(i18n.TrIn("singularity-formula", "Missing \"\\of\"")))
                 }
                 if self.PeekCommand() == "of" {
                     discard self.Next()
@@ -791,7 +791,7 @@ struct LatexParser implements cells.Handle<LatexParser> {
                 const part = got2.Clone()
                 inner.MoveFrom(part)
                 if self.AtEnd() {
-                    return .Err(self.Error(i18n.Tr("Missing \"\\right\"")))
+                    return .Err(self.Error(i18n.TrIn("singularity-formula", "Missing \"\\right\"")))
                 }
                 discard self.Next()
                 const which = self.ReadCommandName()
@@ -1239,7 +1239,7 @@ struct LatexParser implements cells.Handle<LatexParser> {
             return .Ok(true)
         }
         if env != "matrix" && env != "pmatrix" && env != "bmatrix" && env != "Bmatrix" && env != "vmatrix" && env != "Vmatrix" && env != "smallmatrix" && env != "cases" && env != "dcases" && env != "aligned" && env != "align" && env != "align*" && env != "split" && env != "alignat" && env != "alignat*" && env != "alignedat" && env != "flalign" && env != "flalign*" && env != "eqnarray" && env != "eqnarray*" && env != "gathered" && env != "gather" && env != "gather*" && env != "multline" && env != "multline*" && env != "array" && env != "subarray" && env != "equation" && env != "equation*" && env != "displaymath" && env != "math" {
-            return .Err(self.Error(i18n.Fill1(i18n.Tr("Unknown environment \"%s\""), env)))
+            return .Err(self.Error(i18n.Fill1(i18n.TrIn("singularity-formula", "Unknown environment \"%s\""), env)))
         }
         const t = NewTable(kind)
         t.SetColumns(strings.Copy(cols))
@@ -1255,14 +1255,14 @@ struct LatexParser implements cells.Handle<LatexParser> {
     fn ExpectEnd(self, env String) Result<bool, values.Fault> {
         self.SkipSpace()
         if self.PeekCommand() != "end" {
-            return .Err(self.Error(i18n.Fill1(i18n.Tr("Missing \"\\end{%s}\""), env)))
+            return .Err(self.Error(i18n.Fill1(i18n.TrIn("singularity-formula", "Missing \"\\end{%s}\""), env)))
         }
         discard self.Next()
         discard self.ReadCommandName()
         const got = self.ReadBracedText() else fault { return .Err(fault) }
         const e = cells.Strip(got)
         if e != env {
-            return .Err(self.Error(i18n.Fill2(i18n.Tr("\"\\begin{%s}\" ended by \"\\end{%s}\""), env, e)))
+            return .Err(self.Error(i18n.Fill2(i18n.TrIn("singularity-formula", "\"\\begin{%s}\" ended by \"\\end{%s}\""), env, e)))
         }
         .Ok(true)
     }
@@ -1355,7 +1355,7 @@ fn LatexParserParse(text String) Result<ParseResult, values.Fault> {
     const got = p.ParseRow(1) else fault { return .Err(fault) }
     const root = got.Clone()
     if p.Pos() < cells.Length(p.Src()) {
-        return .Err(p.Error(i18n.Fill1(i18n.Tr("Unexpected \"%s\""), p.PeekStr())))
+        return .Err(p.Error(i18n.Fill1(i18n.TrIn("singularity-formula", "Unexpected \"%s\""), p.PeekStr())))
     }
     const res = NewParseResult(root)
     res.SetTag(p.RowTag())

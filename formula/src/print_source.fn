@@ -192,11 +192,11 @@ fn freshFormulaPrintSource(title String) FormulaPrintSource {
 fn NewFormulaPrintSource(doc FormulaDoc, title String) FormulaPrintSource {
     const made = freshFormulaPrintSource(title)
     made.SetDoc(doc.Clone())
-    const x = printing.NewExtraOptions(i18n.Tr("Formula"), i18n.Tr("How the equation is placed on the page"))
-    discard x.AddNumber("size", i18n.Tr("Font Size"), .Some(i18n.Tr("In points")), 8.0, 96.0, 1.0, 24.0, 0)
-    discard x.AddChoice("align", i18n.Tr("Alignment"), cells.TextsOf(["document", "left", "center", "right"]), cells.TextsOf([i18n.Tr("As in the Equation"), i18n.Tr("Left"), i18n.Tr("Center"), i18n.Tr("Right")]), "document")
-    discard x.AddSwitch("fit", i18n.Tr("Break Long Lines to Fit the Page"), .None, true)
-    discard x.AddSwitch("source", i18n.Tr("Print the LaTeX Source"), .Some(i18n.Tr("Adds the linear form under the equation")), false)
+    const x = printing.NewExtraOptions(i18n.TrIn("singularity-formula", "Formula"), i18n.TrIn("singularity-formula", "How the equation is placed on the page"))
+    discard x.AddNumber("size", i18n.TrIn("singularity-formula", "Font Size"), .Some(i18n.TrIn("singularity-formula", "In points")), 8.0, 96.0, 1.0, 24.0, 0)
+    discard x.AddChoice("align", i18n.TrIn("singularity-formula", "Alignment"), cells.TextsOf(["document", "left", "center", "right"]), cells.TextsOf([i18n.TrIn("singularity-formula", "As in the Equation"), i18n.TrIn("singularity-formula", "Left"), i18n.TrIn("singularity-formula", "Center"), i18n.TrIn("singularity-formula", "Right")]), "document")
+    discard x.AddSwitch("fit", i18n.TrIn("singularity-formula", "Break Long Lines to Fit the Page"), .None, true)
+    discard x.AddSwitch("source", i18n.TrIn("singularity-formula", "Print the LaTeX Source"), .Some(i18n.TrIn("singularity-formula", "Adds the linear form under the equation")), false)
     made.base().SetExtraOptions(x)
     made
 }

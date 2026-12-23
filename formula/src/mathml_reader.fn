@@ -94,19 +94,19 @@ struct MathmlReader implements cells.Handle<MathmlReader> {
             text = cells.Substring(text, 3, -1)
         }
         if !strings.StartsWith(text, "<?xml") && !strings.Contains(text, "<math") && !strings.Contains(text, ":math") {
-            return .Err(values.NewFault("Singularity.Apps.Formula.ParseError.SYNTAX", "0:" + i18n.Tr("This is not MathML")))
+            return .Err(values.NewFault("Singularity.Apps.Formula.ParseError.SYNTAX", "0:" + i18n.TrIn("singularity-formula", "This is not MathML")))
         }
         if !strings.Contains(text, "xmlns") && strings.Contains(text, "&") {
             text = values.Replaced(text, "&nbsp;", "&#160;")
         }
         const doc = xmldoc.Parse(text, ((xmldoc.NoNet() | xmldoc.NoError()) | xmldoc.NoWarning()) | xmldoc.Recover())
         if doc.IsNull() {
-            return .Err(values.NewFault("Singularity.Apps.Formula.ParseError.SYNTAX", "0:" + i18n.Tr("Couldn't read the MathML")))
+            return .Err(values.NewFault("Singularity.Apps.Formula.ParseError.SYNTAX", "0:" + i18n.TrIn("singularity-formula", "Couldn't read the MathML")))
         }
         const root = doc.Root()
         const math = MathmlReaderFindMath(root)
         if math.IsNull() {
-            return .Err(values.NewFault("Singularity.Apps.Formula.ParseError.SYNTAX", "0:" + i18n.Tr("No <math> element was found")))
+            return .Err(values.NewFault("Singularity.Apps.Formula.ParseError.SYNTAX", "0:" + i18n.TrIn("singularity-formula", "No <math> element was found")))
         }
         const disp = math.Prop("display")
         self.SetDisplay(disp.IsNone() || cells.IsText(disp, "block"))

@@ -211,7 +211,7 @@ fn FormatsReadOdf(data values.Octets) Result<FormulaDoc, values.Fault> {
     const got2 = zip.ReadText("content.xml") else fault { return .Err(fault) }
     const content = cells.CopyOption(got2)
     if content.IsNone() {
-        return .Err(values.NewFault("GLib.IOError.INVALID_DATA", i18n.Tr("The file has no formula content")))
+        return .Err(values.NewFault("GLib.IOError.INVALID_DATA", i18n.TrIn("singularity-formula", "The file has no formula content")))
     }
     const reader = NewMathmlReader()
     const got3 = reader.Read(cells.OrEmpty(content)) else fault { return .Err(fault) }

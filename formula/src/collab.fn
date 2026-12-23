@@ -146,16 +146,16 @@ fn NewFormulaCollab(win FormulaWindow, text collab.Text, title String) FormulaCo
     })))
     made.AttachEdits()
     const joined = made.Clone()
-    discard made.Session().OnPersonJoined(fn(name String) void capture($joined) { joined.Win().NotifyCollab(i18n.Fill1(i18n.Tr("%s joined"), name)) })
+    discard made.Session().OnPersonJoined(fn(name String) void capture($joined) { joined.Win().NotifyCollab(i18n.Fill1(i18n.TrIn("singularity-formula", "%s joined"), name)) })
     const left = made.Clone()
-    discard made.Session().OnPersonLeft(fn(name String) void capture($left) { left.Win().NotifyCollab(i18n.Fill1(i18n.Tr("%s left"), name)) })
+    discard made.Session().OnPersonLeft(fn(name String) void capture($left) { left.Win().NotifyCollab(i18n.Fill1(i18n.TrIn("singularity-formula", "%s left"), name)) })
     const ending = made.Clone()
     discard made.Session().OnClosed(fn() void capture($ending) {
         const win = ending.Win()
         if !win.Editor().IsNull() && ending.EditId() != 0 { win.Editor().DisconnectHandler(ending.EditId()) }
         ending.SetEditId(0)
         win.SetCollab(NoFormulaCollab())
-        win.NotifyCollab(i18n.Tr("Working together ended"))
+        win.NotifyCollab(i18n.TrIn("singularity-formula", "Working together ended"))
     })
     made
 }
@@ -166,12 +166,12 @@ fn FormulaCollabShare(win FormulaWindow, anchor sit.WidgetRef) void {
     if win.Doc().IsNull() return
     var c = FormulaCollabOf(win)
     if c.IsNull() {
-        const title = values.BaseName(cells.OrEmpty(win.Doc().Path())) if !win.Doc().Path().IsNone() else i18n.Tr("Formula")
+        const title = values.BaseName(cells.OrEmpty(win.Doc().Path())) if !win.Doc().Path().IsNone() else i18n.TrIn("singularity-formula", "Formula")
         c = NewFormulaCollab(win, collab.NewText(win.Doc().ToLatex()), title)
         win.SetCollab(c)
     }
     const owner = win.Clone()
-    c.Session().PickAndShare(anchor, collab.NewPersonPicked(fn(person collab.Person) void capture($owner) { owner.NotifyCollab(i18n.Fill1(i18n.Tr("Invitation sent to %s"), person.Name())) }))
+    c.Session().PickAndShare(anchor, collab.NewPersonPicked(fn(person collab.Person) void capture($owner) { owner.NotifyCollab(i18n.Fill1(i18n.TrIn("singularity-formula", "Invitation sent to %s"), person.Name())) }))
 }
 
 fn FormulaCollabStop(win FormulaWindow) void {
@@ -202,10 +202,10 @@ fn FormulaCollabJoin(win FormulaWindow, sessionId String, snapshot String, from 
         }
         None: {}
     }
-    const c = NewFormulaCollab(win, text, i18n.Tr("Formula"))
+    const c = NewFormulaCollab(win, text, i18n.TrIn("singularity-formula", "Formula"))
     win.SetCollab(c)
     c.Session().Join(sessionId, from)
-    win.NotifyCollab(i18n.Fill1(i18n.Tr("You are editing with %s"), from))
+    win.NotifyCollab(i18n.Fill1(i18n.TrIn("singularity-formula", "You are editing with %s"), from))
 }
 
 fn formulaCollabInterface() String {

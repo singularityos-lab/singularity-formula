@@ -129,7 +129,7 @@ fn CliRender(args cells.List<String>) i32 {
         i += 1
     }
     if input.IsNone() || output.IsNone() {
-        values.PrintError(i18n.Tr("Usage: singularity-formula --render FORMULA OUTPUT [--size N] [--scale N] [--font FAMILY] [--numbered] [--inline] [--metrics] [--padding N] [--width POINTS] [--justify left|center|right|center-group] [--mathml-out FILE]") + "\n")
+        values.PrintError(i18n.TrIn("singularity-formula", "Usage: singularity-formula --render FORMULA OUTPUT [--size N] [--scale N] [--font FAMILY] [--numbered] [--inline] [--metrics] [--padding N] [--width POINTS] [--justify left|center|right|center-group] [--mathml-out FILE]") + "\n")
         return 2
     }
     var failure Option<values.Fault> = .None

@@ -140,7 +140,7 @@ struct FormulaCanvas implements cells.Handle<FormulaCanvas> {
         const mml = self.Editor().Doc().ToMathml(false, false, .None, "application/x-tex")
         const s = equations.DescribeMath(mml)
         self.SetSpoken(strings.Copy(s))
-        self.base.UpdateProperty(sit.AccessibleProperty.Description, sit.AccessibleString(strings.Copy(s) if s != "" else i18n.Tr("Empty equation")))
+        self.base.UpdateProperty(sit.AccessibleProperty.Description, sit.AccessibleString(strings.Copy(s) if s != "" else i18n.TrIn("singularity-formula", "Empty equation")))
         self.base.SetTooltipText(s)
     }
 
@@ -296,7 +296,7 @@ struct FormulaCanvas implements cells.Handle<FormulaCanvas> {
         r.SetForeground(NewRgba(fg.Red, fg.Green, fg.Blue, fg.Alpha))
         self.Layout().Draw(cr, r, self.Ox(), self.Oy(), f64.From(w) - self.Ox() - FormulaCanvasMargin() * 0.5)
         if self.Editor().Doc().IsEmpty() && self.Editor().Pending().IsNone() {
-            const pl = self.base.CreatePangoLayout(i18n.Tr("Type a formula, or pick symbols and structures from the side panel"))
+            const pl = self.base.CreatePangoLayout(i18n.TrIn("singularity-formula", "Type a formula, or pick symbols and structures from the side panel"))
             var pw = 0
             var ph = 0
             const size = pl.PixelSize()
@@ -656,7 +656,7 @@ fn NewFormulaCanvas(editor Editor) FormulaCanvas {
         owner11.base.QueueDraw()
     })
     made.RestartBlink()
-    made.base.UpdateProperty(sit.AccessibleProperty.Label, sit.AccessibleString(i18n.Tr("Equation")))
+    made.base.UpdateProperty(sit.AccessibleProperty.Label, sit.AccessibleString(i18n.TrIn("singularity-formula", "Equation")))
     made.UpdateAccessible()
     made
 }
@@ -665,34 +665,34 @@ fn FormulaCanvasMargin() f64 { 48.0 }
 
 fn FormulaCanvasContextName(row Row) String {
     const owner = row.base.Parent()
-    if owner.IsNull() return i18n.Tr("Equation")
+    if owner.IsNull() return i18n.TrIn("singularity-formula", "Equation")
     if owner.IsFrac() {
-        return i18n.Tr("Numerator") if owner.AsFrac().Num().Same(row) else i18n.Tr("Denominator")
+        return i18n.TrIn("singularity-formula", "Numerator") if owner.AsFrac().Num().Same(row) else i18n.TrIn("singularity-formula", "Denominator")
     }
     if owner.IsRadical() {
-        return i18n.Tr("Root index") if owner.AsRadical().Index().Same(row) else i18n.Tr("Radicand")
+        return i18n.TrIn("singularity-formula", "Root index") if owner.AsRadical().Index().Same(row) else i18n.TrIn("singularity-formula", "Radicand")
     }
     if owner.IsScripts() {
         const s = owner.AsScripts()
         if s.Pre() {
-            return i18n.Tr("Left subscript") if s.Sub().Same(row) else i18n.Tr("Left superscript")
+            return i18n.TrIn("singularity-formula", "Left subscript") if s.Sub().Same(row) else i18n.TrIn("singularity-formula", "Left superscript")
         }
-        return i18n.Tr("Subscript") if s.Sub().Same(row) else i18n.Tr("Superscript")
+        return i18n.TrIn("singularity-formula", "Subscript") if s.Sub().Same(row) else i18n.TrIn("singularity-formula", "Superscript")
     }
     if owner.IsUnderOver() {
         const u = owner.AsUnderOver()
-        if u.Under().Same(row) return i18n.Tr("Lower limit")
-        if u.Over().Same(row) return i18n.Tr("Upper limit")
-        return i18n.Tr("Base")
+        if u.Under().Same(row) return i18n.TrIn("singularity-formula", "Lower limit")
+        if u.Over().Same(row) return i18n.TrIn("singularity-formula", "Upper limit")
+        return i18n.TrIn("singularity-formula", "Base")
     }
-    if owner.IsAccent() return i18n.Tr("Accent base")
-    if owner.IsFenced() return i18n.Tr("Inside brackets")
+    if owner.IsAccent() return i18n.TrIn("singularity-formula", "Accent base")
+    if owner.IsFenced() return i18n.TrIn("singularity-formula", "Inside brackets")
     if owner.IsTable() {
         var r = 0
         var c = 0
-        if owner.AsTable().Locate(row, &r, &c) return i18n.Fill2(i18n.Tr("Row %d, column %d"), format.I32(r + 1), format.I32(c + 1))
-        return i18n.Tr("Matrix cell")
+        if owner.AsTable().Locate(row, &r, &c) return i18n.Fill2(i18n.TrIn("singularity-formula", "Row %d, column %d"), format.I32(r + 1), format.I32(c + 1))
+        return i18n.TrIn("singularity-formula", "Matrix cell")
     }
-    if owner.IsEnclose() return i18n.Tr("Inside box")
-    return i18n.Tr("Group")
+    if owner.IsEnclose() return i18n.TrIn("singularity-formula", "Inside box")
+    return i18n.TrIn("singularity-formula", "Group")
 }
