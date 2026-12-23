@@ -66,7 +66,7 @@ struct FormulaPrintSource implements cells.Handle<FormulaPrintSource> {
     }
 
     fn Paginate(self, f printing.PageFormat) Result<i32, values.Fault> {
-        self.SetFormat(.Some(f))
+        self.SetFormat(f)
         self.SetSize(self.base().ExtraOptions().GetNumber("size"))
         self.SetFitWidth(self.base().ExtraOptions().GetBool("fit"))
         self.SetShowSource(self.base().ExtraOptions().GetBool("source"))
@@ -85,7 +85,7 @@ struct FormulaPrintSource implements cells.Handle<FormulaPrintSource> {
     }
 
     fn RenderPage(self, cr sit.Canvas, index i32) void {
-        if self.Layout().IsNull() || self.Format().IsNone() return
+        if self.Layout().IsNull() || self.Format().IsNull() return
         const avail = self.Format().ContentWidth()
         const scale = avail / self.Layout().Width() if self.Layout().Width() > avail else 1.0
         const w = self.Layout().Width() * scale

@@ -2,7 +2,6 @@ package formula
 
 import sinty
 import sinty.cells
-import sinty.equations
 import sinty.i18n
 import sinty.mathobjects
 import sinty.values
@@ -123,13 +122,12 @@ struct AutoCorrectView implements cells.Handle<AutoCorrectView> {
         self.EnabledRow().SetActive(self.Ac().Enabled())
         self.OutsideRow().SetActive(self.Ac().ReplaceOutsideMath())
         self.SetSyncing(false)
-        const kept = self.FunctionRow().AsWidget()
+        const kept = self.FunctionRow().AsWidget().Id()
         const group = self.FunctionsGroup()
-        const shown = cells.NewList<sit.WidgetRef>(fn(value sit.WidgetRef) sit.WidgetRef { value }, fn(left sit.WidgetRef, right sit.WidgetRef) bool { left.Id() == right.Id() })
-        group.GetRows().Visit(fn(row sit.WidgetRef) void capture(kept, shown) {
-            if row.Id() != kept.Id() { shown.Add(row) }
-        })
-        for row in shown.Items() { group.RemoveRow(row) }
+        for i in range(group.RowCount() - 1, -1, -1) {
+            const row = group.RowAt(i)
+            if row.Id().Slot != kept.Slot || row.Id().Generation != kept.Generation { group.RemoveRow(row) }
+        }
         const flow = sit.NewFlowBox()
         flow.SetSelectionMode(sit.SelectionMode.None)
         flow.SetColumnSpacing(4)
@@ -209,7 +207,7 @@ fn NoAutoCorrectView() AutoCorrectView { AutoCorrectView { native = .None cell =
 fn autoCorrectViewFields() autoCorrectViewData {
 
     autoCorrectViewData {
-        ac = equations.AutoCorrect { Path = "" Enabled = false ReplaceOutsideMath = false }
+        ac = mathobjects.NoAutoCorrect()
         entriesGroup = .None
         functionsGroup = .None
         keyRow = .None

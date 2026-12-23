@@ -118,7 +118,7 @@ struct formulaWindowData {
     linearSync bool
     parseId u32
     syntax LinearSyntax
-    syntaxSwitch sinty.Switcher
+    syntaxSwitch Option<sinty.Switcher>
     sidebar Option<sinty.AppSidebar>
     sideStack Option<sit.Stack>
     palette PaletteView
@@ -137,7 +137,7 @@ struct formulaWindowData {
     inkPage InkPage
     autocorrectView AutoCorrectView
     speaker streams.Subprocess
-    sideSwitcher sinty.Switcher
+    sideSwitcher Option<sinty.Switcher>
     doc FormulaDoc
     editor Editor
 }
@@ -182,9 +182,13 @@ struct FormulaWindow implements cells.Handle<FormulaWindow> {
 
     fn SetCanvasScroll(self, value sit.ScrolledWindow) void { self.cell.Edit(fn(&data formulaWindowData) void capture(value) { data.canvasScroll = .Some(value) }) }
 
+    fn HasLinear(self) bool { cells.Read(self.cell, fn(data formulaWindowData) bool { data.linear.IsSome() }) }
+
     fn Linear(self) sit.TextView { cells.Read(self.cell, fn(data formulaWindowData) sit.TextView { values.Must(data.linear) }) }
 
     fn SetLinear(self, value sit.TextView) void { self.cell.Edit(fn(&data formulaWindowData) void capture(value) { data.linear = .Some(value) }) }
+
+    fn HasLinearPanel(self) bool { cells.Read(self.cell, fn(data formulaWindowData) bool { data.linearPanel.IsSome() }) }
 
     fn LinearPanel(self) sit.Box { cells.Read(self.cell, fn(data formulaWindowData) sit.Box { values.Must(data.linearPanel) }) }
 
@@ -210,9 +214,12 @@ struct FormulaWindow implements cells.Handle<FormulaWindow> {
 
     fn SetSyntax(self, value LinearSyntax) void { self.cell.Edit(fn(&data formulaWindowData) void capture(value) { data.syntax = value }) }
 
-    fn SyntaxSwitch(self) sinty.Switcher { cells.Read(self.cell, fn(data formulaWindowData) sinty.Switcher { data.syntaxSwitch.Clone() }) }
+    fn SyntaxSwitch(self) sinty.Switcher { cells.Read(self.cell, fn(data formulaWindowData) sinty.Switcher { match data.syntaxSwitch {
+        Some(kept): kept.Clone()
+        None: sinty.NewBubbleSwitcher()
+    } }) }
 
-    fn SetSyntaxSwitch(self, value sinty.Switcher) void { self.cell.Edit(fn(&data formulaWindowData) void capture(value) { data.syntaxSwitch = value.Clone() }) }
+    fn SetSyntaxSwitch(self, value sinty.Switcher) void { self.cell.Edit(fn(&data formulaWindowData) void capture(value) { data.syntaxSwitch = .Some(value.Clone()) }) }
 
     fn Sidebar(self) sinty.AppSidebar { cells.Read(self.cell, fn(data formulaWindowData) sinty.AppSidebar { values.Must(data.sidebar) }) }
 
@@ -234,6 +241,8 @@ struct FormulaWindow implements cells.Handle<FormulaWindow> {
 
     fn SetHistoryBox(self, value sit.Box) void { self.cell.Edit(fn(&data formulaWindowData) void capture(value) { data.historyBox = .Some(value) }) }
 
+    fn HasSideSearch(self) bool { cells.Read(self.cell, fn(data formulaWindowData) bool { data.sideSearch.IsSome() }) }
+
     fn SideSearch(self) sinty.SearchBubble { cells.Read(self.cell, fn(data formulaWindowData) sinty.SearchBubble { values.Must(data.sideSearch) }) }
 
     fn SetSideSearch(self, value sinty.SearchBubble) void { self.cell.Edit(fn(&data formulaWindowData) void capture(value) { data.sideSearch = .Some(value) }) }
@@ -250,6 +259,8 @@ struct FormulaWindow implements cells.Handle<FormulaWindow> {
 
     fn SetDocBubbles(self, value cells.List<sit.WidgetRef>) void { self.cell.Edit(fn(&data formulaWindowData) void capture(value) { data.docBubbles = value.Clone() }) }
 
+    fn HasUndoBubble(self) bool { cells.Read(self.cell, fn(data formulaWindowData) bool { data.undoBubble.IsSome() }) }
+
     fn UndoBubble(self) sit.Button { cells.Read(self.cell, fn(data formulaWindowData) sit.Button { values.Must(data.undoBubble) }) }
 
     fn SetUndoBubble(self, value sit.Button) void { self.cell.Edit(fn(&data formulaWindowData) void capture(value) { data.undoBubble = .Some(value) }) }
@@ -257,6 +268,8 @@ struct FormulaWindow implements cells.Handle<FormulaWindow> {
     fn RedoBubble(self) sit.Button { cells.Read(self.cell, fn(data formulaWindowData) sit.Button { values.Must(data.redoBubble) }) }
 
     fn SetRedoBubble(self, value sit.Button) void { self.cell.Edit(fn(&data formulaWindowData) void capture(value) { data.redoBubble = .Some(value) }) }
+
+    fn HasShareBubble(self) bool { cells.Read(self.cell, fn(data formulaWindowData) bool { data.shareBubble.IsSome() }) }
 
     fn ShareBubble(self) sit.Button { cells.Read(self.cell, fn(data formulaWindowData) sit.Button { values.Must(data.shareBubble) }) }
 
@@ -286,9 +299,12 @@ struct FormulaWindow implements cells.Handle<FormulaWindow> {
 
     fn SetSpeaker(self, value streams.Subprocess) void { self.cell.Edit(fn(&data formulaWindowData) void capture(value) { data.speaker = value.Clone() }) }
 
-    fn SideSwitcher(self) sinty.Switcher { cells.Read(self.cell, fn(data formulaWindowData) sinty.Switcher { data.sideSwitcher.Clone() }) }
+    fn SideSwitcher(self) sinty.Switcher { cells.Read(self.cell, fn(data formulaWindowData) sinty.Switcher { match data.sideSwitcher {
+        Some(kept): kept.Clone()
+        None: sinty.NewBubbleSwitcher()
+    } }) }
 
-    fn SetSideSwitcher(self, value sinty.Switcher) void { self.cell.Edit(fn(&data formulaWindowData) void capture(value) { data.sideSwitcher = value.Clone() }) }
+    fn SetSideSwitcher(self, value sinty.Switcher) void { self.cell.Edit(fn(&data formulaWindowData) void capture(value) { data.sideSwitcher = .Some(value.Clone()) }) }
 
     fn Doc(self) FormulaDoc { cells.Read(self.cell, fn(data formulaWindowData) FormulaDoc { data.doc.Clone() }) }
 
@@ -348,7 +364,7 @@ struct FormulaWindow implements cells.Handle<FormulaWindow> {
         })
         extra.Append(gallery.base())
         wp.SetExtraWidget(extra)
-        return wp.AsWidget()
+        return wp.Root.AsWidget()
     }
 
     fn OpenGalleryItem(self, item GalleryItem) void {
@@ -381,16 +397,13 @@ struct FormulaWindow implements cells.Handle<FormulaWindow> {
             if !(!child.IsNone()) break
             self.RecentList().Remove(values.Must(child))
         }
-        const items = cells.NewList<sit.RecentInfo>(fn(value sit.RecentInfo) sit.RecentInfo { value }, fn(left sit.RecentInfo, right sit.RecentInfo) bool { false })
+        const items = cells.NewList<sit.RecentInfo>(fn(value sit.RecentInfo) sit.RecentInfo { value.Copy() }, fn(left sit.RecentInfo, right sit.RecentInfo) bool { false })
         const found = values.Must(sit.RecentManagerGetDefault()).GetItems()
-        const each = cells.NewList<sit.RecentInfo>(fn(value sit.RecentInfo) sit.RecentInfo { value })
-        for at in range(0, found.Len()) {
-            const taken = found.At(at, fn(value sit.RecentInfo) sit.RecentInfo { value }) else { break }
-            each.Add(taken)
-        }
+        const each = cells.NewList<sit.RecentInfo>(fn(value sit.RecentInfo) sit.RecentInfo { value.Copy() }, fn(_left sit.RecentInfo, _right sit.RecentInfo) bool { false })
+        found.Each(fn(_index i32, info sit.RecentInfo) void capture(each) { each.Add(info.Copy()) })
         for info in each.Items() {
             if FormulaWindowIsFormulaFile(info.GetUri()) && info.Exists() {
-                items.Add(info)
+                items.Add(info.Copy())
             }
         }
         items.Sort(fn(a sit.RecentInfo, b sit.RecentInfo) i32 {
@@ -517,7 +530,7 @@ struct FormulaWindow implements cells.Handle<FormulaWindow> {
             if !(!child.IsNone()) break
             self.HistoryBox().Remove(values.Must(child))
         }
-        const q = values.Down(cells.Strip(self.SideSearch().Text())) if !self.SideSearch().IsNull() else ""
+        const q = values.Down(cells.Strip(self.SideSearch().Text())) if self.HasSideSearch() else ""
         var shown = 0
         for latex in self.App().History().Items().Items() {
             if q != "" && !strings.Contains(values.Down(latex), q) continue
@@ -627,11 +640,11 @@ struct FormulaWindow implements cells.Handle<FormulaWindow> {
     }
 
     fn ConfirmClearHistory(self) void {
-        const dlg = sinty.NewConfirmDialog(self.App(), i18n.TrIn("singularity-formula", "Clear the History?"), "", i18n.TrIn("singularity-formula", "Clears the formula history."), i18n.TrIn("singularity-formula", "Clear"), sinty.ConfirmActionStyle.Destructive)
-        dlg.Dialog.Window.SetTransientFor(self.Clone())
+        const dlg = sinty.NewConfirmDialog(self.base().Window, i18n.TrIn("singularity-formula", "Clear the History?"), "", i18n.TrIn("singularity-formula", "Clears the formula history."), i18n.TrIn("singularity-formula", "Clear"), sinty.ConfirmActionStyle.Destructive)
+        dlg.Dialog.Window.SetTransientFor(self.base().Window)
         const owner = self.Clone()
         discard dlg.OnResponse(fn(r sinty.ConfirmResponse) void capture($owner) {
-            if r.Same(sinty.ConfirmResponse.Primary) {
+            if r == .Primary {
                 owner.App().History().Clear()
             }
         })
@@ -817,7 +830,7 @@ struct FormulaWindow implements cells.Handle<FormulaWindow> {
             }
         })
         self.base().AddBubbleWidget(self.SyntaxSwitch().Root)
-        discard self.Track(self.SyntaxSwitch())
+        discard self.Track(self.SyntaxSwitch().Root)
     }
 
     fn EnableInsertMode(self, target String) void {
@@ -828,7 +841,7 @@ struct FormulaWindow implements cells.Handle<FormulaWindow> {
             discard bubble.OnClicked(fn() void capture($owner) { owner.Run("insert-confirm") })
             self.base().AddBubble(bubble.AsWidget())
             self.SetInsertBubble(.Some(bubble))
-            discard self.Track(values.Must(self.InsertBubble()))
+            discard self.Track(values.Must(self.InsertBubble()).AsWidget())
         }
         values.Must(self.InsertBubble()).SetVisible(self.ContentStack().GetVisibleChildName() == "editor")
     }
@@ -879,7 +892,7 @@ struct FormulaWindow implements cells.Handle<FormulaWindow> {
         self.Linear().SetInputHints(sit.InputHintsNoSpellcheck() | sit.InputHintsNoEmoji())
         self.Linear().SetAcceptsTab(false)
         const tag = self.Linear().GetBuffer().CreateTag("error")
-        tag.SetNumberProperty("underline", "error")
+        tag.SetNumberProperty("underline", 4.0)
         self.SetErrorTag(tag)
         const owner2 = self.Clone()
         discard self.Linear().GetBuffer().OnChanged(fn() void capture($owner2) { discard owner2.OnLinearChanged() })
@@ -964,7 +977,7 @@ struct FormulaWindow implements cells.Handle<FormulaWindow> {
     }
 
     fn SyncLinear(self) void {
-        if self.Doc().IsNull() || self.Linear().IsNull() || self.LinearSync() return
+        if self.Doc().IsNull() || !self.HasLinear() || self.LinearSync() return
         if self.Linear().HasFocus() return
         self.SetLinearSync(true)
         self.Linear().GetBuffer().SetText(self.Doc().ToLinear(self.Syntax()), -1)
@@ -979,7 +992,7 @@ struct FormulaWindow implements cells.Handle<FormulaWindow> {
 
     fn ShowCanvasMenu(self, x f64, y f64) void {
         const menu = sinty.NewContextMenu(self.Canvas().base)
-        const rect = sit.Rectangle { X = 0 Y = 0 Width = 0 Height = 0 }
+        var rect = sit.Rectangle { X = 0 Y = 0 Width = 0 Height = 0 }
         rect.X = values.IntOfF64(x)
         rect.Y = values.IntOfF64(y)
         rect.Width = 1
@@ -1134,7 +1147,7 @@ struct FormulaWindow implements cells.Handle<FormulaWindow> {
             d.SetNumbered(self.App().Settings().GetBoolean("number-equations"))
         }
         if !self.App().Settings().IsNull() && d.Path().IsNone() && d.IsEmpty() {
-            d.SetJustification(equations.ParseJustification(.Some(self.App().Settings().GetString("justification"))))
+            d.SetJustification(equations.ParseJustification(self.App().Settings().GetString("justification")))
             d.SetNumberStyle(equations.ParseNumberStyle(self.App().Settings().GetString("number-style")))
         }
         if self.Editor().IsNull() {
@@ -1173,7 +1186,7 @@ struct FormulaWindow implements cells.Handle<FormulaWindow> {
 
     fn MigrationFiles(self) cells.List<String> {
         if self.Doc().IsNull() || self.Doc().Path().IsNone() return cells.Texts()
-        return cells.TextsOf([sinty.MigrationPortablePath(platform.FileForPath(cells.OrEmpty(self.Doc().Path())))])
+        return cells.TextsOf([sinty.MigrationPortablePath(cells.OrEmpty(self.Doc().Path()))])
     }
 
     fn SaveMigration(self) appcore.Variant {
@@ -1181,9 +1194,9 @@ struct FormulaWindow implements cells.Handle<FormulaWindow> {
         d.InsertValue("page", appcore.VariantString(self.ContentStack().GetVisibleChildName()))
         d.InsertValue("syntax", appcore.VariantString("latex" if self.Syntax() == LinearSyntax.Latex else "unicodemath"))
         if !self.Doc().IsNull() {
-            d.InsertValue("doc", self.Doc().SaveState())
-            d.InsertValue("path", appcore.VariantString(sinty.MigrationPortablePath(platform.FileForPath(cells.OrEmpty(self.Doc().Path()))) if !self.Doc().Path().IsNone() else ""))
-            d.InsertValue("editor", self.Editor().SaveHistory())
+            d.InsertValue("doc", appcore.VariantOf(self.Doc().SaveState()))
+            d.InsertValue("path", appcore.VariantString(sinty.MigrationPortablePath(cells.OrEmpty(self.Doc().Path())) if !self.Doc().Path().IsNone() else ""))
+            d.InsertValue("editor", appcore.VariantOf(self.Editor().SaveHistory()))
         }
         return d.End()
     }
@@ -1192,14 +1205,14 @@ struct FormulaWindow implements cells.Handle<FormulaWindow> {
         const d = appcore.NewVariantDict(data)
         const syn = d.LookupValue("syntax", "s")
         const a = values.Must(self.base().Window.AsApplicationWindow()).LookupAction("syntax")
-        if !syn.IsNull() && !a.IsNone() && appcore.VariantFrom(a.GetState()).GetString() != syn.GetString() {
+        if !syn.IsNull() && !a.IsNone() && appcore.VariantFrom(values.Must(a).GetState()).GetString() != syn.GetString() {
             values.Must(a).ChangeState(syn.Value())
         }
         const stateValue = d.LookupValue("doc", "a{sv}")
         if !stateValue.IsNull() {
             var failure Option<values.Fault> = .None
             while true {
-                const got = FormulaDocFromState(stateValue) else fault {
+                const got = FormulaDocFromState(stateValue.Value()) else fault {
                     failure = .Some(fault)
                     break
                 }
@@ -1210,10 +1223,10 @@ struct FormulaWindow implements cells.Handle<FormulaWindow> {
                     restored.SetPath(.Some(sinty.MigrationLocalPath(path)))
                 }
                 self.LoadDocument(restored)
-                self.Doc().ApplyState(stateValue)
+                self.Doc().ApplyState(stateValue.Value())
                 const history = d.LookupValue("editor", "")
                 if !history.IsNull() {
-                    self.Editor().RestoreHistory(history)
+                    self.Editor().RestoreHistory(history.Value())
                 }
                 self.UpdateTitle()
                 self.UpdateStateActions()
@@ -1252,7 +1265,7 @@ struct FormulaWindow implements cells.Handle<FormulaWindow> {
         const name = values.BaseName(cells.OrEmpty(self.Doc().Path())) if !self.Doc().Path().IsNone() else i18n.TrIn("singularity-formula", "Untitled Formula")
         self.base().SetTitle(("* " if self.Doc().Modified() else "") + name)
         self.SyncShare()
-        if !self.UndoBubble().IsNull() && !self.Editor().IsNull() {
+        if self.HasUndoBubble() && !self.Editor().IsNull() {
             self.UndoBubble().SetSensitive(self.Editor().CanUndo())
             self.RedoBubble().SetSensitive(self.Editor().CanRedo())
         }
@@ -1282,14 +1295,14 @@ struct FormulaWindow implements cells.Handle<FormulaWindow> {
             then.Call()
             return
         }
-        const dlg = sinty.NewConfirmDialog(self.App(), i18n.TrIn("singularity-formula", "Save Changes?"), "dialog-warning", i18n.TrIn("singularity-formula", "Unsaved changes will be lost."), i18n.TrIn("singularity-formula", "Discard"), sinty.ConfirmActionStyle.Destructive)
+        const dlg = sinty.NewConfirmDialog(self.base().Window, i18n.TrIn("singularity-formula", "Save Changes?"), "dialog-warning", i18n.TrIn("singularity-formula", "Unsaved changes will be lost."), i18n.TrIn("singularity-formula", "Discard"), sinty.ConfirmActionStyle.Destructive)
         dlg.SetSecondary(i18n.TrIn("singularity-formula", "Save"), sinty.ConfirmActionStyle.Suggested)
-        dlg.Dialog.Window.SetTransientFor(self.Clone())
+        dlg.Dialog.Window.SetTransientFor(self.base().Window)
         const then3 = then.Clone()
         const owner2 = self.Clone()
         discard dlg.OnResponse(fn(r sinty.ConfirmResponse) void capture($then3, $owner2) {
-            if r.Same(sinty.ConfirmResponse.Cancel) return
-            if r.Same(sinty.ConfirmResponse.Secondary) {
+            if r == .Cancel return
+            if r == .Secondary {
                 const owner = owner2.Clone()
                 const then2 = then3.Clone()
                 fibers.Start(fn() void capture($owner, $then2) {
@@ -1325,7 +1338,7 @@ struct FormulaWindow implements cells.Handle<FormulaWindow> {
 
     fn Save(self, saveAs bool) bool {
         if self.Doc().IsNull() return false
-        var target = .None if saveAs else self.Doc().Path()
+        var target Option<String> = .None if saveAs else self.Doc().Path()
         if !target.IsNone() {
             const k = FileKindForPath(cells.OrEmpty(target))
             if k != FileKind.Mathml && k != FileKind.Odf && k != FileKind.Latex && k != FileKind.Unicodemath && k != FileKind.Docx {
@@ -1338,15 +1351,18 @@ struct FormulaWindow implements cells.Handle<FormulaWindow> {
             const baseName = values.BaseName(cells.OrEmpty(self.Doc().Path())) if !self.Doc().Path().IsNone() else i18n.TrIn("singularity-formula", "Formula") + ".mml"
             dialog.SetInitialName(baseName)
             const filters = sinty.NewFileFilters()
-            filters.Append(FormulaWindowFilter(i18n.TrIn("singularity-formula", "MathML (.mml)"), cells.TextsOf(["mml", "mathml"])))
-            filters.Append(FormulaWindowFilter(i18n.TrIn("singularity-formula", "OpenDocument Formula (.odf)"), cells.TextsOf(["odf"])))
-            filters.Append(FormulaWindowFilter(i18n.TrIn("singularity-formula", "LaTeX (.tex)"), cells.TextsOf(["tex"])))
-            filters.Append(FormulaWindowFilter(i18n.TrIn("singularity-formula", "UnicodeMath Text (.txt)"), cells.TextsOf(["txt"])))
-            filters.Append(FormulaWindowFilter(i18n.TrIn("singularity-formula", "Word Document (.docx)"), cells.TextsOf(["docx"])))
-            dialog.SetFilters(filters)
+            filters.Add(FormulaWindowFilter(i18n.TrIn("singularity-formula", "MathML (.mml)"), cells.TextsOf(["mml", "mathml"])))
+            filters.Add(FormulaWindowFilter(i18n.TrIn("singularity-formula", "OpenDocument Formula (.odf)"), cells.TextsOf(["odf"])))
+            filters.Add(FormulaWindowFilter(i18n.TrIn("singularity-formula", "LaTeX (.tex)"), cells.TextsOf(["tex"])))
+            filters.Add(FormulaWindowFilter(i18n.TrIn("singularity-formula", "UnicodeMath Text (.txt)"), cells.TextsOf(["txt"])))
+            filters.Add(FormulaWindowFilter(i18n.TrIn("singularity-formula", "Word Document (.docx)"), cells.TextsOf(["docx"])))
+            filters.Apply(dialog)
             var failure Option<values.Fault> = .None
             while true {
-                const file = dialog.Save(.Some(self.Clone()), .None)
+                const file = appcore.ChooseSave(.Some(self.base().Window), dialog) else fault {
+                    failure = .Some(fault)
+                    break
+                }
                 if file.IsNull() return false
                 target = file.GetPath()
                 const low = values.Down(cells.OrEmpty(target))
@@ -1373,7 +1389,7 @@ struct FormulaWindow implements cells.Handle<FormulaWindow> {
             self.Doc().SetModified(false)
             discard values.Must(sit.RecentManagerGetDefault()).AddItem(platform.FileForPath(cells.OrEmpty(target)).GetUri())
             self.App().History().Add(self.Doc().ToLatex())
-            CloudActionsSyncBack(self.base().Window, platform.FileForPath(cells.OrEmpty(target)))
+            CloudActionsSyncBack(self.base(), platform.FileForPath(cells.OrEmpty(target)))
             self.UpdateTitle()
             return true
         }
@@ -1413,7 +1429,10 @@ struct FormulaWindow implements cells.Handle<FormulaWindow> {
         dialog.SetInitialName(baseName + "." + ext)
         var failure Option<values.Fault> = .None
         while true {
-            const file = dialog.Save(.Some(self.Clone()), .None)
+            const file = appcore.ChooseSave(.Some(self.base().Window), dialog) else fault {
+                failure = .Some(fault)
+                break
+            }
             if file.IsNull() return
             const path = file.GetPath()
             if ext == "mml" {
@@ -1462,8 +1481,8 @@ struct FormulaWindow implements cells.Handle<FormulaWindow> {
     }
 
     fn ShowError(self, title String, message String) void {
-        const dlg = sinty.NewConfirmDialog(self.App(), title, "dialog-error", message, i18n.TrIn("singularity-formula", "OK"), sinty.ConfirmActionStyle.Suggested)
-        dlg.Dialog.Window.SetTransientFor(self.Clone())
+        const dlg = sinty.NewConfirmDialog(self.base().Window, title, "dialog-error", message, i18n.TrIn("singularity-formula", "OK"), sinty.ConfirmActionStyle.Suggested)
+        dlg.Dialog.Window.SetTransientFor(self.base().Window)
         dlg.Present()
     }
 
@@ -1480,18 +1499,18 @@ struct FormulaWindow implements cells.Handle<FormulaWindow> {
         var parts = cells.NewList<sit.ContentProvider>(fn(value sit.ContentProvider) sit.ContentProvider { value }, fn(left sit.ContentProvider, right sit.ContentProvider) bool { false })
         if mathml {
             const mml = d.ToMathml(false, true, .None, "application/x-tex")
-            parts.Add(sit.NewContentProviderForBytes("application/mathml+xml", values.OctetsOfText(mml)))
-            parts.Add(sit.NewContentProviderForBytes("application/mathml-presentation+xml", values.OctetsOfText(mml)))
-            parts.Add(sit.NewContentProviderForBytes("text/mathml", values.OctetsOfText(mml)))
-            parts.Add(sit.NewContentProviderForBytes("MathML", values.OctetsOfText(mml)))
-            parts.Add(sit.NewContentProviderForBytes(equations.OmmlMime(), values.OctetsOfText(WordFormatOmmlOf(d, false))))
-            parts.Add(sit.NewContentProviderForBytes("text/html", values.OctetsOfText(WordFormatClipboardHtml(d))))
+            parts.Add(sit.NewContentProviderForBytes("application/mathml+xml", values.OctetsOfText(mml).ToBytes()))
+            parts.Add(sit.NewContentProviderForBytes("application/mathml-presentation+xml", values.OctetsOfText(mml).ToBytes()))
+            parts.Add(sit.NewContentProviderForBytes("text/mathml", values.OctetsOfText(mml).ToBytes()))
+            parts.Add(sit.NewContentProviderForBytes("MathML", values.OctetsOfText(mml).ToBytes()))
+            parts.Add(sit.NewContentProviderForBytes(equations.OmmlMime(), values.OctetsOfText(WordFormatOmmlOf(d, false)).ToBytes()))
+            parts.Add(sit.NewContentProviderForBytes("text/html", values.OctetsOfText(WordFormatClipboardHtml(d)).ToBytes()))
         }
         if image {
             const scale = f64.From(self.App().Settings().GetInt("export-scale")) if !self.App().Settings().IsNull() else 2.0
             const ex = NewExporter(d, self.Font(), self.ExportSize())
-            parts.Add(sit.NewContentProviderForBytes("image/png", ex.PngBytes(scale)))
-            parts.Add(sit.NewContentProviderForBytes("image/svg+xml", ex.SvgBytes()))
+            parts.Add(sit.NewContentProviderForBytes("image/png", ex.PngBytes(scale).ToBytes()))
+            parts.Add(sit.NewContentProviderForBytes("image/svg+xml", ex.SvgBytes().ToBytes()))
         }
         var text Option<String> = .None
         if latex {
@@ -1509,7 +1528,7 @@ struct FormulaWindow implements cells.Handle<FormulaWindow> {
         }
         const val = sit.ContentValueOfString(cells.OrEmpty(text))
         parts.Add(sit.NewContentProviderForValue(val))
-        return sit.NewContentProviderUnion(values.Must(parts.Copy()))
+        return providerOf(parts)
     }
 
     fn CopyAs(self, image bool, mathml bool, latex bool, um bool, message String) void {
@@ -1533,7 +1552,7 @@ struct FormulaWindow implements cells.Handle<FormulaWindow> {
         if !pick.IsNone() {
             const chosen = cells.OrEmpty(pick)
             const owner = self.Clone()
-            cb.ReadMimeTypesAsync([chosen], .None, fn(read sit.Clipboard, $result sit.ClipboardReadResult) void capture($chosen, $owner) {
+            cb.ReadMimeTypesAsync([strings.Copy(chosen)], .None, fn(read sit.Clipboard, $result sit.ClipboardReadResult) void capture($chosen, $owner) {
                 match read.ReadMimeTypesFinish($result) {
                     Ok(found): { owner.PasteBytes(chosen, values.OctetsOfBytes(found.Data)) }
                     Err(_): { owner.PastePlain() }
@@ -1844,7 +1863,7 @@ struct FormulaWindow implements cells.Handle<FormulaWindow> {
             if needsDoc && (owner.Editor().IsNull() || owner.Doc().IsNull()) return
             handler2.Call()
         }
-        discard a.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen) { chosen(appcore.VariantFrom(value)) })
+        discard a.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen) { chosen(appcore.VariantSeen(value)) })
         values.Must(self.base().Window.AsApplicationWindow()).AddAction(a)
     }
 
@@ -1997,8 +2016,8 @@ struct FormulaWindow implements cells.Handle<FormulaWindow> {
         parts.Add(eq.ContentProvider())
         const scale = f64.From(self.App().Settings().GetInt("export-scale")) if !self.App().Settings().IsNull() else 2.0
         const ex = NewExporter(d, self.Font(), self.ExportSize())
-        parts.Add(sit.NewContentProviderForBytes("image/png", ex.PngBytes(scale)))
-        discard self.base().Window.GetClipboard().SetContent(sit.NewContentProviderUnion(values.Must(parts.Copy())))
+        parts.Add(sit.NewContentProviderForBytes("image/png", ex.PngBytes(scale).ToBytes()))
+        discard self.base().Window.GetClipboard().SetContent(providerOf(parts))
         self.App().History().Add(d.ToLatex())
         self.base().AddLiveToast(sinty.NewLiveToast(i18n.TrIn("singularity-formula", "Copied as a Word equation")))
     }
@@ -2049,7 +2068,7 @@ struct FormulaWindow implements cells.Handle<FormulaWindow> {
     fn SmallDialog(self, title String, width i32, height i32) sinty.AppDialog {
         const dlg = sinty.NewApplicationDialog(sinty.DefaultApplication(), "", -1, true)
         dlg.Window.SetTitle(title)
-        dlg.Window.SetTransientFor(self.Clone())
+        dlg.Window.SetTransientFor(self.base().Window)
         dlg.Window.SetDefaultSize(width, height)
         return dlg
     }
@@ -2135,7 +2154,7 @@ struct FormulaWindow implements cells.Handle<FormulaWindow> {
         style.AddOption("parens", "(1)")
         style.AddOption("brackets", "[1]")
         style.AddOption("plain", "1")
-        style.SetActive(self.Doc().NumberStyle().NickName())
+        style.SetActive(equations.NumberStyleName(self.Doc().NumberStyle()))
         const styleRow = sinty.NewActionRow(i18n.TrIn("singularity-formula", "Format"), "")
         style.Root.SetValign(sit.Align.Center)
         styleRow.AddSuffix(style.Root)
@@ -2627,7 +2646,7 @@ struct FormulaWindow implements cells.Handle<FormulaWindow> {
             }
             owner64.Editor().ToggleEncloseNote(p.GetString())
         }
-        discard border.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen) { chosen(appcore.VariantFrom(value)) })
+        discard border.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen) { chosen(appcore.VariantSeen(value)) })
         values.Must(self.base().Window.AsApplicationWindow()).AddAction(border)
         self.DocActions().Add("border")
         const justify = sit.NewSimpleActionStateful("justify", .Some("s"), appcore.VariantString("center-group").Value())
@@ -2635,11 +2654,11 @@ struct FormulaWindow implements cells.Handle<FormulaWindow> {
         const chosen2 = fn(v appcore.Variant) void capture($owner65, justify) {
             if owner65.Doc().IsNull() return
             justify.SetState(v.Value())
-            owner65.Doc().SetJustification(equations.ParseJustification(.Some(v.GetString())))
+            owner65.Doc().SetJustification(equations.ParseJustification(v.GetString()))
             owner65.Doc().SetModified(true)
             owner65.Canvas().Invalidate()
         }
-        discard justify.OnChangeState(fn(value Option<gvariant.Variant>) void capture($chosen2) { chosen2(appcore.VariantFrom(value)) })
+        discard justify.OnChangeState(fn(value Option<gvariant.Variant>) void capture($chosen2) { chosen2(appcore.VariantSeen(value)) })
         values.Must(self.base().Window.AsApplicationWindow()).AddAction(justify)
         self.DocActions().Add("justify")
         const breaks = sit.NewSimpleActionStateful("break-lines", .None, appcore.VariantBoolean(false).Value())
@@ -2656,7 +2675,7 @@ struct FormulaWindow implements cells.Handle<FormulaWindow> {
             owner66.Doc().SetModified(true)
             owner66.Canvas().Invalidate()
         }
-        discard breaks.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen3) { chosen3(appcore.VariantFrom(value)) })
+        discard breaks.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen3) { chosen3(appcore.VariantSeen(value)) })
         values.Must(self.base().Window.AsApplicationWindow()).AddAction(breaks)
         self.DocActions().Add("break-lines")
         const structure = sit.NewSimpleAction("structure", .Some("s"))
@@ -2664,7 +2683,7 @@ struct FormulaWindow implements cells.Handle<FormulaWindow> {
         const chosen4 = fn(p appcore.Variant) void capture($owner67) {
             owner67.RunStructure(p.GetString())
         }
-        discard structure.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen4) { chosen4(appcore.VariantFrom(value)) })
+        discard structure.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen4) { chosen4(appcore.VariantSeen(value)) })
         values.Must(self.base().Window.AsApplicationWindow()).AddAction(structure)
         self.DocActions().Add("structure")
         const variant = sit.NewSimpleAction("variant", .Some("s"))
@@ -2676,7 +2695,7 @@ struct FormulaWindow implements cells.Handle<FormulaWindow> {
             }
             owner68.Editor().ApplyVariant(MathVariantFromMathml(p.GetString()))
         }
-        discard variant.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen5) { chosen5(appcore.VariantFrom(value)) })
+        discard variant.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen5) { chosen5(appcore.VariantSeen(value)) })
         values.Must(self.base().Window.AsApplicationWindow()).AddAction(variant)
         self.DocActions().Add("variant")
         const color = sit.NewSimpleAction("color", .Some("s"))
@@ -2686,7 +2705,7 @@ struct FormulaWindow implements cells.Handle<FormulaWindow> {
             const c = p.GetString()
             owner69.Editor().WrapStyle(.None if c == "" else .Some(strings.Copy(c)), -1)
         }
-        discard color.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen6) { chosen6(appcore.VariantFrom(value)) })
+        discard color.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen6) { chosen6(appcore.VariantSeen(value)) })
         values.Must(self.base().Window.AsApplicationWindow()).AddAction(color)
         self.DocActions().Add("color")
         const space = sit.NewSimpleAction("space", .Some("s"))
@@ -2696,7 +2715,7 @@ struct FormulaWindow implements cells.Handle<FormulaWindow> {
                 owner70.Editor().RunCommand(p.GetString())
             }
         }
-        discard space.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen7) { chosen7(appcore.VariantFrom(value)) })
+        discard space.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen7) { chosen7(appcore.VariantSeen(value)) })
         values.Must(self.base().Window.AsApplicationWindow()).AddAction(space)
         self.DocActions().Add("space")
         const display = sit.NewSimpleActionStateful("display-style", .None, appcore.VariantBoolean(true).Value())
@@ -2708,7 +2727,7 @@ struct FormulaWindow implements cells.Handle<FormulaWindow> {
             owner71.Doc().SetModified(true)
             owner71.Canvas().Invalidate()
         }
-        discard display.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen8) { chosen8(appcore.VariantFrom(value)) })
+        discard display.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen8) { chosen8(appcore.VariantSeen(value)) })
         values.Must(self.base().Window.AsApplicationWindow()).AddAction(display)
         self.DocActions().Add("display-style")
         const numbered = sit.NewSimpleActionStateful("number-equations", .None, appcore.VariantBoolean(false).Value())
@@ -2721,7 +2740,7 @@ struct FormulaWindow implements cells.Handle<FormulaWindow> {
             owner72.Canvas().Invalidate()
             owner72.SyncLinear()
         }
-        discard numbered.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen9) { chosen9(appcore.VariantFrom(value)) })
+        discard numbered.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen9) { chosen9(appcore.VariantSeen(value)) })
         values.Must(self.base().Window.AsApplicationWindow()).AddAction(numbered)
         self.DocActions().Add("number-equations")
         const showLinear = sit.NewSimpleActionStateful("show-linear", .None, appcore.VariantBoolean(self.App().Settings().IsNull() || self.App().Settings().GetBoolean("show-linear")).Value())
@@ -2729,14 +2748,14 @@ struct FormulaWindow implements cells.Handle<FormulaWindow> {
         const chosen10 = fn(parameter appcore.Variant) void capture(showLinear, $owner73) {
             const v = !appcore.VariantFrom(showLinear.GetState()).GetBoolean()
             showLinear.SetState(appcore.VariantBoolean(v).Value())
-            if !owner73.LinearPanel().IsNull() {
+            if owner73.HasLinearPanel() {
                 owner73.LinearPanel().SetVisible(v)
             }
             if !owner73.App().Settings().IsNull() {
                 discard owner73.App().Settings().SetBoolean("show-linear", v)
             }
         }
-        discard showLinear.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen10) { chosen10(appcore.VariantFrom(value)) })
+        discard showLinear.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen10) { chosen10(appcore.VariantSeen(value)) })
         values.Must(self.base().Window.AsApplicationWindow()).AddAction(showLinear)
         const syn = sit.NewSimpleActionStateful("syntax", .Some("s"), appcore.VariantString("latex" if self.Syntax() == LinearSyntax.Latex else "unicodemath").Value())
         const owner74 = self.Clone()
@@ -2750,7 +2769,7 @@ struct FormulaWindow implements cells.Handle<FormulaWindow> {
             if !owner74.App().Settings().IsNull() {
                 discard owner74.App().Settings().SetString("linear-syntax", name)
             }
-            if !owner74.Linear().IsNull() {
+            if owner74.HasLinear() {
                 const had = owner74.Linear().HasFocus()
                 if had && !owner74.Canvas().IsNull() {
                     discard owner74.Canvas().base.GrabFocus()
@@ -2761,7 +2780,7 @@ struct FormulaWindow implements cells.Handle<FormulaWindow> {
                 }
             }
         }
-        discard syn.OnChangeState(fn(value Option<gvariant.Variant>) void capture($chosen11) { chosen11(appcore.VariantFrom(value)) })
+        discard syn.OnChangeState(fn(value Option<gvariant.Variant>) void capture($chosen11) { chosen11(appcore.VariantSeen(value)) })
         values.Must(self.base().Window.AsApplicationWindow()).AddAction(syn)
     }
 
@@ -2798,7 +2817,7 @@ struct FormulaWindow implements cells.Handle<FormulaWindow> {
                 values.Must(a).SetEnabled(table)
             }
         }
-        if !self.UndoBubble().IsNull() && !self.Editor().IsNull() {
+        if self.HasUndoBubble() && !self.Editor().IsNull() {
             self.UndoBubble().SetSensitive(self.Editor().CanUndo())
             self.RedoBubble().SetSensitive(self.Editor().CanRedo())
         }
@@ -2816,7 +2835,7 @@ struct FormulaWindow implements cells.Handle<FormulaWindow> {
         if !a.IsNone() {
             values.Must(a).SetEnabled(can)
         }
-        if !self.ShareBubble().IsNull() {
+        if self.HasShareBubble() {
             self.ShareBubble().SetSensitive(can)
         }
     }
@@ -2857,7 +2876,7 @@ fn formulaWindowFields() formulaWindowData {
         linearSync = false
         parseId = 0
         syntax = LinearSyntax.Latex
-        syntaxSwitch = sinty.Switcher { Root = sit.NoWidget() }
+        syntaxSwitch = .None
         sidebar = .None
         sideStack = .None
         palette = NoPaletteView()
@@ -2876,7 +2895,7 @@ fn formulaWindowFields() formulaWindowData {
         inkPage = NoInkPage()
         autocorrectView = NoAutoCorrectView()
         speaker = streams.NoSubprocess()
-        sideSwitcher = sinty.Switcher { Root = sit.NoWidget() }
+        sideSwitcher = .None
         doc = NoFormulaDoc()
         editor = NoEditor()
     }
@@ -2913,8 +2932,9 @@ fn NewFormulaWindow(app FormulaApp) FormulaWindow {
     const app2 = app.Clone()
     const owner3 = made.Clone()
     discard drop.OnDrop(fn(valueValue sit.ContentValue, x f64, y f64) bool capture($app2, $owner3) {
-        const files = valueValue.GetFiles()
-        if files.Len() > 0 { app2.OpenFile(platform.FileForUri(files.At(0)), owner3) }
+        var files = valueValue.GetFiles()
+        const first = files.PopFront() else { return true }
+        app2.OpenFile(platform.FileForUri(first), owner3)
         return true
     })
     made.base().Window.AsWidget().AddController(drop)
@@ -2951,7 +2971,7 @@ var formulaWindows vectors.Vec<weakFormulaWindow> = vectors.NewVec<weakFormulaWi
 fn keepFormulaWindow(window FormulaWindow) void {
     const kept = window.Weak()
     formulaWindows.Edit(fn(&all vectors.Vec<weakFormulaWindow>) void capture(kept) { all.Push(kept.Clone()) })
-    const id = window.base().Window.AsWidget().Id()
+    const id = widgetKey(window.base().Window.Id())
     discard window.base().Window.OnDestroy(fn() void capture(id) {
         formulaWindows.Edit(fn(&all vectors.Vec<weakFormulaWindow>) void capture(id) {
             var at = all.Len() - 1
@@ -2965,14 +2985,14 @@ fn keepFormulaWindow(window FormulaWindow) void {
 
 fn weakFormulaWindowId(all vectors.Vec<weakFormulaWindow>, at i32) u64 {
     var id u64 = 0
-    all.Visit(at, fn(kept weakFormulaWindow) void capture(&id) { id = values.Must(kept.native).Window.AsWidget().Id() })
+    all.Visit(at, fn(kept weakFormulaWindow) void capture(&id) { id = widgetKey(values.Must(kept.native).Window.Id()) })
     id
 }
 
 /// The formula window that a window of the toolkit belongs to.
 fn FormulaWindowOf(window Option<sit.Window>) FormulaWindow {
     const native = window else { return NoFormulaWindow() }
-    const id = native.AsWidget().Id()
+    const id = widgetKey(native.Id())
     formulaWindows.With(fn(all vectors.Vec<weakFormulaWindow>) FormulaWindow capture(id) {
         for at in range(0, all.Len(), 1) {
             if weakFormulaWindowId(all, at) != id continue
@@ -2982,4 +3002,11 @@ fn FormulaWindowOf(window Option<sit.Window>) FormulaWindow {
         }
         NoFormulaWindow()
     })
+}
+
+/// Joins several clipboard contents in one, the first ones preferred.
+fn providerOf(parts cells.List<sit.ContentProvider>) sit.ContentProvider {
+    var joined = parts.At(0)
+    for i in range(1, parts.Size(), 1) { joined = sit.NewContentProviderUnion([joined, parts.At(i)]) }
+    joined
 }

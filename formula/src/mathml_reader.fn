@@ -74,7 +74,7 @@ struct MathmlReader implements cells.Handle<MathmlReader> {
 
     fn ApplyDocument(self, d FormulaDoc) void {
         if self.Justification() != "" {
-            d.SetJustification(equations.ParseJustification(.Some(self.Justification())))
+            d.SetJustification(equations.ParseJustification(self.Justification()))
         }
         if self.NumberStyle() != "" {
             d.SetNumberStyle(equations.ParseNumberStyle(self.NumberStyle()))

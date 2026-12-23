@@ -109,7 +109,7 @@ struct FormulaApp implements cells.Handle<FormulaApp> {
                 nw.NewDocument()
             }
         }
-        discard newAction.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen) { chosen(appcore.VariantFrom(value)) })
+        discard newAction.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen) { chosen(appcore.VariantSeen(value)) })
         self.base().Native.AddAction(newAction)
         const openAction = sit.NewSimpleAction("open", .None)
         const owner2 = self.Clone()
@@ -121,7 +121,7 @@ struct FormulaApp implements cells.Handle<FormulaApp> {
             }
             owner2.ChooseFile(w)
         }
-        discard openAction.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen2) { chosen2(appcore.VariantFrom(value)) })
+        discard openAction.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen2) { chosen2(appcore.VariantSeen(value)) })
         self.base().Native.AddAction(openAction)
         const openOnline = sit.NewSimpleAction("open-online", .None)
         const owner5 = self.Clone()
@@ -141,7 +141,7 @@ struct FormulaApp implements cells.Handle<FormulaApp> {
                 }))
             })
         }
-        discard openOnline.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen3) { chosen3(appcore.VariantFrom(value)) })
+        discard openOnline.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen3) { chosen3(appcore.VariantSeen(value)) })
         self.base().Native.AddAction(openOnline)
         const quit = sit.NewSimpleAction("quit", .None)
         const owner6 = self.Clone()
@@ -150,13 +150,13 @@ struct FormulaApp implements cells.Handle<FormulaApp> {
                 w.Close()
             }
         }
-        discard quit.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen4) { chosen4(appcore.VariantFrom(value)) })
+        discard quit.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen4) { chosen4(appcore.VariantSeen(value)) })
         self.base().Native.AddAction(quit)
         const settingsAction = sit.NewSimpleAction("settings", .None)
         const chosen5 = fn(parameter appcore.Variant) void {
             if !sinty.OpenAppSettings("dev.sinty.formula") { values.Warn("Failed to open settings") }
         }
-        discard settingsAction.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen5) { chosen5(appcore.VariantFrom(value)) })
+        discard settingsAction.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen5) { chosen5(appcore.VariantSeen(value)) })
         self.base().Native.AddAction(settingsAction)
         self.BuildMenu()
         const accels = values.GridOf<String>(cells.TextsOf(["app.quit", "<Control>q", "app.new", "<Control>n", "app.open", "<Control>o", "app.settings", "<Control>comma", "win.save", "<Control>s", "win.save-as", "<Control><Shift>s", "win.close-doc", "<Control>w", "win.export-png", "<Control>e", "win.export-pdf", "<Control><Shift>e", "win.undo", "<Control>z", "win.cut", "<Control>x", "win.copy", "<Control>c", "win.paste", "<Control>v", "win.select-all", "<Control>a", "win.copy-image", "<Control><Shift>c", "win.copy-latex", "<Control><Alt>c", "win.focus-linear", "F6", "win.focus-canvas", "<Shift>F6", "win.toggle-sidebar", "F9", "win.search-symbols", "<Control><Shift>f", "win.zoom-in", "<Control>plus", "win.zoom-out", "<Control>minus", "win.zoom-reset", "<Control>0", "win.structure::frac", "<Control>f", "win.structure::sfrac", "<Control>slash", "win.structure::sqrt", "<Control>r", "win.structure::root", "<Control><Shift>r", "win.structure::sup", "<Control>h", "win.structure::sub", "<Control>l", "win.structure::subsup", "<Control>j", "win.structure::paren", "<Control>9", "win.structure::bracket", "<Control>bracketleft", "win.structure::brace", "<Control>braceleft", "win.structure::abs", "<Control>bar", "win.structure::sum", "<Control><Alt>s", "win.structure::int", "<Control><Alt>i", "win.structure::pmatrix", "<Control><Alt>m", "win.text-mode", "<Control><Shift>t", "win.variant::bold", "<Control>b", "win.variant::italic", "<Control>i", "win.variant::normal", "<Control><Shift>u", "win.new-line", "<Control>Return", "win.number-equations", "<Control><Shift>n", "win.insert-confirm", "<Control><Shift>Return", "win.print", "<Control>p", "win.toggle-linear", "<Control><Shift>l", "win.ink", "<Control><Alt>w", "win.read-aloud", "<Control><Alt>r"]), 2)
@@ -445,15 +445,17 @@ struct FormulaApp implements cells.Handle<FormulaApp> {
             filter.AddSuffix(s)
         }
         const filters = sinty.NewFileFilters()
-        filters.Append(filter)
-        dialog.SetFilters(filters)
+        filters.Add(filter)
+        filters.Apply(dialog)
         const parent2 = parent.Clone()
         const owner = self.Clone()
         fibers.Start(fn() void capture(dialog, $parent2, $owner) {
-            const outcome = dialog.Open(.Some(parent2.Clone()), .None)
             var failure Option<values.Fault> = .None
             while true {
-                const file = outcome
+                const file = appcore.ChooseOpen(.Some(parent2.base().Window), dialog) else fault {
+                    failure = .Some(fault)
+                    break
+                }
                 if !file.IsNull() {
                     owner.OpenFile(file, parent2)
                 }
@@ -503,12 +505,7 @@ fn NewFormulaApp(host sinty.AppHost) FormulaApp {
         discard made.Settings().OnChanged("math-font", fn(key String) void capture($owner) {
             SetFormulaAppFontFamily(owner.Settings().GetString("math-font"))
             SetFormulaAppFontCache(NoMathFont())
-            const found = owner.base().Native.GetWindows()
-            const each = cells.NewList<sit.Window>(fn(value sit.Window) sit.Window { value })
-            for at in range(0, found.Len()) {
-                const taken = found.At(at, fn(value sit.Window) sit.Window { value }) else { break }
-                each.Add(taken)
-            }
+            const each = formulaWindowsOf(owner.base())
             for w in each.Items() {
                 if !FormulaWindowOf(.Some(w)).IsNull() {
                     FormulaWindowOf(.Some(w)).ReloadFont()
@@ -517,12 +514,7 @@ fn NewFormulaApp(host sinty.AppHost) FormulaApp {
         })
         const owner2 = made.Clone()
         discard made.Settings().OnChanged("font-size", fn(key String) void capture($owner2) {
-            const found = owner2.base().Native.GetWindows()
-            const each = cells.NewList<sit.Window>(fn(value sit.Window) sit.Window { value })
-            for at in range(0, found.Len()) {
-                const taken = found.At(at, fn(value sit.Window) sit.Window { value }) else { break }
-                each.Add(taken)
-            }
+            const each = formulaWindowsOf(owner2.base())
             for w in each.Items() {
                 if !FormulaWindowOf(.Some(w)).IsNull() {
                     FormulaWindowOf(.Some(w)).ApplyFontSize(owner2.Settings().GetInt("font-size"))
@@ -617,18 +609,28 @@ struct formulaState implements sinty.AppState<formulaState> {
             const shown = if opening { state.app.PresentWindow() } else { state.app.ShowStart() }
             context.SetWindow(.Some(shown.base().Window))
             .Ok
-        }).Reaches(.ShellReady)
+        })
+        window.Reaches(.ShellReady)
         if opening {
             plan.Add($window)
             const files = formulaFiles(request)
-            plan.Add($sinty.MainTask<formulaState>("open-file", .Content, fn(&state formulaState, _context sinty.StartupContext) Result<void, sinty.StartupError> capture($files) {
+            var reading = sinty.MainTask<formulaState>("open-file", .Content, fn(&state formulaState, _context sinty.StartupContext) Result<void, sinty.StartupError> capture($files) {
                 state.app.OpenFiles(files)
                 .Ok
-            }).DependsOn("window").Reaches(.ContentReady).Reaches(.Interactive))
+            })
+            reading.DependsOn("window")
+            reading.Reaches(.ContentReady)
+            reading.Reaches(.Interactive)
+            plan.Add($reading)
         } else {
-            plan.Add($window.Reaches(.ContentReady).Reaches(.Interactive))
+            window.Reaches(.ContentReady)
+            window.Reaches(.Interactive)
+            plan.Add($window)
         }
-        plan.Add($sinty.StepsTask<formulaState>("ink-templates", .Deferred, fn(&state formulaState, _context sinty.StartupContext) Result<bool, sinty.StartupError> { .Ok(state.app.TeachInk()) }).DependsOn("window").Recoverable("handwriting"))
+        var ink = sinty.StepsTask<formulaState>("ink-templates", .Deferred, fn(&state formulaState, _context sinty.StartupContext) Result<bool, sinty.StartupError> { .Ok(state.app.TeachInk()) })
+        ink.DependsOn("window")
+        ink.Recoverable("handwriting")
+        plan.Add($ink)
         plan
     }
 
@@ -641,14 +643,14 @@ struct formulaState implements sinty.AppState<formulaState> {
         discard self.app.ShowStart()
     }
 
-    fn SaveModel(&self) sinty.Variant { sinty.NewVariantBuilder("a{sv}").End() }
+    fn SaveModel(&self) sinty.Variant { emptyModel() }
 
     fn RestoreModel(&self, _model sinty.Variant) Result<void, sinty.MigrationError> { .Ok }
 
     fn PrepareMove(&self) Result<void, sinty.MigrationError> {
         match self.app.PrepareMove() {
             Ok(_): .Ok
-            Err(fault): .Err(sinty.MigrationError { Failure = .Unsupported Message = fault.Message })
+            Err(fault): .Err(sinty.MigrationError { Failure = .Unsupported Message = strings.Copy(fault.Message) })
         }
     }
 
@@ -656,13 +658,13 @@ struct formulaState implements sinty.AppState<formulaState> {
 
     fn SaveWindow(&self, window sit.Window) sinty.Variant {
         const found = FormulaWindowOf(.Some(window))
-        if found.IsNull() return sinty.NewVariantBuilder("a{sv}").End()
+        if found.IsNull() return emptyModel()
         appcore.SintyVariant(found.SaveMigration())
     }
 
     fn MigrationFiles(&self) texts.List {
         var all = texts.NewList()
-        for f in self.app.Files().Items() { all.Append(f) }
+        for f in self.app.Files().Items() { all.Append(strings.Copy(f)) }
         all
     }
 
@@ -678,7 +680,7 @@ struct formulaState implements sinty.AppState<formulaState> {
 }
 
 fn formulaFiles(request sinty.StartupRequest) cells.List<platform.File> {
-    const files = cells.Handles<platform.File>()
+    const files = cells.NewList<platform.File>(fn(value platform.File) platform.File { value.Clone() }, fn(left platform.File, right platform.File) bool { left.Equal(right) })
     const uris = request.Files()
     for i in range(0, uris.Len(), 1) { files.Add(platform.FileForUri(uris.At(i))) }
     files
@@ -701,7 +703,7 @@ fn RunFormula(args [String]) i32 {
     const asked = cells.TextsOf(["singularity-formula"])
     var unique = true
     for a in args {
-        asked.Add(a)
+        asked.Add(strings.Copy(a))
         if a == "--insert" || strings.StartsWith(a, "--insert=") { unique = false }
     }
     if len(args) >= 1 && args[0] == "--render" return CliRender(asked)
@@ -710,4 +712,10 @@ fn RunFormula(args [String]) i32 {
         None: {}
     }
     sinty.RunApp<formulaState>("dev.sinty.formula", "singularity-formula", "Formula", unique, args, fn(host sinty.AppHost) formulaState { formulaState { app = NewFormulaApp(host) } })
+}
+
+/// A state with nothing in it.
+fn emptyModel() sinty.Variant {
+    var model = sinty.NewVariantBuilder("a{sv}")
+    model.End()
 }

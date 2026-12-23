@@ -2,6 +2,7 @@ package formula
 
 import sinty
 import sinty.cells
+import sinty.drawing
 import sinty.equations
 import sinty.i18n
 import sinty.values
@@ -115,7 +116,7 @@ struct InkCanvas implements cells.Handle<InkCanvas> {
                 cr.SetSourceRgba(ac.Red, ac.Green, ac.Blue, 0.14)
                 RendererRounded(cr, sym.Box().X0() - 5.0, sym.Box().Y0() - 5.0, sym.Box().Width() + 10.0, sym.Box().Height() + 10.0, 6.0)
                 cr.Fill()
-                const pl = self.base.CreatePangoLayout(sym.Symbol())
+                const pl = drawing.NewWidgetLayout(self.base, sym.Symbol())
                 cr.SetSourceRgba(ac.Red, ac.Green, ac.Blue, 1.0)
                 cr.MoveTo(sym.Box().X0() - 4.0, sym.Box().Y1() + 6.0)
                 pl.Show(cr)
@@ -132,7 +133,7 @@ struct InkCanvas implements cells.Handle<InkCanvas> {
             InkCanvasDrawStroke(cr, self.Current())
         }
         if self.Drawing().IsEmpty() && self.Current().IsNull() {
-            const pl = self.base.CreatePangoLayout(i18n.TrIn("singularity-formula", "Write an equation here with a pen, a touch screen or the mouse"))
+            const pl = drawing.NewWidgetLayout(self.base, i18n.TrIn("singularity-formula", "Write an equation here with a pen, a touch screen or the mouse"))
             var pw = 0
             var ph = 0
             const size = pl.PixelSize()
@@ -261,7 +262,7 @@ struct inkPageData {
     status Option<sit.Label>
     recognizeId u32
     latex String
-    modes sinty.Switcher
+    modes Option<sinty.Switcher>
     insertRequestedEvent cells.Signal<String>
     cancelledEvent cells.Signal<bool>
 }
@@ -304,9 +305,12 @@ struct InkPage implements cells.Handle<InkPage> {
 
     fn SetLatex(self, value String) void { self.cell.Edit(fn(&data inkPageData) void capture(value) { data.latex = strings.Copy(value) }) }
 
-    fn Modes(self) sinty.Switcher { cells.Read(self.cell, fn(data inkPageData) sinty.Switcher { data.modes.Clone() }) }
+    fn Modes(self) sinty.Switcher { cells.Read(self.cell, fn(data inkPageData) sinty.Switcher { match data.modes {
+        Some(kept): kept.Clone()
+        None: sinty.NewBubbleSwitcher()
+    } }) }
 
-    fn SetModes(self, value sinty.Switcher) void { self.cell.Edit(fn(&data inkPageData) void capture(value) { data.modes = value.Clone() }) }
+    fn SetModes(self, value sinty.Switcher) void { self.cell.Edit(fn(&data inkPageData) void capture(value) { data.modes = .Some(value.Clone()) }) }
 
     fn OnInsertRequested(self, $handler fn(String) void) u64 { cells.Read(self.cell, fn(data inkPageData) cells.Signal<String> { data.insertRequestedEvent.Clone() }).Connect($handler) }
 
@@ -476,7 +480,7 @@ fn inkPageFields() inkPageData {
         status = .None
         recognizeId = 0
         latex = ""
-        modes = sinty.Switcher { Root = sit.NoWidget() }
+        modes = .None
         insertRequestedEvent = cells.NewSignal<String>()
         cancelledEvent = cells.NewSignal<bool>()
     }

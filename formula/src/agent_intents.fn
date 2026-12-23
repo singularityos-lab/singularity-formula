@@ -4,7 +4,6 @@ import sinty
 import sinty.cells
 import sinty.jsondoc
 import sinty.values
-import sit
 import std.text as strings
 
 fn FormulaIntentsText(args jsondoc.Object, key String) String {
@@ -14,12 +13,7 @@ fn FormulaIntentsText(args jsondoc.Object, key String) String {
 fn FormulaIntentsWindow(app FormulaApp, needDoc bool) Result<FormulaWindow, values.Fault> {
     var w = FormulaWindowOf(app.base().Native.GetActiveWindow())
     if w.IsNull() {
-        const found = app.base().Native.GetWindows()
-        const each = cells.NewList<sit.Window>(fn(value sit.Window) sit.Window { value })
-        for at in range(0, found.Len()) {
-            const taken = found.At(at, fn(value sit.Window) sit.Window { value }) else { break }
-            each.Add(taken)
-        }
+        const each = formulaWindowsOf(app.base())
         for x in each.Items() {
             if !FormulaWindowOf(.Some(x)).IsNull() {
                 w = FormulaWindowOf(.Some(x))

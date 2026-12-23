@@ -330,9 +330,9 @@ fn paletteViewFields() paletteViewData {
 
     paletteViewData {
         buttons = cells.NewList<sit.Button>(fn(value sit.Button) sit.Button { value }, fn(left sit.Button, right sit.Button) bool { false })
-        keys = cells.NewMap<sit.Button, String>(fn(value sit.Button) sit.Button { value }, fn(left sit.Button, right sit.Button) bool { left.Same(right) }, fn(value sit.Button) u64 { value.Id() }, fn(value String) String { strings.Copy(value) })
+        keys = cells.NewMap<sit.Button, String>(fn(value sit.Button) sit.Button { value }, fn(left sit.Button, right sit.Button) bool { widgetKey(left.Id()) == widgetKey(right.Id()) }, fn(value sit.Button) u64 { widgetKey(value.Id()) }, fn(value String) String { strings.Copy(value) })
         headers = cells.NewList<sit.WidgetRef>(fn(value sit.WidgetRef) sit.WidgetRef { value }, fn(left sit.WidgetRef, right sit.WidgetRef) bool { false })
-        headerBox = cells.NewMap<sit.WidgetRef, sit.FlowBox>(fn(value sit.WidgetRef) sit.WidgetRef { value }, fn(left sit.WidgetRef, right sit.WidgetRef) bool { left.Same(right) }, fn(value sit.WidgetRef) u64 { value.Id() }, fn(value sit.FlowBox) sit.FlowBox { value })
+        headerBox = cells.NewMap<sit.WidgetRef, sit.FlowBox>(fn(value sit.WidgetRef) sit.WidgetRef { value }, fn(left sit.WidgetRef, right sit.WidgetRef) bool { widgetKey(left.Id()) == widgetKey(right.Id()) }, fn(value sit.WidgetRef) u64 { widgetKey(value.Id()) }, fn(value sit.FlowBox) sit.FlowBox { value })
         empty = .None
         symbolChosenEvent = cells.NewSignal<Symbol>()
         structureChosenEvent = cells.NewSignal<String>()
@@ -392,7 +392,8 @@ fn NewPaletteView() PaletteView {
                 attrs.Insert(drawing.FamilyAttribute(fam))
             }
             attrs.Insert(drawing.ScaleAttribute(1.35))
-            l.SetAttributes(attrs.Clone())
+            var shaped = attrs.List()
+            l.SetAttributes(&shaped)
             b.SetChild(l)
             b.SetTooltipText(i18n.TrIn("singularity-formula", s.Name()) + "  \\" + s.Command())
             const sym = s.Clone()
@@ -628,7 +629,7 @@ fn galleryViewFields() galleryViewData {
 
     galleryViewData {
         cards = cells.NewList<sit.WidgetRef>(fn(value sit.WidgetRef) sit.WidgetRef { value }, fn(left sit.WidgetRef, right sit.WidgetRef) bool { false })
-        keys = cells.NewMap<sit.WidgetRef, String>(fn(value sit.WidgetRef) sit.WidgetRef { value }, fn(left sit.WidgetRef, right sit.WidgetRef) bool { left.Same(right) }, fn(value sit.WidgetRef) u64 { value.Id() }, fn(value String) String { strings.Copy(value) })
+        keys = cells.NewMap<sit.WidgetRef, String>(fn(value sit.WidgetRef) sit.WidgetRef { value }, fn(left sit.WidgetRef, right sit.WidgetRef) bool { widgetKey(left.Id()) == widgetKey(right.Id()) }, fn(value sit.WidgetRef) u64 { widgetKey(value.Id()) }, fn(value String) String { strings.Copy(value) })
         flow = .None
         userFlow = .None
         userTitle = sit.NoWidget()
@@ -715,3 +716,6 @@ fn NewGalleryView(compact bool, limit i32) GalleryView {
     }
     made
 }
+
+/// A number that tells widgets apart.
+fn widgetKey(id sit.WidgetId) u64 { u64.From(id.Slot) * 4294967296 + u64.From(id.Generation) }

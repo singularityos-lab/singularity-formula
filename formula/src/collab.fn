@@ -217,11 +217,10 @@ fn formulaCollabInterface() String {
 }
 
 fn answerFormulaCollab(object FormulaCollabBus, call sinty.Invocation, parameters sinty.Variant) void {
-    var outcome Result<bool, values.Fault> = .Ok(true)
-    if call.Method == "Receive" {
-        outcome = object.Receive(parameters.At(0).Text(), parameters.At(1).Text(), parameters.At(2).Text())
+    const outcome = if call.Method == "Receive" {
+        object.Receive(parameters.At(0).Text(), parameters.At(1).Text(), parameters.At(2).Text())
     } else {
-        outcome = object.Join(parameters.At(0).Text(), parameters.At(1).Text(), parameters.At(2).Text(), parameters.At(3).Text(), parameters.At(4).Text())
+        object.Join(parameters.At(0).Text(), parameters.At(1).Text(), parameters.At(2).Text(), parameters.At(3).Text(), parameters.At(4).Text())
     }
     match outcome {
         Ok(_): { call.ReturnEmpty() }

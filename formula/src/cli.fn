@@ -158,7 +158,7 @@ fn CliRender(args cells.List<String>) i32 {
             doc.SetLineWidth(width / size)
         }
         if justify != "" {
-            doc.SetJustification(equations.ParseJustification(.Some(strings.Copy(justify))))
+            doc.SetJustification(equations.ParseJustification(justify))
         }
         const font = MathFontGetDefault(family)
         const kind = FileKindForPath(cells.OrEmpty(output))

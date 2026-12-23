@@ -1,6 +1,7 @@
 package formula
 
 import sinty.cells
+import sinty.drawing
 import sinty.equations
 import sinty.i18n
 import sinty.numeric
@@ -161,9 +162,9 @@ struct FormulaCanvas implements cells.Handle<FormulaCanvas> {
         self.SetA11yId(0)
         if self.BlinkId() != 0 { discard sit.RemoveSource(self.BlinkId()) }
         self.SetBlinkId(0)
-        const watch = self.cell.Edit(fn(&data formulaCanvasData) Option<sit.Subscription> { replace data.blinkSetting with .None })
+        const watch = cells.Change<formulaCanvasData, Option<sit.Subscription>>(self.cell, fn(&data formulaCanvasData) Option<sit.Subscription> { replace data.blinkSetting with .None })
         match watch {
-            Some(found): { found.Disconnect() }
+            Some(found): { found.Cancel() }
             None: {}
         }
     }
@@ -296,7 +297,7 @@ struct FormulaCanvas implements cells.Handle<FormulaCanvas> {
         r.SetForeground(NewRgba(fg.Red, fg.Green, fg.Blue, fg.Alpha))
         self.Layout().Draw(cr, r, self.Ox(), self.Oy(), f64.From(w) - self.Ox() - FormulaCanvasMargin() * 0.5)
         if self.Editor().Doc().IsEmpty() && self.Editor().Pending().IsNone() {
-            const pl = self.base.CreatePangoLayout(i18n.TrIn("singularity-formula", "Type a formula, or pick symbols and structures from the side panel"))
+            const pl = drawing.NewWidgetLayout(self.base, i18n.TrIn("singularity-formula", "Type a formula, or pick symbols and structures from the side panel"))
             var pw = 0
             var ph = 0
             const size = pl.PixelSize()
