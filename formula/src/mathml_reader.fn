@@ -352,7 +352,7 @@ struct MathmlReader implements cells.Handle<MathmlReader> {
                 return
             }
             const found = n.Content()
-            var tx = strings.Copy(found) if !false else ""
+            var tx = strings.Copy(found)
             if name == "ms" {
                 tx = "\"" + tx + "\""
             }
@@ -719,7 +719,7 @@ struct MathmlReader implements cells.Handle<MathmlReader> {
                 if tr.Name() == "mlabeledtr" && first {
                     first = false
                     const found = td.Content()
-                    var l = cells.Strip(strings.Copy(found) if !false else "")
+                    var l = cells.Strip(strings.Copy(found))
                     if strings.StartsWith(l, "(") && strings.EndsWith(l, ")") {
                         l = cells.Substring(l, 1, cells.Length(l) - 2)
                     }
@@ -853,7 +853,7 @@ fn MathmlReaderElements(n xmldoc.Node) cells.List<xmldoc.Node> {
 
 fn MathmlReaderContent(n xmldoc.Node) String {
     const found = n.Content()
-    const s = strings.Copy(found) if !false else ""
+    const s = strings.Copy(found)
     const sb = cells.NewWriter()
     var space = false
     var i = 0
