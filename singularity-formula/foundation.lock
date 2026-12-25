@@ -5,7 +5,7 @@ package dbus 0.1.9 sha256:ab9190361ba02d85cb9f6132c4ba5dc8e65f4e13666bcb55910644
 package dirwatch 0.1.1 sha256:328f2788933a3fd132e2ba1f668ab70f4ef3bf394652afbbde0ec46b57148b87 registry foundation
 package download 0.1.5 sha256:cbe158093005ad2f8c86e1e79f60b0252a39a3e54785763603fe708bb00589f0 registry foundation
 package flate 0.1.1 sha256:f670de26aafe0de584df875ce61570b9b48595ad9c57fe83b0854ea620362630 registry foundation
-package formula 0.1.0 sha256:4c6d4d6af16292c6ed5c6db710e5ce09d87a2c578bba1e94296e1003b5093297 path ../formula
+package formula 0.1.0 sha256:399dc27c83cccb342b86deb258d99b54bc7a204ed14c53037fa1ee871622749b path ../formula
 package gvariant 0.1.0 sha256:6de2c087fd8ac6aabe8d37d7dd351dd8505e810bab2d8396795822b7928d3902 registry foundation
 package gvdb 0.1.0 sha256:3ead2e71848fea0c353acf650ba47bbcc084c1e0f31e223a825b34e8041bc606 registry foundation
 package keyfile 0.1.1 sha256:0b96b1a85cf32b77f7076a8244d7800e1460a959eae8cb3b46841119d2527cb4 registry foundation
@@ -33,7 +33,8 @@ package sinty.platform 0.1.0 sha256:4c700fea37907233d213b131f069d59757de8cb5e29d
 package sinty.print 0.2.0 sha256:31b5c19a88d0b24c86d2be58a958a65d9cbab8f65335e80af8e1c73ba52fb7d0 registry foundation
 package sinty.printing 0.1.0 sha256:e76b5a4d979b6ebd1d7633d7dea42cc48e5789ee3b0bf8494f5b80d8660dc055 registry foundation
 package sinty.qr 0.2.0 sha256:1c6f7c75eb611fcde0101e56cb0ee507ef6355f5af9fa053d4c37161005bbe55 registry foundation
-package sinty.services 0.2.2 sha256:bb0a07619f2b160fff99443574409cd97ba41548a6690b54fa18a3e2ef5d59e2 registry foundation
+package sinty.scan 0.1.0 sha256:68149877c7f97824f833c8e555dee114a16898a5d4125c1feca0d4e3027cb782 registry foundation
+package sinty.services 0.2.3 sha256:6519b378ad5219c2712382de5050880413e5db893f56702336b8bbbf4c428d32 registry foundation
 package sinty.streams 0.1.0 sha256:f9876f79fd7036de216211d8210ebaf50c32143a5597ec32c7c1d6d121ab1ec8 registry foundation
 package sinty.style 0.1.2 sha256:077093773d82de489ea2cb465d8277e1937a04993d8b4506bf6fab55713f4a47 registry foundation
 package sinty.system 0.2.0 sha256:25c70cb30b1204e85fd9dbdef7c3d9edc5101c5cdd6c2f5d714d468f651175b1 registry foundation
@@ -69,6 +70,7 @@ edge formula sinty.mathobjects
 edge formula sinty.numeric
 edge formula sinty.platform
 edge formula sinty.printing
+edge formula sinty.scan
 edge formula sinty.services
 edge formula sinty.streams
 edge formula sinty.values
@@ -208,6 +210,7 @@ edge sinty.qr sinty.numeric
 edge sinty.qr sit
 edge sinty.qr sit.gio
 edge sinty.qr texts
+edge sinty.scan sinty.cells
 edge sinty.services download
 edge sinty.services gvariant
 edge sinty.services keyfile

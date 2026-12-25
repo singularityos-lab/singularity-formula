@@ -3,6 +3,7 @@ package formula
 import sinty.cells
 import sinty.i18n
 import sinty.numeric
+import sinty.scan
 import sinty.values
 import std.format
 import std.text as strings
@@ -66,7 +67,7 @@ fn NewParseResult(root Row) ParseResult {
 }
 
 struct latexParserData {
-    src String
+    src scan.Text
     pos i32
     rowTag Option<String>
     rowNotag bool
@@ -85,9 +86,9 @@ struct LatexParser implements cells.Handle<LatexParser> {
 
     fn Id(self) u64 { self.cell.Id() }
 
-    fn Src(self) String { cells.Read(self.cell, fn(data latexParserData) String { strings.Copy(data.src) }) }
+    fn Src(self) scan.Text { cells.Read(self.cell, fn(data latexParserData) scan.Text { data.src.Clone() }) }
 
-    fn SetSrc(self, value String) void { self.cell.Edit(fn(&data latexParserData) void capture(value) { data.src = strings.Copy(value) }) }
+    fn SetSrc(self, value String) void { self.cell.Edit(fn(&data latexParserData) void capture(value) { data.src = scan.NewText(strings.Copy(value)) }) }
 
     fn Pos(self) i32 { cells.Read(self.cell, fn(data latexParserData) i32 { data.pos }) }
 
@@ -114,23 +115,23 @@ struct LatexParser implements cells.Handle<LatexParser> {
     }
 
     fn AtEnd(self) bool {
-        return self.Pos() >= cells.Length(self.Src())
+        return self.Pos() >= self.Src().Len()
     }
 
     fn Peek(self) u32 {
-        if self.Pos() >= cells.Length(self.Src()) return 0
-        return cells.CharAt(self.Src(), self.Pos())
+        if self.Pos() >= self.Src().Len() return 0
+        return self.Src().CharAt(self.Pos())
     }
 
     fn PeekStr(self) String {
-        if self.Pos() >= cells.Length(self.Src()) return ""
+        if self.Pos() >= self.Src().Len() return ""
         return cells.CharText(self.Peek())
     }
 
     fn Next(self) u32 {
         var c u32 = 0
         var i = self.Pos()
-        if !cells.NextChar(self.Src(), &i, &c) return 0
+        if !self.Src().NextChar(&i, &c) return 0
         self.SetPos(i)
         return c
     }
@@ -153,7 +154,7 @@ struct LatexParser implements cells.Handle<LatexParser> {
     }
 
     fn LookingAt(self, s String) bool {
-        return strings.StartsWith(cells.Substring(self.Src(), self.Pos(), -1), s)
+        return strings.StartsWith(self.Src().Substring(self.Pos(), -1), s)
     }
 
     fn ReadCommandName(self) String {
@@ -165,7 +166,7 @@ struct LatexParser implements cells.Handle<LatexParser> {
                 discard self.Next()
             }
             if !self.AtEnd() && self.Peek() == 42 {
-                const n = cells.Substring(self.Src(), start, self.Pos() - start)
+                const n = self.Src().Substring(start, self.Pos() - start)
                 if n == "operatorname" || n == "tag" || n == "align" || n == "gather" {
                     discard self.Next()
                 }
@@ -173,7 +174,7 @@ struct LatexParser implements cells.Handle<LatexParser> {
         } else {
             discard self.Next()
         }
-        return cells.Substring(self.Src(), start, self.Pos() - start)
+        return self.Src().Substring(start, self.Pos() - start)
     }
 
     fn PeekCommand(self) String {
@@ -368,7 +369,7 @@ struct LatexParser implements cells.Handle<LatexParser> {
         if self.AtEnd() {
             return .Err(self.Error(i18n.TrIn("singularity-formula", "Missing closing brace")))
         }
-        const s = cells.Substring(self.Src(), start, self.Pos() - start)
+        const s = self.Src().Substring(start, self.Pos() - start)
         discard self.Next()
         return .Ok(s)
     }
@@ -388,7 +389,7 @@ struct LatexParser implements cells.Handle<LatexParser> {
                 discard self.Next()
                 if self.Pos() - start > 12 break
             }
-            t = .Some(cells.Substring(self.Src(), start, self.Pos() - start))
+            t = .Some(self.Src().Substring(start, self.Pos() - start))
         }
         return .Ok(LatexParserDimensionToEm(cells.OrEmpty(t)))
     }
@@ -541,7 +542,7 @@ struct LatexParser implements cells.Handle<LatexParser> {
         if cells.IsDigit(c) {
             row.Append(NewTokenNumber(cells.CharText(c)).base)
             if !single {
-                while !self.AtEnd() && (cells.IsDigit(self.Peek()) || self.Peek() == 46 && self.Pos() + 1 < cells.Length(self.Src()) && cells.IsDigit(values.UintOfI8(values.SmallOfU8(cells.ByteAt(self.Src(), self.Pos() + 1))))) {
+                while !self.AtEnd() && (cells.IsDigit(self.Peek()) || self.Peek() == 46 && self.Pos() + 1 < self.Src().Len() && cells.IsDigit(values.UintOfI8(values.SmallOfU8(self.Src().ByteAt(self.Pos() + 1))))) {
                     row.Append(NewTokenNumber(cells.CharText(self.Next())).base)
                 }
             }
@@ -1329,7 +1330,7 @@ fn NoLatexParser() LatexParser { LatexParser { cell = cells.NullCell<latexParser
 fn latexParserFields() latexParserData {
 
     latexParserData {
-        src = ""
+        src = scan.NewText("")
         pos = 0
         rowTag = .None
         rowNotag = false
@@ -1354,7 +1355,7 @@ fn LatexParserParse(text String) Result<ParseResult, values.Fault> {
     const p = NewLatexParser(text)
     const got = p.ParseRow(1) else fault { return .Err(fault) }
     const root = got.Clone()
-    if p.Pos() < cells.Length(p.Src()) {
+    if p.Pos() < p.Src().Len() {
         return .Err(p.Error(i18n.Fill1(i18n.TrIn("singularity-formula", "Unexpected \"%s\""), p.PeekStr())))
     }
     const res = NewParseResult(root)

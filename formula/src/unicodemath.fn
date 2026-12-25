@@ -3,6 +3,7 @@ package formula
 import sinty.cells
 import sinty.i18n
 import sinty.numeric
+import sinty.scan
 import sinty.values
 import std.format
 import std.text as strings
@@ -282,7 +283,7 @@ fn NewUElem() UElem {
 }
 
 struct unicodeMathParserData {
-    src String
+    src scan.Text
     pos i32
     tag Option<String>
     depth i32
@@ -299,9 +300,9 @@ struct UnicodeMathParser implements cells.Handle<UnicodeMathParser> {
 
     fn Id(self) u64 { self.cell.Id() }
 
-    fn Src(self) String { cells.Read(self.cell, fn(data unicodeMathParserData) String { strings.Copy(data.src) }) }
+    fn Src(self) scan.Text { cells.Read(self.cell, fn(data unicodeMathParserData) scan.Text { data.src.Clone() }) }
 
-    fn SetSrc(self, value String) void { self.cell.Edit(fn(&data unicodeMathParserData) void capture(value) { data.src = strings.Copy(value) }) }
+    fn SetSrc(self, value String) void { self.cell.Edit(fn(&data unicodeMathParserData) void capture(value) { data.src = scan.NewText(strings.Copy(value)) }) }
 
     fn Pos(self) i32 { cells.Read(self.cell, fn(data unicodeMathParserData) i32 { data.pos }) }
 
@@ -320,19 +321,19 @@ struct UnicodeMathParser implements cells.Handle<UnicodeMathParser> {
     }
 
     fn AtEnd(self) bool {
-        return self.Pos() >= cells.Length(self.Src())
+        return self.Pos() >= self.Src().Len()
     }
 
     fn Peek(self) u32 {
-        if self.Pos() >= cells.Length(self.Src()) return 0
-        return cells.CharAt(self.Src(), self.Pos())
+        if self.Pos() >= self.Src().Len() return 0
+        return self.Src().CharAt(self.Pos())
     }
 
     fn PeekAt(self, offset i32) u32 {
         var i = self.Pos()
         var c u32 = 0
         for k in range(0, offset + 1, 1) {
-            if !cells.NextChar(self.Src(), &i, &c) return 0
+            if !self.Src().NextChar(&i, &c) return 0
         }
         return c
     }
@@ -340,7 +341,7 @@ struct UnicodeMathParser implements cells.Handle<UnicodeMathParser> {
     fn Next(self) u32 {
         var c u32 = 0
         var i = self.Pos()
-        if !cells.NextChar(self.Src(), &i, &c) return 0
+        if !self.Src().NextChar(&i, &c) return 0
         self.SetPos(i)
         return c
     }
@@ -812,14 +813,14 @@ struct UnicodeMathParser implements cells.Handle<UnicodeMathParser> {
             if v == MathVariant.Default && baseC >= 97 && baseC <= 122 || v == MathVariant.Default && baseC >= 65 && baseC <= 90 {
                 const start = self.Pos() - 1
                 var end = self.Pos()
-                while end < cells.Length(self.Src()) && cells.IsLetter(values.UintOfI8(values.SmallOfU8(cells.ByteAt(self.Src(), end)))) && i32.From(values.SmallOfU8(cells.ByteAt(self.Src(), end))) < 128 {
+                while end < self.Src().Len() && cells.IsLetter(values.UintOfI8(values.SmallOfU8(self.Src().ByteAt(end)))) && i32.From(values.SmallOfU8(self.Src().ByteAt(end))) < 128 {
                     end += 1
                 }
-                const word = cells.Substring(self.Src(), start, end - start)
+                const word = self.Src().Substring(start, end - start)
                 const fname = UnicodeMathParserLongestFunction(word)
-                if !fname.IsNone() && (start + cells.Length(cells.OrEmpty(fname)) == cells.Length(self.Src()) || !cells.IsLetter(values.UintOfI8(values.SmallOfU8(cells.ByteAt(self.Src(), start + cells.Length(cells.OrEmpty(fname)))))) || cells.Length(cells.OrEmpty(fname)) == cells.Length(word)) {
+                if !fname.IsNone() && (start + cells.Length(cells.OrEmpty(fname)) == self.Src().Len() || !cells.IsLetter(values.UintOfI8(values.SmallOfU8(self.Src().ByteAt(start + cells.Length(cells.OrEmpty(fname)))))) || cells.Length(cells.OrEmpty(fname)) == cells.Length(word)) {
                     const after = start + cells.Length(cells.OrEmpty(fname))
-                    const followed = after >= cells.Length(self.Src()) || cells.ByteAt(self.Src(), after) == 32 || cells.ByteAt(self.Src(), after) == 40 || cells.ByteAt(self.Src(), after) == 95 || cells.ByteAt(self.Src(), after) == 94 || !cells.IsLetter(values.UintOfI8(values.SmallOfU8(cells.ByteAt(self.Src(), after)))) || strings.StartsWith(cells.Substring(self.Src(), after, -1), UnicodeMathFuncapply())
+                    const followed = after >= self.Src().Len() || self.Src().ByteAt(after) == 32 || self.Src().ByteAt(after) == 40 || self.Src().ByteAt(after) == 95 || self.Src().ByteAt(after) == 94 || !cells.IsLetter(values.UintOfI8(values.SmallOfU8(self.Src().ByteAt(after)))) || strings.StartsWith(self.Src().Substring(after, -1), UnicodeMathFuncapply())
                     if followed {
                         self.SetPos(after)
                         const f = NewTokenIdent(cells.OrEmpty(fname))
@@ -1073,7 +1074,7 @@ fn NoUnicodeMathParser() UnicodeMathParser { UnicodeMathParser { cell = cells.Nu
 fn unicodeMathParserFields() unicodeMathParserData {
 
     unicodeMathParserData {
-        src = ""
+        src = scan.NewText("")
         pos = 0
         tag = .None
         depth = 0
