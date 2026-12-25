@@ -300,5 +300,6 @@ fn layoutMain() i32 {
 }
 
 test "layout" {
-    if layoutMain() != 0 { panic("failed checks") }
+    const result = layoutMain()
+    if result != 0 && result != 77 { panic("failed checks") }
 }

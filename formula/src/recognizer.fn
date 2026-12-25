@@ -10,6 +10,7 @@ import std.text as strings
 struct inkTemplateData {
     symbol String
     cloud cells.List<InkPoint>
+    shape numeric.Numbers
     aspect f64
     user bool
 }
@@ -31,7 +32,13 @@ struct InkTemplate implements cells.Handle<InkTemplate> {
 
     fn Cloud(self) cells.List<InkPoint> { cells.Read(self.cell, fn(data inkTemplateData) cells.List<InkPoint> { data.cloud.Clone() }) }
 
-    fn SetCloud(self, value cells.List<InkPoint>) void { self.cell.Edit(fn(&data inkTemplateData) void capture(value) { data.cloud = value.Clone() }) }
+    fn SetCloud(self, value cells.List<InkPoint>) void { self.cell.Edit(fn(&data inkTemplateData) void capture(value) {
+        data.cloud = value.Clone()
+        data.shape = inkShape(value)
+    }) }
+
+    /// Gives the points as plain numbers, x and y in turn, for the comparison.
+    fn Shape(self) numeric.Numbers { cells.Read(self.cell, fn(data inkTemplateData) numeric.Numbers { data.shape.Share() }) }
 
     fn Aspect(self) f64 { cells.Read(self.cell, fn(data inkTemplateData) f64 { data.aspect }) }
 
@@ -49,6 +56,7 @@ fn inkTemplateFields() inkTemplateData {
     inkTemplateData {
         symbol = ""
         cloud = cells.NullList<InkPoint>()
+        shape = numeric.NewNumbers()
         aspect = 0.0
         user = false
     }
@@ -139,24 +147,17 @@ struct InkRecognizer implements cells.Handle<InkRecognizer> {
 
     fn SetUserPath(self, value Option<String>) void { self.cell.Edit(fn(&data inkRecognizerData) void capture(value) { data.userPath = cells.CopyOption(value) }) }
 
-    /// Learns how one symbol looks in every font, and tells whether more symbols are left.
-    fn LearnFonts(self, fonts cells.List<MathFont>, step i32) bool {
+    /// Learns how every symbol looks in every font.
+    fn LearnFonts(self, fonts cells.List<MathFont>) void {
         var i = 0
         var c u32 = 0
-        var at = 0
         while cells.NextChar(InkRecognizerSymbols(), &i, &c) {
-            if at < step {
-                at += 1
-                continue
-            }
             const ch = cells.CharText(c)
             for f in fonts.Items() {
                 self.AddGlyphTemplate(f, ch, false)
                 if cells.IsLetter(c) && c < 0x80 { self.AddGlyphTemplate(f, ch, true) }
             }
-            return true
         }
-        false
     }
 
     fn AddGlyphTemplate(self, f MathFont, ch String, italic bool) void {
@@ -173,12 +174,13 @@ struct InkRecognizer implements cells.Handle<InkRecognizer> {
         var aspect = 0.0
         const cloud = InkRecognizerNormalize(strokes, &aspect)
         if cloud.IsNull() return result
+        const shape = inkShape(cloud)
         const best = cells.TextMap<f64>(fn(value f64) f64 { value })
         const coarse = cells.Handles<InkTemplate>()
         const coarseScore = cells.NewMap<InkTemplate, f64>(fn(value InkTemplate) InkTemplate { value.Clone() }, fn(left InkTemplate, right InkTemplate) bool { left.Same(right) }, fn(value InkTemplate) u64 { value.Id() }, fn(value f64) f64 { value })
         for t in self.Templates().Items() {
             const ar = numeric.Abs(numeric.Log(aspect) - numeric.Log(t.Aspect()))
-            coarseScore.Set(t.Clone(), InkRecognizerCloudDistance(cloud, t.Cloud(), 0) + 0.6 * numeric.Min(ar, 3.0) * f64.From(InkRecognizerN()) * 0.5)
+            coarseScore.Set(t.Clone(), InkRecognizerCloudDistance(shape, t.Shape(), 0) + 0.6 * numeric.Min(ar, 3.0) * f64.From(InkRecognizerN()) * 0.5)
             coarse.Add(t.Clone())
         }
         coarse.Sort(fn(x InkTemplate, y InkTemplate) i32 capture(coarseScore) {
@@ -188,7 +190,7 @@ struct InkRecognizer implements cells.Handle<InkRecognizer> {
             discard coarse.RemoveAt(coarse.Size() - 1)
         }
         for t2 in coarse.Items() {
-            var d = InkRecognizerMatch(cloud, t2.Cloud())
+            var d = InkRecognizerMatch(shape, t2.Shape())
             const ar = numeric.Abs(numeric.Log(aspect) - numeric.Log(t2.Aspect()))
             d += 0.6 * numeric.Min(ar, 3.0)
             if t2.User() {
@@ -299,7 +301,7 @@ struct InkRecognizer implements cells.Handle<InkRecognizer> {
         gen.SetRoot(b.GetRoot())
         var failure Option<values.Fault> = .None
         while true {
-            discard values.MakeDirectories(values.DirectoryName(cells.OrEmpty(self.UserPath())))
+            discard values.MakePrivateDirectories(values.DirectoryName(cells.OrEmpty(self.UserPath())))
             const done = values.WriteFile(cells.OrEmpty(self.UserPath()), values.OctetsOfText(gen.ToData())) else fault {
                 failure = .Some(fault)
                 break
@@ -333,9 +335,41 @@ fn freshInkRecognizer() InkRecognizer {
 
 fn NewInkRecognizerFromFonts(fonts cells.List<MathFont>) InkRecognizer {
     const made = freshInkRecognizer()
-    var step = 0
-    while made.LearnFonts(fonts, step) { step += 1 }
+    made.LearnFonts(fonts)
     made
+}
+
+/// Learns the shapes of the installed fonts and packs them as plain numbers, so that a worker thread can
+/// hand them over: for every shape the character, the aspect and the points.
+fn PackInkTemplates(&packed numeric.Numbers) void {
+    for t in NewInkRecognizerFromFonts(InkRecognizerTemplateFonts()).Templates().Items() {
+        packed.Push(f64.From(cells.CharAt(t.Symbol(), 0)))
+        packed.Push(t.Aspect())
+        packed.Append(t.Shape())
+    }
+}
+
+/// Makes the recognizer from the numbers of PackInkTemplates.
+fn NewInkRecognizerFromPacked(packed numeric.Numbers) InkRecognizer {
+    const made = freshInkRecognizer()
+    const stride = 2 + 2 * InkRecognizerN()
+    var at = 0
+    while at + stride <= packed.Len() {
+        const cloud = cells.NewList<InkPoint>(fn(value InkPoint) InkPoint { value }, fn(left InkPoint, right InkPoint) bool { false })
+        for i in range(0, InkRecognizerN(), 1) {
+            cloud.Add(NewInkPoint(packed.At(at + 2 + 2 * i), packed.At(at + 3 + 2 * i)))
+        }
+        made.Templates().Add(NewInkTemplate(cells.CharText(values.UintOfF64(packed.At(at))), cloud, packed.At(at + 1), false))
+        at += stride
+    }
+    made
+}
+
+fn inkShape(cloud cells.List<InkPoint>) numeric.Numbers {
+    var shape = numeric.NewNumbers()
+    if cloud.IsNull() return shape
+    for p in cloud.Items() { shape.Push2(p.X, p.Y) }
+    shape
 }
 
 fn NewInkRecognizer() InkRecognizer {
@@ -420,17 +454,17 @@ fn InkRecognizerGlyphStrokes(f MathFont, ch String, italic bool, size i32, fit b
     cr.Translate(x0, y0)
     f.DrawGlyph(cr, g, 100.0 * k)
     const pixels = picture.Load()
-    const grid = values.FlagsFilled(size * size, false)
+    var grid = numeric.NewOctets(size * size)
     for y in range(0, size, 1) {
         for x in range(0, size, 1) {
-            grid.Set(y * size + x, pixels.At(x, y) / 16777216 > 110)
+            grid.Set(y * size + x, 1 if pixels.At(x, y) / 16777216 > 110 else 0)
         }
     }
-    InkRecognizerThin(grid, size, size)
+    InkRecognizerThin(&grid, size, size)
     InkRecognizerTrace(grid, size, size)
 }
 
-fn InkRecognizerThin(g cells.List<bool>, w i32, h i32) void {
+fn InkRecognizerThin(&g numeric.Octets, w i32, h i32) void {
     var changed = true
     const remove = cells.Ints()
     while changed {
@@ -439,7 +473,7 @@ fn InkRecognizerThin(g cells.List<bool>, w i32, h i32) void {
             remove.Clear()
             for y in range(1, h - 1, 1) {
                 for x in range(1, w - 1, 1) {
-                    if !g.At(y * w + x) continue
+                    if g.At(y * w + x) == 0 continue
                     const p2 = g.At((y - 1) * w + x)
                     const p3 = g.At((y - 1) * w + x + 1)
                     const p4 = g.At(y * w + x + 1)
@@ -448,28 +482,22 @@ fn InkRecognizerThin(g cells.List<bool>, w i32, h i32) void {
                     const p7 = g.At((y + 1) * w + x - 1)
                     const p8 = g.At(y * w + x - 1)
                     const p9 = g.At((y - 1) * w + x - 1)
-                    const b = (1 if p2 else 0) + (1 if p3 else 0) + (1 if p4 else 0) + (1 if p5 else 0) + (1 if p6 else 0) + (1 if p7 else 0) + (1 if p8 else 0) + (1 if p9 else 0)
+                    const b = p2 + p3 + p4 + p5 + p6 + p7 + p8 + p9
                     if b < 2 || b > 6 continue
-                    const seq = values.FlagsOf([p2, p3, p4, p5, p6, p7, p8, p9, p2])
-                    var a = 0
-                    for i in range(0, 8, 1) {
-                        if !seq.At(i) && seq.At(i + 1) {
-                            a += 1
-                        }
-                    }
+                    const a = (1 - p2) * p3 + (1 - p3) * p4 + (1 - p4) * p5 + (1 - p5) * p6 + (1 - p6) * p7 + (1 - p7) * p8 + (1 - p8) * p9 + (1 - p9) * p2
                     if a != 1 continue
                     if pass == 0 {
-                        if p2 && p4 && p6 continue
-                        if p4 && p6 && p8 continue
+                        if p2 * p4 * p6 == 1 continue
+                        if p4 * p6 * p8 == 1 continue
                     } else {
-                        if p2 && p4 && p8 continue
-                        if p2 && p6 && p8 continue
+                        if p2 * p4 * p8 == 1 continue
+                        if p2 * p6 * p8 == 1 continue
                     }
                     remove.Add(y * w + x)
                 }
             }
             for i in remove.Items() {
-                g.Set(i, false)
+                g.Set(i, 0)
             }
             if remove.Size() > 0 {
                 changed = true
@@ -478,7 +506,7 @@ fn InkRecognizerThin(g cells.List<bool>, w i32, h i32) void {
     }
 }
 
-fn InkRecognizerDegree(g cells.List<bool>, used cells.List<bool>, w i32, h i32, x i32, y i32) i32 {
+fn InkRecognizerDegree(g numeric.Octets, used numeric.Octets, w i32, h i32, x i32, y i32) i32 {
     var n = 0
     for dy in range(-1, 1 + 1, 1) {
         for dx in range(-1, 1 + 1, 1) {
@@ -486,7 +514,7 @@ fn InkRecognizerDegree(g cells.List<bool>, used cells.List<bool>, w i32, h i32, 
             const nx = x + dx
             const ny = y + dy
             if nx < 0 || ny < 0 || nx >= w || ny >= h continue
-            if g.At(ny * w + nx) && !used.At(ny * w + nx) {
+            if g.At(ny * w + nx) != 0 && used.At(ny * w + nx) == 0 {
                 n += 1
             }
         }
@@ -494,21 +522,21 @@ fn InkRecognizerDegree(g cells.List<bool>, used cells.List<bool>, w i32, h i32, 
     return n
 }
 
-fn InkRecognizerTrace(g cells.List<bool>, w i32, h i32) cells.List<InkStroke> {
+fn InkRecognizerTrace(g numeric.Octets, w i32, h i32) cells.List<InkStroke> {
     const strokes = cells.Handles<InkStroke>()
-    const used = values.FlagsFilled(w * h, false)
+    var used = numeric.NewOctets(w * h)
     while true {
         var start = -1
         var i = 0
         while i < w * h && start < 0 {
-            if g.At(i) && !used.At(i) && InkRecognizerDegree(g, used, w, h, i % w, i / w) <= 1 {
+            if g.At(i) != 0 && used.At(i) == 0 && InkRecognizerDegree(g, used, w, h, i % w, i / w) <= 1 {
                 start = i
             }
             i += 1
         }
         var i2 = 0
         while i2 < w * h && start < 0 {
-            if g.At(i2) && !used.At(i2) {
+            if g.At(i2) != 0 && used.At(i2) == 0 {
                 start = i2
             }
             i2 += 1
@@ -518,7 +546,7 @@ fn InkRecognizerTrace(g cells.List<bool>, w i32, h i32) cells.List<InkStroke> {
         var x = start % w
         var y = start / w
         while true {
-            used.Set(y * w + x, true)
+            used.Set(y * w + x, 1)
             s.Add(f64.From(x), f64.From(y))
             var bx = -1
             var by = -1
@@ -532,7 +560,7 @@ fn InkRecognizerTrace(g cells.List<bool>, w i32, h i32) cells.List<InkStroke> {
                     k += 1
                     continue
                 }
-                if g.At(ny * w + nx) && !used.At(ny * w + nx) {
+                if g.At(ny * w + nx) != 0 && used.At(ny * w + nx) == 0 {
                     bx = nx
                     by = ny
                 }
@@ -638,22 +666,24 @@ fn InkRecognizerResampleInto(s InkStroke, k i32, outPts cells.List<InkPoint>) vo
     }
 }
 
-fn InkRecognizerCloudDistance(a cells.List<InkPoint>, b cells.List<InkPoint>, start i32) f64 {
-    const matched = values.FlagsFilled(InkRecognizerN(), false)
+fn InkRecognizerCloudDistance(a numeric.Numbers, b numeric.Numbers, start i32) f64 {
+    var matched = numeric.NewOctets(InkRecognizerN())
     var sum = 0.0
     var i = start
     while true {
         var best = -1
         var min = numeric.MaxReal()
+        const x = a.At(2 * i)
+        const y = a.At(2 * i + 1)
         for j in range(0, InkRecognizerN(), 1) {
-            if matched.At(j) continue
-            const d = numeric.Hypot(a.At(i).X - b.At(j).X, a.At(i).Y - b.At(j).Y)
+            if matched.At(j) != 0 continue
+            const d = numeric.Hypot(x - b.At(2 * j), y - b.At(2 * j + 1))
             if d < min {
                 min = d
                 best = j
             }
         }
-        matched.Set(best, true)
+        matched.Set(best, 1)
         const weight = 1.0 - f64.From((i - start + InkRecognizerN()) % InkRecognizerN()) / f64.From(InkRecognizerN())
         sum += weight * min
         i = (i + 1) % InkRecognizerN()
@@ -662,7 +692,7 @@ fn InkRecognizerCloudDistance(a cells.List<InkPoint>, b cells.List<InkPoint>, st
     return sum
 }
 
-fn InkRecognizerMatch(a cells.List<InkPoint>, b cells.List<InkPoint>) f64 {
+fn InkRecognizerMatch(a numeric.Numbers, b numeric.Numbers) f64 {
     const step = values.IntOfF64(numeric.Floor(numeric.Pow(f64.From(InkRecognizerN()), 0.5)))
     var min = numeric.MaxReal()
     var i = 0

@@ -1,11 +1,9 @@
 #define _GNU_SOURCE
 #include <fontconfig/fontconfig.h>
 #include <foundation/runtime.h>
-#include <ft2build.h>
-#include FT_FREETYPE_H
-#include FT_OUTLINE_H
 #include <harfbuzz/hb-ot.h>
 #include <harfbuzz/hb.h>
+#include <pthread.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -20,10 +18,7 @@ typedef struct {
     hb_blob_t *blob;
     hb_face_t *face;
     hb_font_t *font;
-    FT_Face outline;
 } math_font;
-
-static FT_Library freetype;
 
 static void put(values *list, double value)
 {
@@ -166,8 +161,6 @@ void formula_font_close(uint64_t handle)
     math_font *font = from_handle(handle);
     if (!font)
         return;
-    if (font->outline)
-        FT_Done_Face(font->outline);
     hb_font_destroy(font->font);
     hb_face_destroy(font->face);
     hb_blob_destroy(font->blob);
@@ -176,8 +169,6 @@ void formula_font_close(uint64_t handle)
 
 uint64_t formula_font_open(const fdn_string *file)
 {
-    if (!freetype && FT_Init_FreeType(&freetype))
-        return 0;
     char *path = native_text(file);
     math_font *font = calloc(1, sizeof(math_font));
     if (!font)
@@ -187,7 +178,7 @@ uint64_t formula_font_open(const fdn_string *file)
     font->font = hb_font_create(font->face);
     int scale = (int)hb_face_get_upem(font->face);
     hb_font_set_scale(font->font, scale, scale);
-    bool ok = hb_blob_get_length(font->blob) > 0 && FT_New_Face(freetype, path, 0, &font->outline) == 0;
+    bool ok = hb_blob_get_length(font->blob) > 0;
     free(path);
     if (!ok) {
         formula_font_close((uint64_t)(uintptr_t)font);
@@ -306,65 +297,79 @@ uint64_t formula_font_assembly(uint64_t handle, uint32_t glyph, bool vertical)
     return (uint64_t)(uintptr_t)list;
 }
 
-typedef struct {
-    values *list;
-    double x;
-    double y;
-} pen;
-
-static int move_to(const FT_Vector *to, void *data)
+static void move_to(hb_draw_funcs_t *funcs, void *data, hb_draw_state_t *state, float x, float y, void *user)
 {
-    pen *state = data;
-    put(state->list, 0);
-    put(state->list, state->x = to->x);
-    put(state->list, state->y = to->y);
-    return 0;
+    (void)funcs;
+    (void)state;
+    (void)user;
+    put(data, 0);
+    put(data, x);
+    put(data, y);
 }
 
-static int line_to(const FT_Vector *to, void *data)
+static void line_to(hb_draw_funcs_t *funcs, void *data, hb_draw_state_t *state, float x, float y, void *user)
 {
-    pen *state = data;
-    put(state->list, 1);
-    put(state->list, state->x = to->x);
-    put(state->list, state->y = to->y);
-    return 0;
+    (void)funcs;
+    (void)state;
+    (void)user;
+    put(data, 1);
+    put(data, x);
+    put(data, y);
 }
 
-static int cubic_to(const FT_Vector *first, const FT_Vector *second, const FT_Vector *to, void *data)
+static void cubic_to(hb_draw_funcs_t *funcs, void *data, hb_draw_state_t *state, float first_x, float first_y,
+                     float second_x, float second_y, float x, float y, void *user)
 {
-    pen *state = data;
-    put(state->list, 2);
-    put(state->list, first->x);
-    put(state->list, first->y);
-    put(state->list, second->x);
-    put(state->list, second->y);
-    put(state->list, state->x = to->x);
-    put(state->list, state->y = to->y);
-    return 0;
+    (void)funcs;
+    (void)state;
+    (void)user;
+    put(data, 2);
+    put(data, first_x);
+    put(data, first_y);
+    put(data, second_x);
+    put(data, second_y);
+    put(data, x);
+    put(data, y);
 }
 
-static int conic_to(const FT_Vector *control, const FT_Vector *to, void *data)
+static void quadratic_to(hb_draw_funcs_t *funcs, void *data, hb_draw_state_t *state, float control_x, float control_y,
+                         float x, float y, void *user)
 {
-    pen *state = data;
-    put(state->list, 2);
-    put(state->list, state->x + 2.0 * (control->x - state->x) / 3.0);
-    put(state->list, state->y + 2.0 * (control->y - state->y) / 3.0);
-    put(state->list, to->x + 2.0 * (control->x - to->x) / 3.0);
-    put(state->list, to->y + 2.0 * (control->y - to->y) / 3.0);
-    put(state->list, state->x = to->x);
-    put(state->list, state->y = to->y);
-    return 0;
+    (void)funcs;
+    (void)user;
+    double from_x = state->current_x;
+    double from_y = state->current_y;
+    put(data, 2);
+    put(data, from_x + 2.0 * (control_x - from_x) / 3.0);
+    put(data, from_y + 2.0 * (control_y - from_y) / 3.0);
+    put(data, x + 2.0 * (control_x - x) / 3.0);
+    put(data, y + 2.0 * (control_y - y) / 3.0);
+    put(data, x);
+    put(data, y);
+}
+
+static hb_draw_funcs_t *outline_draw;
+static pthread_once_t outline_once = PTHREAD_ONCE_INIT;
+
+static void make_outline_draw(void)
+{
+    outline_draw = hb_draw_funcs_create();
+    hb_draw_funcs_set_move_to_func(outline_draw, move_to, NULL, NULL);
+    hb_draw_funcs_set_line_to_func(outline_draw, line_to, NULL, NULL);
+    hb_draw_funcs_set_quadratic_to_func(outline_draw, quadratic_to, NULL, NULL);
+    hb_draw_funcs_set_cubic_to_func(outline_draw, cubic_to, NULL, NULL);
+    hb_draw_funcs_make_immutable(outline_draw);
+}
+
+static hb_draw_funcs_t *outline_funcs(void)
+{
+    pthread_once(&outline_once, make_outline_draw);
+    return outline_draw;
 }
 
 uint64_t formula_font_outline(uint64_t handle, uint32_t glyph)
 {
     values *list = new_values();
-    FT_Face face = from_handle(handle)->outline;
-    if (FT_Load_Glyph(face, glyph, FT_LOAD_NO_SCALE | FT_LOAD_NO_HINTING | FT_LOAD_NO_BITMAP) == 0 &&
-        face->glyph->format == FT_GLYPH_FORMAT_OUTLINE) {
-        FT_Outline_Funcs funcs = {move_to, line_to, conic_to, cubic_to, 0, 0};
-        pen state = {list, 0, 0};
-        FT_Outline_Decompose(&face->glyph->outline, &funcs, &state);
-    }
+    hb_font_draw_glyph(from_handle(handle)->font, glyph, outline_funcs(), list);
     return (uint64_t)(uintptr_t)list;
 }

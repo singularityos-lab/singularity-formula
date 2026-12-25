@@ -8,7 +8,6 @@ source src
 test_source tests
 native_source native/mathfont.c target linux
 native_link harfbuzz target linux
-native_link freetype target linux
 native_link fontconfig target linux
 foreign c formula-mathfont 0.1.0 path native abi c/v1
 dependency sinty.cells 0.1.0 path ../../libsinty-own/repo/cells

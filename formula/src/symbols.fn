@@ -847,11 +847,11 @@ fn SymbolsHex(code String) String {
         const c = cells.ByteAt(code, i)
         v = values.AddU32(values.MulU32(v, 16), values.UintOfI32(i32.From(values.SmallOfU8(c)) - 48) if cells.IsDigit(values.UintOfI8(values.SmallOfU8(c))) else values.AddU32(values.SubU32(values.LowerChar(values.UintOfI8(values.SmallOfU8(c))), 97), 10))
     }
-    return format.U32(v)
+    return cells.CharText(v)
 }
 
 fn SymbolsCp(code u32) String {
-    return format.U32(code)
+    return cells.CharText(code)
 }
 
 fn SymbolsEnsure() void {

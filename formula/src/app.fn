@@ -7,9 +7,11 @@ import sinty.cells
 import sinty.fibers
 import sinty.i18n
 import sinty.mathobjects
+import sinty.numeric
 import sinty.platform
 import sinty.values
 import sit
+import std.concurrent
 import std.text as strings
 import texts
 
@@ -30,9 +32,6 @@ struct formulaAppData {
     initialMathml Option<String>
     initialInline bool
     startNew bool
-    inkFonts cells.List<MathFont>
-    inkTaught InkRecognizer
-    inkStep i32
 }
 
 struct FormulaApp implements cells.Handle<FormulaApp> {
@@ -79,10 +78,6 @@ struct FormulaApp implements cells.Handle<FormulaApp> {
     fn InitialInline(self) bool { cells.Read(self.cell, fn(data formulaAppData) bool { data.initialInline }) }
 
     fn SetInitialInline(self, value bool) void { self.cell.Edit(fn(&data formulaAppData) void capture(value) { data.initialInline = value }) }
-
-    fn InkFonts(self) cells.List<MathFont> { cells.Read(self.cell, fn(data formulaAppData) cells.List<MathFont> { data.inkFonts.Clone() }) }
-
-    fn SetInkFonts(self, value cells.List<MathFont>) void { self.cell.Edit(fn(&data formulaAppData) void capture(value) { data.inkFonts = value.Clone() }) }
 
     fn StartNew(self) bool { cells.Read(self.cell, fn(data formulaAppData) bool { data.startNew }) }
 
@@ -228,32 +223,6 @@ struct FormulaApp implements cells.Handle<FormulaApp> {
         menu.AppendSubmenu(.Some(i18n.TrIn("singularity-formula", "Format")), formatValue)
         self.base().SetMenubar(menu)
     }
-
-    /// Learns the handwriting shapes of one font, and tells whether more fonts are left.
-    fn TeachInk(self) bool {
-        if InkRecognizerReady() return false
-        if self.InkFonts().IsNull() {
-            self.SetInkFonts(InkRecognizerTemplateFonts())
-            self.SetInkTaught(NewInkRecognizer())
-            return true
-        }
-        const step = self.InkStep()
-        if self.InkTaught().LearnFonts(self.InkFonts(), step) {
-            self.SetInkStep(step + 1)
-            return true
-        }
-        InkRecognizerAdopt(self.InkTaught())
-        self.SetInkFonts(cells.NullList<MathFont>())
-        false
-    }
-
-    fn InkTaught(self) InkRecognizer { cells.Read(self.cell, fn(data formulaAppData) InkRecognizer { data.inkTaught.Clone() }) }
-
-    fn SetInkTaught(self, value InkRecognizer) void { self.cell.Edit(fn(&data formulaAppData) void capture(value) { data.inkTaught = value.Clone() }) }
-
-    fn InkStep(self) i32 { cells.Read(self.cell, fn(data formulaAppData) i32 { data.inkStep }) }
-
-    fn SetInkStep(self, value i32) void { self.cell.Edit(fn(&data formulaAppData) void capture(value) { data.inkStep = value }) }
 
     fn PresentWindow(self) FormulaWindow {
         var w = FormulaWindowOf(self.base().Native.GetActiveWindow())
@@ -484,9 +453,6 @@ fn formulaAppFields() formulaAppData {
         initialMathml = .None
         initialInline = false
         startNew = false
-        inkFonts = cells.NullList<MathFont>()
-        inkTaught = NoInkRecognizer()
-        inkStep = 0
     }
 }
 
@@ -627,7 +593,16 @@ struct formulaState implements sinty.AppState<formulaState> {
             window.Reaches(.Interactive)
             plan.Add($window)
         }
-        var ink = sinty.StepsTask<formulaState>("ink-templates", .Deferred, fn(&state formulaState, _context sinty.StartupContext) Result<bool, sinty.StartupError> { .Ok(state.app.TeachInk()) })
+        const learned = numeric.NewNumbers()
+        const filling = learned.Share()
+        var ink = sinty.WorkerTask<formulaState>("ink-templates", .Deferred, fn(_stop concurrent.Cancellation) Result<Option<sinty.Variant>, sinty.StartupError> capture($filling) {
+            var packed = filling.Share()
+            PackInkTemplates(&packed)
+            .Ok(.None)
+        }, .Some(fn(&_state formulaState, _context sinty.StartupContext, _result sinty.StartupResult) Result<void, sinty.StartupError> capture($learned) {
+            if !InkRecognizerReady() { InkRecognizerAdopt(NewInkRecognizerFromPacked(learned)) }
+            .Ok
+        }))
         ink.DependsOn("window")
         ink.Recoverable("handwriting")
         plan.Add($ink)
