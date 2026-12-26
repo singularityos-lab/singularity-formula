@@ -689,11 +689,11 @@ struct MathmlReader implements cells.Handle<MathmlReader> {
         }
         const cs = cells.Strip(MathmlReaderAttr(n, "columnspacing"))
         if cs != "" && !alternating {
-            t.SetColumnGap(LatexParserDimensionToEm(cells.Split(cs, " ", 0).At(0)))
+            t.SetColumnGap(LatexParserDimensionToEm(cells.Substring(cs, 0, cells.IndexOf(cs, " ", 0))))
         }
         const rs = cells.Strip(MathmlReaderAttr(n, "rowspacing"))
         if rs != "" {
-            t.SetRowGap(LatexParserDimensionToEm(cells.Split(rs, " ", 0).At(0)))
+            t.SetRowGap(LatexParserDimensionToEm(cells.Substring(rs, 0, cells.IndexOf(rs, " ", 0))))
         }
         const cl = cells.Strip(MathmlReaderAttr(n, "columnlines"))
         if cl != "" {
