@@ -19,11 +19,12 @@ import sinty.values
 import sit
 import sit.gio
 import std.format
+import std.shared
 import std.text as strings
 import texts
 
 struct actionFuncData {
-    run fn() void
+    run shared.Shared<fn() void>
 }
 
 struct ActionFunc implements cells.Handle<ActionFunc> {
@@ -37,17 +38,18 @@ struct ActionFunc implements cells.Handle<ActionFunc> {
 
     fn Id(self) u64 { self.cell.Id() }
 
-    fn Call(self) void { self.cell.With(fn(data actionFuncData) void { runActionFunc(data.run) }) }
+    fn Call(self) void {
+        const held = cells.Read(self.cell, fn(data actionFuncData) shared.Shared<fn() void> { data.run.Clone() })
+        held.With(fn(run fn() void) void { run() })
+    }
 }
 
 fn NoActionFunc() ActionFunc { ActionFunc { cell = cells.NullCell<actionFuncData>() } }
 
-fn NewActionFunc($run fn() void) ActionFunc { ActionFunc { cell = cells.NewCell<actionFuncData>(actionFuncData { run = run }) } }
-
-fn runActionFunc(call fn() void) void { call() }
+fn NewActionFunc($run fn() void) ActionFunc { ActionFunc { cell = cells.NewCell<actionFuncData>(actionFuncData { run = shared.New<fn() void>($run) }) } }
 
 struct actData {
-    run fn() void
+    run shared.Shared<fn() void>
 }
 
 struct Act implements cells.Handle<Act> {
@@ -61,17 +63,18 @@ struct Act implements cells.Handle<Act> {
 
     fn Id(self) u64 { self.cell.Id() }
 
-    fn Call(self) void { self.cell.With(fn(data actData) void { runAct(data.run) }) }
+    fn Call(self) void {
+        const held = cells.Read(self.cell, fn(data actData) shared.Shared<fn() void> { data.run.Clone() })
+        held.With(fn(run fn() void) void { run() })
+    }
 }
 
 fn NoAct() Act { Act { cell = cells.NullCell<actData>() } }
 
-fn NewAct($run fn() void) Act { Act { cell = cells.NewCell<actData>(actData { run = run }) } }
-
-fn runAct(call fn() void) void { call() }
+fn NewAct($run fn() void) Act { Act { cell = cells.NewCell<actData>(actData { run = shared.New<fn() void>($run) }) } }
 
 struct dialogApplyData {
-    run fn() void
+    run shared.Shared<fn() void>
 }
 
 struct DialogApply implements cells.Handle<DialogApply> {
@@ -85,14 +88,15 @@ struct DialogApply implements cells.Handle<DialogApply> {
 
     fn Id(self) u64 { self.cell.Id() }
 
-    fn Call(self) void { self.cell.With(fn(data dialogApplyData) void { runDialogApply(data.run) }) }
+    fn Call(self) void {
+        const held = cells.Read(self.cell, fn(data dialogApplyData) shared.Shared<fn() void> { data.run.Clone() })
+        held.With(fn(run fn() void) void { run() })
+    }
 }
 
 fn NoDialogApply() DialogApply { DialogApply { cell = cells.NullCell<dialogApplyData>() } }
 
-fn NewDialogApply($run fn() void) DialogApply { DialogApply { cell = cells.NewCell<dialogApplyData>(dialogApplyData { run = run }) } }
-
-fn runDialogApply(call fn() void) void { call() }
+fn NewDialogApply($run fn() void) DialogApply { DialogApply { cell = cells.NewCell<dialogApplyData>(dialogApplyData { run = shared.New<fn() void>($run) }) } }
 
 struct weakFormulaWindow {
     native Option<sinty.AppWindow>
