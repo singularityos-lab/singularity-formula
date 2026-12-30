@@ -1,0 +1,1469 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: singularity-formula\n"
+"Language: es\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#, c-format
+msgid "%s (current)"
+msgstr "%s (actual)"
+
+#, c-format
+msgid "%s joined"
+msgstr "%s se unió"
+
+#, c-format
+msgid "%s left"
+msgstr "%s se fue"
+
+msgid "3 by 3 Matrix"
+msgstr "Matriz de 3 por 3"
+
+msgid "A fraction needs a denominator"
+msgstr "Una fracción necesita un denominador"
+
+msgid "Absolute Value"
+msgstr "Valor absoluto"
+
+msgid "Accent base"
+msgstr "Base del acento"
+
+msgid "Accents"
+msgstr "Acentos"
+
+msgid "Actual Size"
+msgstr "Tamaño real"
+
+msgid "Add Entry"
+msgstr "Añadir entrada"
+
+msgid "Add a function name"
+msgstr "Añadir un nombre de función"
+
+msgid "Adds the linear form under the equation"
+msgstr "Añade la forma lineal bajo la ecuación"
+
+msgid "Algebra"
+msgstr "Álgebra"
+
+msgid "Align Column Left"
+msgstr "Alinear columna a la izquierda"
+
+msgid "Align Column Right"
+msgstr "Alinear columna a la derecha"
+
+msgid "Aligned Equations"
+msgstr "Ecuaciones alineadas"
+
+msgid "Alignment"
+msgstr "Alineación"
+
+msgid "Analysis"
+msgstr "Análisis"
+
+msgid "Angle Brackets"
+msgstr "Corchetes angulares"
+
+msgid "Apply"
+msgstr "Aplicar"
+
+msgid "Area of a Circle"
+msgstr "Área de un círculo"
+
+msgid "Arithmetic Sum"
+msgstr "Suma aritmética"
+
+msgid "Arrow Above"
+msgstr "Flecha superior"
+
+msgid "Arrow with Labels"
+msgstr "Flecha con etiquetas"
+
+msgid "Arrows"
+msgstr "Flechas"
+
+msgid "As in the Equation"
+msgstr "Como en la ecuación"
+
+msgid "AutoCorrect"
+msgstr "Autocorrección"
+
+msgid "Bar"
+msgstr "Bar"
+
+msgid "Base"
+msgstr "Base"
+
+msgid "Bayes' Theorem"
+msgstr "Teorema de Bayes"
+
+msgid "Between Columns"
+msgstr "Entre columnas"
+
+msgid "Between Rows"
+msgstr "Entre filas"
+
+msgid "Big Operators"
+msgstr "Operadores grandes"
+
+msgid "Binomial"
+msgstr "Binomio"
+
+msgid "Binomial Coefficient"
+msgstr "Coeficiente binomial"
+
+msgid "Binomial Theorem"
+msgstr "Teorema del binomio"
+
+msgid "Blue"
+msgstr "Azul"
+
+msgid "Bold"
+msgstr "Negrita"
+
+msgid "Bold Italic"
+msgstr "Negrita cursiva"
+
+msgid "Border"
+msgstr "Borde"
+
+msgid "Border Above"
+msgstr "Borde superior"
+
+msgid "Border Above and Below"
+msgstr "Borde superior e inferior"
+
+msgid "Border Below"
+msgstr "Borde inferior"
+
+msgid "Border Box"
+msgstr "Caja con borde"
+
+msgid "Border Left and Right"
+msgstr "Borde izquierdo y derecho"
+
+msgid "Bottom Border"
+msgstr "Borde inferior"
+
+msgid "Box"
+msgstr "Caja"
+
+msgid "Brace Above"
+msgstr "Llave superior"
+
+msgid "Brace Below"
+msgstr "Llave inferior"
+
+msgid "Braces"
+msgstr "Llaves"
+
+msgid "Braces (Ctrl+Shift+[)"
+msgstr "Llaves (Ctrl+Mayús+[)"
+
+msgid "Brackets"
+msgstr "Delimitadores"
+
+msgid "Break Long Equations"
+msgstr "Partir ecuaciones largas"
+
+msgid "Break Long Lines to Fit the Page"
+msgstr "Partir líneas largas para que quepan en la página"
+
+msgid "Browse the Gallery"
+msgstr "Explorar la galería"
+
+msgid "Can't Export"
+msgstr "No se puede exportar"
+
+msgid "Can't Insert"
+msgstr "No se puede insertar"
+
+msgid "Can't Open"
+msgstr "No se puede abrir"
+
+msgid "Can't Save"
+msgstr "No se puede guardar"
+
+#, c-format
+msgid "Can't open \"%s\": %s"
+msgstr "No se puede abrir \"%s\": %s"
+
+#, c-format
+msgid "Can't start speech: %s"
+msgstr "No se puede iniciar la voz: %s"
+
+msgid "Cancel"
+msgstr "Cancelar"
+
+msgid "Cases"
+msgstr "Casos"
+
+msgid "Category"
+msgstr "Categoría"
+
+msgid "Ceiling"
+msgstr "Función techo"
+
+msgid "Center"
+msgstr "Centro"
+
+msgid "Center Column"
+msgstr "Centrar columna"
+
+msgid "Centered"
+msgstr "Centrado"
+
+msgid "Centered as Group"
+msgstr "Centrado como grupo"
+
+msgid "Chemistry"
+msgstr "Química"
+
+msgid "Choose an Equation"
+msgstr "Elegir una ecuación"
+
+msgid "Circle"
+msgstr "Círculo"
+
+msgid "Clear"
+msgstr "Borrar"
+
+msgid "Clear History"
+msgstr "Borrar historial"
+
+msgid "Clear History…"
+msgstr "Borrar historial…"
+
+msgid "Clear Search"
+msgstr "Borrar búsqueda"
+
+msgid "Clear the History?"
+msgstr "¿Borrar el historial?"
+
+msgid "Clears the formula history."
+msgstr "Borra el historial de fórmulas."
+
+msgid "Close Formula"
+msgstr "Cerrar fórmula"
+
+msgid "Close Formula (Ctrl+W)"
+msgstr "Cerrar fórmula (Ctrl+W)"
+
+msgid "Close Window"
+msgstr "Cerrar ventana"
+
+msgid "Color"
+msgstr "Color"
+
+#, c-format
+msgid "Column %d: %s"
+msgstr "Columna %d: %s"
+
+msgid "Common Equations"
+msgstr "Ecuaciones comunes"
+
+msgid "Common formulas ready to insert"
+msgstr "Fórmulas comunes listas para insertar"
+
+msgid "Contour Integral"
+msgstr "Integral de contorno"
+
+msgid "Copied as a Word equation"
+msgstr "Copiada como ecuación de Word"
+
+msgid "Copy"
+msgstr "Copiar"
+
+msgid "Copy As"
+msgstr "Copiar como"
+
+msgid "Copy as Image"
+msgstr "Copiar como imagen"
+
+msgid "Copy as LaTeX"
+msgstr "Copiar como LaTeX"
+
+msgid "Copy as MathML"
+msgstr "Copiar como MathML"
+
+msgid "Copy as UnicodeMath"
+msgstr "Copiar como UnicodeMath"
+
+msgid "Copy for Documents"
+msgstr "Copiar para documentos"
+
+msgid "Correct"
+msgstr "Corregir"
+
+msgid "Correct Symbol"
+msgstr "Corregir símbolo"
+
+msgid "Cosine"
+msgstr "Coseno"
+
+#, c-format
+msgid "Could not write \"%s\": %s"
+msgstr "No se pudo escribir \"%s\": %s"
+
+msgid "Couldn't read the MathML"
+msgstr "No se pudo leer el MathML"
+
+msgid "Cross Out"
+msgstr "Tachar en cruz"
+
+msgid "Cube Root"
+msgstr "Raíz cúbica"
+
+msgid "Cut"
+msgstr "Cortar"
+
+msgid "Decorations"
+msgstr "Decoraciones"
+
+msgid "Definition of the Derivative"
+msgstr "Definición de la derivada"
+
+msgid "Delete Column"
+msgstr "Eliminar columna"
+
+msgid "Delete Row"
+msgstr "Eliminar fila"
+
+msgid "Delimiters"
+msgstr "Delimitadores"
+
+msgid "Denominator"
+msgstr "Denominador"
+
+msgid "Determinant"
+msgstr "Determinante"
+
+msgid "Determinant Function"
+msgstr "Función determinante"
+
+msgid "Diagonal Strike Down"
+msgstr "Tachado diagonal descendente"
+
+msgid "Diagonal Strike Up"
+msgstr "Tachado diagonal ascendente"
+
+msgid "Discard"
+msgstr "Descartar"
+
+msgid "Display Fraction"
+msgstr "Fracción de bloque"
+
+msgid "Display Style"
+msgstr "Estilo de bloque"
+
+msgid "Dot"
+msgstr "Punto"
+
+msgid "Double Dot"
+msgstr "Punto doble"
+
+msgid "Double Integral"
+msgstr "Integral doble"
+
+msgid "Double Quad"
+msgstr "Cuadratín doble"
+
+msgid "Double-Struck"
+msgstr "Doble trazo"
+
+msgid "Draw the equation and it is recognized as you write"
+msgstr "Dibuja la ecuación y se reconoce mientras escribes"
+
+msgid "Edit"
+msgstr "Editar"
+
+msgid "Edit Visually"
+msgstr "Editar visualmente"
+
+msgid "Edit a formula for another app and write it to FILE"
+msgstr "Edita una fórmula para otra aplicación y la escribe en FILE"
+
+msgid "Edit as Text"
+msgstr "Editar como texto"
+
+msgid "Edit the formula as an inline equation"
+msgstr "Edita la fórmula como ecuación en línea"
+
+msgid "Eigenvalues"
+msgstr "Valores propios"
+
+msgid "Empty equation"
+msgstr "Ecuación vacía"
+
+msgid "Entries"
+msgstr "Entradas"
+
+msgid "Equation"
+msgstr "Ecuación"
+
+#, c-format
+msgid "Equation %d"
+msgstr "Ecuación %d"
+
+#, c-format
+msgid "Equation %s"
+msgstr "Ecuación %s"
+
+msgid "Equation Numbering"
+msgstr "Numeración de ecuaciones"
+
+msgid "Erase"
+msgstr "Borrar"
+
+msgid "Euler Product"
+msgstr "Producto de Euler"
+
+msgid "Euler's Formula"
+msgstr "Fórmula de Euler"
+
+msgid "Euler's Identity"
+msgstr "Identidad de Euler"
+
+msgid "Evaluation Bar"
+msgstr "Barra de evaluación"
+
+msgid "Expected Value"
+msgstr "Valor esperado"
+
+#, c-format
+msgid "Expected \"%s\""
+msgstr "Se esperaba \"%s\""
+
+msgid "Exponential"
+msgstr "Exponencial"
+
+msgid "Export Formula"
+msgstr "Exportar fórmula"
+
+msgid "Export as LaTeX"
+msgstr "Exportar como LaTeX"
+
+msgid "Export as LaTeX…"
+msgstr "Exportar como LaTeX…"
+
+msgid "Export as MathML"
+msgstr "Exportar como MathML"
+
+msgid "Export as MathML…"
+msgstr "Exportar como MathML…"
+
+msgid "Export as Office Math (OMML)"
+msgstr "Exportar como Office Math (OMML)"
+
+msgid "Export as Office Math (OMML)…"
+msgstr "Exportar como Office Math (OMML)…"
+
+msgid "Export as OpenDocument Formula"
+msgstr "Exportar como fórmula OpenDocument"
+
+msgid "Export as OpenDocument Formula…"
+msgstr "Exportar como fórmula OpenDocument…"
+
+msgid "Export as PDF"
+msgstr "Exportar como PDF"
+
+msgid "Export as PDF…"
+msgstr "Exportar como PDF…"
+
+msgid "Export as PNG"
+msgstr "Exportar como PNG"
+
+msgid "Export as PNG…"
+msgstr "Exportar como PNG…"
+
+msgid "Export as SVG"
+msgstr "Exportar como SVG"
+
+msgid "Export as SVG…"
+msgstr "Exportar como SVG…"
+
+msgid "Export as Word Document"
+msgstr "Exportar como documento de Word"
+
+msgid "Export as Word Document…"
+msgstr "Exportar como documento de Word…"
+
+#, c-format
+msgid "Exported \"%s\""
+msgstr "Se exportó \"%s\""
+
+msgid "Fermat's Little Theorem"
+msgstr "Pequeño teorema de Fermat"
+
+msgid "File"
+msgstr "Archivo"
+
+msgid "Find Symbol…"
+msgstr "Buscar símbolo…"
+
+msgid "Floor"
+msgstr "Función suelo"
+
+msgid "Font Size"
+msgstr "Tamaño de fuente"
+
+msgid "Format"
+msgstr "Formato"
+
+msgid "Formula"
+msgstr "Fórmula"
+
+msgid "Formula copied"
+msgstr "Fórmula copiada"
+
+msgid "Formula copied as LaTeX"
+msgstr "Fórmula copiada como LaTeX"
+
+msgid "Formula copied as MathML"
+msgstr "Fórmula copiada como MathML"
+
+msgid "Formula copied as UnicodeMath"
+msgstr "Fórmula copiada como UnicodeMath"
+
+msgid "Formula copied as an image"
+msgstr "Fórmula copiada como imagen"
+
+msgid "Formula copied as image and MathML"
+msgstr "Fórmula copiada como imagen y MathML"
+
+msgid "Formulas"
+msgstr "Fórmulas"
+
+msgid "Formulas you copy, export or insert are kept here."
+msgstr "Aquí se guardan las fórmulas que copias, exportas o insertas."
+
+msgid "Fourier Transform"
+msgstr "Transformada de Fourier"
+
+msgid "Fraction"
+msgstr "Fracción"
+
+msgid "Fraction (Ctrl+F)"
+msgstr "Fracción (Ctrl+F)"
+
+msgid "Fractions"
+msgstr "Fracciones"
+
+msgid "Fraktur"
+msgstr "Gótica"
+
+msgid "From LaTeX, MathML or UnicodeMath on the clipboard"
+msgstr "Desde LaTeX, MathML o UnicodeMath en el portapapeles"
+
+msgid "Functions"
+msgstr "Funciones"
+
+msgid "Fundamental Theorem of Calculus"
+msgstr "Teorema fundamental del cálculo"
+
+msgid "GNU General Public License, version 3 only"
+msgstr "Licencia Pública General de GNU, solo versión 3"
+
+msgid "Gallery"
+msgstr "Galería"
+
+msgid "Gaussian Integral"
+msgstr "Integral de Gauss"
+
+msgid "Geometric Series"
+msgstr "Serie geométrica"
+
+msgid "Geometry"
+msgstr "Geometría"
+
+msgid "Gray"
+msgstr "Gris"
+
+msgid "Greek"
+msgstr "Griego"
+
+msgid "Green"
+msgstr "Verde"
+
+msgid "Group"
+msgstr "Grupo"
+
+msgid "Handwriting area"
+msgstr "Zona de escritura a mano"
+
+msgid "Hat"
+msgstr "Circunflejo"
+
+#, c-format
+msgid "Hide %s"
+msgstr "Ocultar %s"
+
+msgid "History"
+msgstr "Historial"
+
+msgid "Horizontal Strike"
+msgstr "Tachado horizontal"
+
+msgid "How the equation is placed on the page"
+msgstr "Cómo se coloca la ecuación en la página"
+
+msgid "Ideal Gas Law"
+msgstr "Ley de los gases ideales"
+
+msgid "Image"
+msgstr "Imagen"
+
+msgid "Image and MathML"
+msgstr "Imagen y MathML"
+
+msgid "In ems, the width of the letter M"
+msgstr "En em, el ancho de la letra M"
+
+msgid "In points"
+msgstr "En puntos"
+
+msgid "Ink Equation…"
+msgstr "Ecuación a mano…"
+
+msgid "Insert"
+msgstr "Insertar"
+
+msgid "Insert Column Left"
+msgstr "Insertar columna a la izquierda"
+
+msgid "Insert Column Right"
+msgstr "Insertar columna a la derecha"
+
+msgid "Insert Reference"
+msgstr "Insertar referencia"
+
+msgid "Insert Row Above"
+msgstr "Insertar fila arriba"
+
+msgid "Insert Row Below"
+msgstr "Insertar fila abajo"
+
+msgid "Inside box"
+msgstr "Dentro de la caja"
+
+msgid "Inside brackets"
+msgstr "Dentro de los delimitadores"
+
+msgid "Integral"
+msgstr "Integral"
+
+msgid "Integration by Parts"
+msgstr "Integración por partes"
+
+msgid "Intersection"
+msgstr "Intersección"
+
+#, c-format
+msgid "Invitation sent to %s"
+msgstr "Invitación enviada a %s"
+
+msgid "Invite More People..."
+msgstr "Invitar a más personas..."
+
+msgid "Italic"
+msgstr "Cursiva"
+
+msgid "Justification"
+msgstr "Justificación"
+
+msgid "Keep writing: the equation is not complete yet."
+msgstr "Sigue escribiendo: la ecuación aún no está completa."
+
+msgid "LaTeX"
+msgstr "LaTeX"
+
+msgid "LaTeX (.tex)"
+msgstr "LaTeX (.tex)"
+
+msgid "Large Operators"
+msgstr "Operadores grandes"
+
+msgid "Law of Cosines"
+msgstr "Teorema del coseno"
+
+msgid "Left"
+msgstr "Izquierda"
+
+msgid "Left Border"
+msgstr "Borde izquierdo"
+
+msgid "Left Subscript"
+msgstr "Subíndice izquierdo"
+
+msgid "Left Subscript and Superscript"
+msgstr "Subíndice y superíndice a la izquierda"
+
+msgid "Left Superscript"
+msgstr "Superíndice izquierdo"
+
+msgid "Left subscript"
+msgstr "Subíndice izquierdo"
+
+msgid "Left superscript"
+msgstr "Superíndice izquierdo"
+
+msgid "Letter-Like Symbols"
+msgstr "Símbolos con forma de letra"
+
+msgid "Limit"
+msgstr "Límite"
+
+msgid "Linear Algebra"
+msgstr "Álgebra lineal"
+
+msgid "Logarithm"
+msgstr "Logaritmo"
+
+msgid "Logic"
+msgstr "Lógica"
+
+msgid "Lower limit"
+msgstr "Límite inferior"
+
+msgid "Mass and Energy"
+msgstr "Masa y energía"
+
+msgid "Math AutoCorrect"
+msgstr "Autocorrección matemática"
+
+msgid "MathML"
+msgstr "MathML"
+
+msgid "MathML (.mml)"
+msgstr "MathML (.mml)"
+
+msgid "MathML, OpenDocument formula and LaTeX files"
+msgstr "Archivos MathML, fórmulas OpenDocument y LaTeX"
+
+msgid "Matrices"
+msgstr "Matrices"
+
+msgid "Matrix"
+msgstr "Matriz"
+
+msgid "Matrix Product"
+msgstr "Producto de matrices"
+
+msgid "Matrix Rows and Columns"
+msgstr "Filas y columnas de la matriz"
+
+msgid "Matrix Spacing"
+msgstr "Espaciado de la matriz"
+
+msgid "Matrix cell"
+msgstr "Celda de la matriz"
+
+msgid "Matrix in Brackets"
+msgstr "Matriz entre corchetes"
+
+msgid "Matrix in Parentheses"
+msgstr "Matriz entre paréntesis"
+
+msgid "Maximum"
+msgstr "Máximo"
+
+msgid "Maxwell's Equations"
+msgstr "Ecuaciones de Maxwell"
+
+msgid "Medium Space"
+msgstr "Espacio medio"
+
+msgid "Minimum"
+msgstr "Mínimo"
+
+#, c-format
+msgid "Missing \"%s\""
+msgstr "Falta \"%s\""
+
+msgid "Missing \"(\" after the matrix"
+msgstr "Falta \"(\" después de la matriz"
+
+msgid "Missing \")\""
+msgstr "Falta \")\""
+
+#, c-format
+msgid "Missing \"\\end{%s}\""
+msgstr "Falta \"\\end{%s}\""
+
+msgid "Missing \"\\of\""
+msgstr "Falta \"\\of\""
+
+msgid "Missing \"\\right\""
+msgstr "Falta \"\\right\""
+
+msgid "Missing argument"
+msgstr "Falta un argumento"
+
+msgid "Missing closing brace"
+msgstr "Falta la llave de cierre"
+
+msgid "Missing closing bracket"
+msgstr "Falta el corchete de cierre"
+
+msgid "Missing closing delimiter"
+msgstr "Falta el delimitador de cierre"
+
+msgid "Missing closing quote"
+msgstr "Faltan las comillas de cierre"
+
+msgid "Missing delimiter"
+msgstr "Falta un delimitador"
+
+msgid "Monospace"
+msgstr "Monoespaciada"
+
+msgid "My Equations"
+msgstr "Mis ecuaciones"
+
+msgid "Name"
+msgstr "Nombre"
+
+msgid "Name This Line"
+msgstr "Poner nombre a esta línea"
+
+msgid "Name This Line First"
+msgstr "Pon antes un nombre a esta línea"
+
+msgid "Names typed in an equation that are set upright, like sin"
+msgstr "Nombres escritos en una ecuación que van en redonda, como sin"
+
+msgid "Natural Logarithm"
+msgstr "Logaritmo natural"
+
+msgid "Negated Relations"
+msgstr "Relaciones negadas"
+
+msgid "New"
+msgstr "Nuevo"
+
+msgid "New Entry"
+msgstr "Entrada nueva"
+
+msgid "New Formula"
+msgstr "Fórmula nueva"
+
+msgid "New Line"
+msgstr "Línea nueva"
+
+msgid "Newton's Second Law"
+msgstr "Segunda ley de Newton"
+
+msgid "Next Placeholder"
+msgstr "Marcador de posición siguiente"
+
+msgid "No <math> element was found"
+msgstr "No se encontró ningún elemento <math>"
+
+msgid "No Matches"
+msgstr "Sin coincidencias"
+
+msgid "No Symbols Found"
+msgstr "No se encontraron símbolos"
+
+msgid "No entry matches your search."
+msgstr "Ninguna entrada coincide con tu búsqueda."
+
+msgid "No formula in the history matches your search."
+msgstr "Ninguna fórmula del historial coincide con tu búsqueda."
+
+msgid "No speech synthesizer is installed. The spoken text was copied instead."
+msgstr "No hay sintetizador de voz instalado. Se copió el texto hablado en su lugar."
+
+msgid "No symbols. Search for terms like \"integral\" or \"arrow\"."
+msgstr "Sin símbolos. Busca términos como \"integral\" o \"flecha\"."
+
+msgid "Norm"
+msgstr "Norma"
+
+msgid "Normal Distribution"
+msgstr "Distribución normal"
+
+#, c-format
+msgid "Not saved to %s: %s"
+msgstr "No se guardó en %s: %s"
+
+msgid "Nth Root"
+msgstr "Raíz enésima"
+
+msgid "Nth Root (Ctrl+Shift+R)"
+msgstr "Raíz enésima (Ctrl+Mayús+R)"
+
+msgid "Number Equations"
+msgstr "Numerar ecuaciones"
+
+msgid "Number Theory"
+msgstr "Teoría de números"
+
+msgid "Numbering Options"
+msgstr "Opciones de numeración"
+
+msgid "Numbering Options…"
+msgstr "Opciones de numeración…"
+
+msgid "Numbers"
+msgstr "Números"
+
+msgid "Numerator"
+msgstr "Numerador"
+
+msgid "OK"
+msgstr "Aceptar"
+
+msgid "Online Account"
+msgstr "Cuenta en línea"
+
+msgid "Open"
+msgstr "Abrir"
+
+msgid "Open Formula"
+msgstr "Abrir fórmula"
+
+msgid "Open as New Formula"
+msgstr "Abrir como fórmula nueva"
+
+msgid "Open from Online Account…"
+msgstr "Abrir desde una cuenta en línea…"
+
+msgid "OpenDocument Formula (.odf)"
+msgstr "Fórmula OpenDocument (.odf)"
+
+msgid "Open…"
+msgstr "Abrir…"
+
+msgid "Operators"
+msgstr "Operadores"
+
+msgid "Orange"
+msgstr "Naranja"
+
+msgid "Other Symbol"
+msgstr "Otro símbolo"
+
+msgid "Other Symbols"
+msgstr "Otros símbolos"
+
+msgid "Overline"
+msgstr "Línea superior"
+
+msgid "Parentheses"
+msgstr "Paréntesis"
+
+msgid "Parentheses (Ctrl+9)"
+msgstr "Paréntesis (Ctrl+9)"
+
+msgid "Paste"
+msgstr "Pegar"
+
+msgid "Paste a Formula"
+msgstr "Pegar una fórmula"
+
+msgid "Pasted as text: the clipboard is not a formula"
+msgstr "Pegado como texto: el portapapeles no contiene una fórmula"
+
+msgid "Physics"
+msgstr "Física"
+
+msgid "Prefix, for example 2."
+msgstr "Prefijo, por ejemplo 2."
+
+msgid "Print"
+msgstr "Imprimir"
+
+msgid "Print the LaTeX Source"
+msgstr "Imprimir el código LaTeX"
+
+msgid "Print…"
+msgstr "Imprimir…"
+
+msgid "Probability"
+msgstr "Probabilidad"
+
+msgid "Product"
+msgstr "Producto"
+
+msgid "Purple"
+msgstr "Morado"
+
+msgid "Pythagorean Theorem"
+msgstr "Teorema de Pitágoras"
+
+msgid "Quad"
+msgstr "Cuadratín"
+
+msgid "Quadratic Formula"
+msgstr "Fórmula cuadrática"
+
+msgid "Quit"
+msgstr "Salir"
+
+msgid "Radicand"
+msgstr "Radicando"
+
+msgid "Reaction Rate"
+msgstr "Velocidad de reacción"
+
+msgid "Read Aloud"
+msgstr "Leer en voz alta"
+
+msgid "Recent"
+msgstr "Recientes"
+
+msgid "Recognized Functions"
+msgstr "Funciones reconocidas"
+
+msgid "Recognized equation"
+msgstr "Ecuación reconocida"
+
+msgid "Red"
+msgstr "Rojo"
+
+msgid "Redo"
+msgstr "Rehacer"
+
+msgid "Redo (Ctrl+Shift+Z)"
+msgstr "Rehacer (Ctrl+Mayús+Z)"
+
+msgid "Reference to Equation…"
+msgstr "Referencia a ecuación…"
+
+msgid "Relations"
+msgstr "Relaciones"
+
+msgid "Remove"
+msgstr "Quitar"
+
+#, c-format
+msgid "Remove \"%s\""
+msgstr "Quitar \"%s\""
+
+msgid "Remove from Gallery"
+msgstr "Quitar de la galería"
+
+msgid "Remove from History"
+msgstr "Quitar del historial"
+
+msgid "Replace While Typing"
+msgstr "Reemplazar al escribir"
+
+msgid "Replace, for example \\RR"
+msgstr "Reemplazar, por ejemplo \\RR"
+
+msgid "Restore Defaults"
+msgstr "Restaurar valores predeterminados"
+
+msgid "Right"
+msgstr "Derecha"
+
+msgid "Right Border"
+msgstr "Borde derecho"
+
+msgid "Root index"
+msgstr "Índice de la raíz"
+
+msgid "Rounded Box"
+msgstr "Caja redondeada"
+
+#, c-format
+msgid "Row %d, column %d"
+msgstr "Fila %d, columna %d"
+
+msgid "Rows and Columns"
+msgstr "Filas y columnas"
+
+msgid "Sans Serif"
+msgstr "Sin serifa"
+
+msgid "Save"
+msgstr "Guardar"
+
+msgid "Save As"
+msgstr "Guardar como"
+
+msgid "Save As…"
+msgstr "Guardar como…"
+
+msgid "Save Changes?"
+msgstr "¿Guardar los cambios?"
+
+msgid "Save Formula"
+msgstr "Guardar fórmula"
+
+msgid "Save and Export"
+msgstr "Guardar y exportar"
+
+msgid "Save as New Equation"
+msgstr "Guardar como ecuación nueva"
+
+msgid "Save as New Equation…"
+msgstr "Guardar como ecuación nueva…"
+
+msgid "Save to Online Account"
+msgstr "Guardar en una cuenta en línea"
+
+msgid "Save to Online Account…"
+msgstr "Guardar en una cuenta en línea…"
+
+#, c-format
+msgid "Saved to %s"
+msgstr "Guardado en %s"
+
+msgid "Saved to the gallery"
+msgstr "Guardada en la galería"
+
+msgid "Schrödinger Equation"
+msgstr "Ecuación de Schrödinger"
+
+msgid "Script"
+msgstr "Caligráfica"
+
+msgid "Script, Fraktur and Double-Struck"
+msgstr "Caligráfica, gótica y doble trazo"
+
+msgid "Scripts and Roots"
+msgstr "Índices y raíces"
+
+msgid "Search"
+msgstr "Buscar"
+
+msgid "Select All"
+msgstr "Seleccionar todo"
+
+msgid "Select and Correct"
+msgstr "Seleccionar y corregir"
+
+msgid "Sets"
+msgstr "Conjuntos"
+
+msgid "Settings"
+msgstr "Ajustes"
+
+msgid "Share"
+msgstr "Compartir"
+
+msgid "Share…"
+msgstr "Compartir…"
+
+#, c-format
+msgid "Show %s"
+msgstr "Mostrar %s"
+
+msgid "Show Selection as Linear"
+msgstr "Mostrar selección como lineal"
+
+msgid "Show as Linear"
+msgstr "Mostrar como lineal"
+
+msgid "Show as Professional"
+msgstr "Mostrar como profesional"
+
+msgid "Sine"
+msgstr "Seno"
+
+msgid "Skewed Fraction"
+msgstr "Fracción inclinada"
+
+msgid "Skewed Fraction (Ctrl+/)"
+msgstr "Fracción inclinada (Ctrl+/)"
+
+msgid "Space"
+msgstr "Espacio"
+
+msgid "Spacing"
+msgstr "Espaciado"
+
+msgid "Spoken Text"
+msgstr "Texto hablado"
+
+msgid "Spoken text copied"
+msgstr "Texto hablado copiado"
+
+msgid "Square Brackets"
+msgstr "Corchetes"
+
+msgid "Square Brackets (Ctrl+[)"
+msgstr "Corchetes (Ctrl+[)"
+
+msgid "Square Root"
+msgstr "Raíz cuadrada"
+
+msgid "Square Root (Ctrl+R)"
+msgstr "Raíz cuadrada (Ctrl+R)"
+
+msgid "Stack Above"
+msgstr "Apilar encima"
+
+msgid "Stack Below"
+msgstr "Apilar debajo"
+
+msgid "Start At"
+msgstr "Empezar en"
+
+msgid "Start a new formula"
+msgstr "Empieza una fórmula nueva"
+
+msgid "Start from an empty equation"
+msgstr "Empieza con una ecuación vacía"
+
+msgid "Start from the formula in this MathML, OMML or LaTeX file"
+msgstr "Empieza con la fórmula de este archivo MathML, OMML o LaTeX"
+
+msgid "Start from this LaTeX formula"
+msgstr "Empieza con esta fórmula LaTeX"
+
+msgid "Stop Working Together"
+msgstr "Dejar de trabajar juntos"
+
+msgid "Style"
+msgstr "Estilo"
+
+msgid "Subscript"
+msgstr "Subíndice"
+
+msgid "Subscript (Ctrl+L)"
+msgstr "Subíndice (Ctrl+L)"
+
+msgid "Subscript and Superscript"
+msgstr "Subíndice y superíndice"
+
+msgid "Subscript and Superscript (Ctrl+J)"
+msgstr "Subíndice y superíndice (Ctrl+J)"
+
+msgid "Summation"
+msgstr "Sumatorio"
+
+msgid "Superscript"
+msgstr "Superíndice"
+
+msgid "Superscript (Ctrl+H)"
+msgstr "Superíndice (Ctrl+H)"
+
+msgid "Switch Linear and Professional"
+msgstr "Alternar lineal y profesional"
+
+msgid "Symbol or LaTeX command"
+msgstr "Símbolo o comando LaTeX"
+
+msgid "Symbols"
+msgstr "Símbolos"
+
+msgid "Symbols (F9)"
+msgstr "Símbolos (F9)"
+
+msgid "Symbols Panel"
+msgstr "Panel de símbolos"
+
+msgid "Tangent"
+msgstr "Tangente"
+
+msgid "Taylor Series"
+msgstr "Serie de Taylor"
+
+msgid "Text"
+msgstr "Texto"
+
+msgid "Text (Ctrl+Shift+E)"
+msgstr "Texto (Ctrl+Mayús+E)"
+
+msgid "Text Editor"
+msgstr "Editor de texto"
+
+msgid "Text Syntax"
+msgstr "Sintaxis del texto"
+
+msgid "The document contains no equations"
+msgstr "El documento no contiene ecuaciones"
+
+msgid "The document has no body"
+msgstr "El documento no tiene cuerpo"
+
+msgid "The file has no formula content"
+msgstr "El archivo no contiene fórmulas"
+
+msgid "The formula is nested too deeply"
+msgstr "La fórmula tiene demasiados niveles anidados"
+
+msgid "The recognized equation appears here as you write."
+msgstr "La ecuación reconocida aparece aquí mientras escribes."
+
+msgid "Thick Space"
+msgstr "Espacio ancho"
+
+msgid "Thin Space"
+msgstr "Espacio fino"
+
+#, c-format
+msgid "This document contains %d equation."
+msgid_plural "This document contains %d equations."
+msgstr[0] "Este documento contiene %d ecuación."
+msgstr[1] "Este documento contiene %d ecuaciones."
+
+msgid "This formula goes back to the app that asked for it. Insert it or close it before moving Formula."
+msgstr "Esta fórmula vuelve a la aplicación que la pidió. Insértala o ciérrala antes de mover Formula."
+
+msgid "This is not MathML"
+msgstr "Esto no es MathML"
+
+msgid "This line can now be referenced"
+msgstr "Ya se puede hacer referencia a esta línea"
+
+msgid "Tilde"
+msgstr "Tilde"
+
+msgid "Top Border"
+msgstr "Borde superior"
+
+msgid "Trigonometric Identity"
+msgstr "Identidad trigonométrica"
+
+msgid "Type a formula, or pick symbols and structures from the side panel"
+msgstr "Escribe una fórmula, o elige símbolos y estructuras en el panel lateral"
+
+msgid "Type a name such as \\alpha and a space to replace it"
+msgstr "Escribe un nombre como \\alpha y un espacio para reemplazarlo"
+
+msgid "Underline"
+msgstr "Subrayado"
+
+msgid "Undo"
+msgstr "Deshacer"
+
+msgid "Undo (Ctrl+Z)"
+msgstr "Deshacer (Ctrl+Z)"
+
+msgid "Undo Last Stroke"
+msgstr "Deshacer último trazo"
+
+#, c-format
+msgid "Unexpected \"%s\""
+msgstr "\"%s\" inesperado"
+
+msgid "UnicodeMath"
+msgstr "UnicodeMath"
+
+msgid "UnicodeMath Text (.txt)"
+msgstr "Texto UnicodeMath (.txt)"
+
+msgid "Union"
+msgstr "Unión"
+
+#, c-format
+msgid "Unknown environment \"%s\""
+msgstr "Entorno \"%s\" desconocido"
+
+msgid "Unmatched closing brace"
+msgstr "Llave de cierre sin apertura"
+
+msgid "Unsaved changes will be lost."
+msgstr "Se perderán los cambios sin guardar."
+
+msgid "Untitled Formula"
+msgstr "Fórmula sin título"
+
+msgid "Upper limit"
+msgstr "Límite superior"
+
+msgid "Upright"
+msgstr "Enderezado"
+
+msgid "Usage: singularity-formula --render FORMULA OUTPUT [--size N] [--scale N] [--font FAMILY] [--numbered] [--inline] [--metrics] [--padding N] [--width POINTS] [--justify left|center|right|center-group] [--mathml-out FILE]"
+msgstr "Uso: singularity-formula --render FORMULA OUTPUT [--size N] [--scale N] [--font FAMILY] [--numbered] [--inline] [--metrics] [--padding N] [--width POINTS] [--justify left|center|right|center-group] [--mathml-out FILE]"
+
+msgid "Use Outside Equations"
+msgstr "Usar fuera de las ecuaciones"
+
+msgid "Variance"
+msgstr "Varianza"
+
+msgid "Vector"
+msgstr "Vector"
+
+msgid "Vertical Strike"
+msgstr "Tachado vertical"
+
+msgid "View"
+msgstr "Ver"
+
+msgid "Wave Equation"
+msgstr "Ecuación de onda"
+
+msgid "Wide Hat"
+msgstr "Circunflejo ancho"
+
+msgid "With, for example ℝ"
+msgstr "Con, por ejemplo ℝ"
+
+msgid "Word Document (.docx)"
+msgstr "Documento de Word (.docx)"
+
+msgid "Word Equation"
+msgstr "Ecuación de Word"
+
+msgid "Work Together"
+msgstr "Trabajar juntos"
+
+msgid "Working together ended"
+msgstr "Terminó el trabajo conjunto"
+
+msgid "Write"
+msgstr "Escribir"
+
+msgid "Write an equation here with a pen, a touch screen or the mouse"
+msgstr "Escribe aquí una ecuación con un lápiz, una pantalla táctil o el ratón"
+
+msgid "Write by Hand"
+msgstr "Escribir a mano"
+
+msgid "Write equations for documents, slides and the web"
+msgstr "Escribe ecuaciones para documentos, presentaciones y la web"
+
+msgid "Write replaces names in normal text too"
+msgstr "Write reemplaza nombres también en el texto normal"
+
+msgid "Wrong symbol? Choose Select and Correct, then click it."
+msgstr "¿Símbolo incorrecto? Elige Seleccionar y corregir, y haz clic en él."
+
+#, c-format
+msgid "You are editing with %s"
+msgstr "Estás editando con %s"
+
+msgid "Yours"
+msgstr "Tuyas"
+
+msgid "Zoom In"
+msgstr "Acercar"
+
+msgid "Zoom Out"
+msgstr "Alejar"
+
+#, c-format
+msgid "\"%s\" is not a delimiter"
+msgstr "\"%s\" no es un delimitador"
+
+#, c-format
+msgid "\"%s\" needs an argument"
+msgstr "\"%s\" necesita un argumento"
+
+msgid "\"&\" is only allowed inside a matrix or an alignment"
+msgstr "\"&\" solo se permite dentro de una matriz o una alineación"
+
+#, c-format
+msgid "\"\\%s\" without a matching \"\\left\""
+msgstr "\"\\%s\" sin un \"\\left\" correspondiente"
+
+#, c-format
+msgid "\"\\begin{%s}\" ended by \"\\end{%s}\""
+msgstr "\"\\begin{%s}\" cerrado por \"\\end{%s}\""
+
+msgid "\"\\end\" without a matching \"\\begin\""
+msgstr "\"\\end\" sin un \"\\begin\" correspondiente"
+
+msgid "space"
+msgstr "espacio"

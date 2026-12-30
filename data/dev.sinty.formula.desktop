@@ -1,7 +1,11 @@
 [Desktop Entry]
 Name=Formula
 GenericName=Equation Editor
+GenericName[es]=Editor de ecuaciones
+GenericName[it]=Editor di equazioni
 Comment=Write equations for documents, slides and the web
+Comment[es]=Escribe ecuaciones para documentos, presentaciones y la web
+Comment[it]=Scrivi equazioni per documenti, presentazioni e il web
 Exec=singularity-formula %U
 Icon=dev.sinty.formula
 Terminal=false
@@ -10,11 +14,15 @@ Categories=Office;Education;Science;Math;
 X-Sinty-FormFactors=desktop;tablet;phone
 MimeType=application/mathml+xml;application/vnd.oasis.opendocument.formula;text/x-tex;
 Keywords=formula;equation;math;mathml;latex;unicodemath;fraction;integral;matrix;
+Keywords[es]=fórmula;ecuación;matemáticas;mathml;latex;unicodemath;fracción;integral;matriz;
+Keywords[it]=formula;equazione;matematica;mathml;latex;unicodemath;frazione;integrale;matrice;
 StartupWMClass=dev.sinty.formula
 X-Singularity-Dock-Recent=true
 Actions=new-formula;
 
 [Desktop Action new-formula]
 Name=New Formula
+Name[es]=Fórmula nueva
+Name[it]=Nuova formula
 Icon=document-new-symbolic
 Exec=singularity-formula --new
