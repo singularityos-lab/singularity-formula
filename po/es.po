@@ -92,7 +92,7 @@ msgid "AutoCorrect"
 msgstr "Autocorrección"
 
 msgid "Bar"
-msgstr "Bar"
+msgstr "Barra"
 
 msgid "Base"
 msgstr "Base"
